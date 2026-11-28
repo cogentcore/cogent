@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"cogentcore.org/cogent/google"
 	"cogentcore.org/core/base/auth"
 	"cogentcore.org/core/core"
 	"golang.org/x/oauth2"
@@ -63,7 +62,7 @@ func googleHTTP(ctx context.Context) (*http.Client, error) {
 // the browser if "", returning an HTTP client that adds its OAuth token to
 // its requests, for the APIs of Google Photos, and the account.
 func googleSignIn(ctx context.Context, acct string) (*http.Client, string, error) {
-	google.UseBuiltinCredentials()
+	useBuiltinCredentials()
 	ac := &auth.AuthConfig{Ctx: ctx, TokenFile: googleTokenFile, Scopes: googleScopes}
 	if acct == "" {
 		ac.SelectAccount = true
@@ -164,7 +163,7 @@ func (a *App) CancelSync() { //types:add
 	}
 }
 
-// BackUp backs up the photos to Google Photos, with an album for each
+// Backup backs up the photos to Google Photos, with an album for each
 // tag, which can be shared there: it uploads the photos not backed up
 // yet, and those changed since, as when rotated, except for those that
 // came from Google Photos, and updates the albums of their tags. Photos
@@ -173,7 +172,27 @@ func (a *App) CancelSync() { //types:add
 // apps cannot delete photos in Google Photos. Google allows about 9,000
 // photos a day to be backed up: backing up again goes on from where it
 // stopped.
-func (a *App) BackUp() { //types:add
+func (a *App) Backup() { //types:add
+	a.backup(nil)
+}
+
+// BackupSelected backs up only the selected photos to Google Photos, as
+// [App.Backup] does all of them, as for trying it with a few: the
+// others are left as they are.
+func (a *App) BackupSelected() { //types:add
+	sel := map[*Photo]bool{}
+	for _, ph := range a.grid.SelectedPhotos() {
+		sel[ph] = true
+	}
+	if len(sel) == 0 {
+		return
+	}
+	a.backup(func(ph *Photo) bool { return sel[ph] })
+}
+
+// backup does [App.Backup] of the photos for which only returns true, or
+// all of them if nil.
+func (a *App) backup(only func(ph *Photo) bool) {
 	if a.lib == nil || a.syncCancel != nil {
 		return
 	}
@@ -183,7 +202,7 @@ func (a *App) BackUp() { //types:add
 	go func() {
 		a.busy.Lock()
 		defer a.busy.Unlock()
-		res, err := a.backUp(ctx)
+		res, err := a.backUp(ctx, only)
 		cancel()
 		a.AsyncLock()
 		defer a.AsyncUnlock()
@@ -211,14 +230,18 @@ func backupAccounts() []BackupAccount {
 	return []BackupAccount{{Account: Settings.GoogleAccount}}
 }
 
-// backUp does [App.BackUp], in its own goroutine, backing up to each of
-// the accounts in turn, signing in to each.
-func (a *App) backUp(ctx context.Context) ([]string, error) {
+// backUp does [App.Backup], in its own goroutine, backing up to each of
+// the accounts in turn, signing in to each, those for which only returns
+// true, or all of them if nil.
+func (a *App) backUp(ctx context.Context, only func(ph *Photo) bool) ([]string, error) {
 	accts := backupAccounts()
 	var msgs []string
 	for i, ba := range accts {
 		if ba.Account == "" && len(accts) > 1 {
 			return msgs, fmt.Errorf("backup account %d has no email address, in the settings", i+1)
+		}
+		if only != nil && !slices.ContainsFunc(a.lib.Photos(only), ba.Has) {
+			continue // none of them for this account
 		}
 		a.setStatus("Signing in to Google Photos " + ba.Account + "…")
 		hc, user, err := googleSignIn(ctx, ba.Account)
@@ -232,7 +255,7 @@ func (a *App) backUp(ctx context.Context) ([]string, error) {
 			return msgs, fmt.Errorf("signed in to %s instead of %s: back up again, and choose %s", user, ba.Account, ba.Account)
 		}
 		a.setStatus("Backing up to " + ba.Account + "…")
-		res, err := a.lib.backupGoogle(ctx, &libraryClient{http: hc}, ba.Account, ba.Has, a.progress("Backing up to "+ba.Account))
+		res, err := a.lib.backupGoogleOnly(ctx, &libraryClient{http: hc}, ba.Account, ba.Has, only, a.progress("Backing up to "+ba.Account))
 		if res != nil {
 			msg := res.String()
 			if len(accts) > 1 {
@@ -244,7 +267,10 @@ func (a *App) backUp(ctx context.Context) ([]string, error) {
 			return msgs, err
 		}
 	}
-	if len(accts) > 1 {
+	if only != nil && len(msgs) == 0 {
+		msgs = append(msgs, "None of the selected photos are in the dates of the backup accounts")
+	}
+	if len(accts) > 1 && only == nil {
 		n := len(a.lib.Photos(func(ph *Photo) bool {
 			return ph.inAll() && !slices.ContainsFunc(accts, func(ba BackupAccount) bool { return ba.Has(ph) })
 		}))

@@ -11,10 +11,12 @@ import (
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
+	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/tree"
+	"cogentcore.org/core/types"
 )
 
 // The keyboard shortcuts are as in Cogent Mail: those of the actions of
@@ -183,6 +185,43 @@ func shortcutOf(name string) key.Chord {
 		}
 	}
 	return ""
+}
+
+// standardKeys are the shortcuts of the actions that are standard key
+// functions, by the names of the actions, as Delete for Trash.
+var standardKeys = map[string]keymap.Functions{
+	"Trash":       keymap.Delete,
+	"OpenWindow":  keymap.Enter,
+	"FocusSearch": keymap.Find,
+}
+
+// actionName returns the name of the given method of the app, as Tag.
+func actionName(fun any) string {
+	name := strings.TrimSuffix(types.FuncName(fun), "-fm")
+	return name[strings.LastIndex(name, ".")+1:]
+}
+
+// withShortcut sets the keyboard shortcut of the given button of the given
+// method of the app, if it has one: in [SettingsData.Keys], or a standard
+// key function ([standardKeys]), so that it is shown on the button, as in
+// menus.
+func withShortcut(fb *core.FuncButton, fun any) *core.FuncButton {
+	name := actionName(fun)
+	if c := shortcutOf(name); c != "" {
+		fb.SetShortcut(c)
+	} else if kf, ok := standardKeys[name]; ok {
+		fb.SetKey(kf)
+	}
+	return fb
+}
+
+// actionButton adds a button of the given method of the app to the given
+// menu, with the given icon, and its keyboard shortcut (see
+// [withShortcut]).
+func actionButton(m *core.Scene, fun any, icon icons.Icon) *core.FuncButton {
+	fb := core.NewFuncButton(m).SetFunc(fun)
+	fb.SetIcon(icon)
+	return withShortcut(fb, fun)
 }
 
 // shortcutFor returns the shortcut with the given chord (of the platform)

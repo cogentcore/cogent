@@ -278,74 +278,98 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.Rescan).SetIcon(icons.Refresh)
+		withShortcut(w, a.Rescan)
 	})
 	if a.importCancel != nil {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.CancelImport).SetIcon(icons.Cancel)
+			withShortcut(w, a.CancelImport)
 		})
 	} else {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.ImportFromCamera).SetText("Camera").SetIcon(icons.PhotoCamera)
+			withShortcut(w, a.ImportFromCamera)
 		})
 	}
 	tree.Add(p, func(w *core.FuncButton) {
+		w.SetFunc(a.ImportTakeout).SetText("Takeout").SetIcon(icons.Inventory)
+		w.SetTooltip("Compare with Google Photos, with an export from Google Takeout, and import the photos not here")
+		withShortcut(w, a.ImportTakeout)
+	})
+	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.ImportFolder).SetIcon(icons.Download)
+		withShortcut(w, a.ImportFolder)
 	})
 	if a.syncCancel != nil {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.CancelSync).SetIcon(icons.Cancel)
+			withShortcut(w, a.CancelSync)
 		})
 	} else {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.SyncGoogle).SetText("Sync").SetIcon(icons.Sync).SetTooltip("Add photos from Google Photos, picked there")
+			withShortcut(w, a.SyncGoogle)
 		})
 		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.BackUp).SetText("Back up").SetIcon(icons.CloudUpload).SetTooltip("Back up the photos to Google Photos, with an album for each tag")
+			w.SetFunc(a.Backup).SetText("Backup").SetIcon(icons.CloudUpload).SetTooltip("Back up the photos to Google Photos, with an album for each tag")
+			withShortcut(w, a.Backup)
 		})
 	}
 	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.RotateLeft).SetIcon(icons.RotateLeft).SetShortcut(shortcutOf("RotateLeft"))
+		w.SetFunc(a.RotateLeft).SetIcon(icons.RotateLeft)
+		withShortcut(w, a.RotateLeft)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.RotateRight).SetIcon(icons.RotateRight).SetShortcut(shortcutOf("RotateRight"))
+		w.SetFunc(a.RotateRight).SetIcon(icons.RotateRight)
+		withShortcut(w, a.RotateRight)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.Tag).SetIcon(icons.Label).SetShortcut(shortcutOf("Tag"))
+		w.SetFunc(a.Tag).SetIcon(icons.Label)
+		withShortcut(w, a.Tag)
 	})
 	if strings.HasPrefix(a.shown, "tag:") {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Untag).SetIcon(icons.LabelOff)
+			withShortcut(w, a.Untag)
 		})
 	}
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.SetDate).SetIcon(icons.CalendarMonth)
+		withShortcut(w, a.SetDate)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.SaveMetadata).SetIcon(icons.Save)
+		withShortcut(w, a.SaveMetadata)
 	})
 	tree.Add(p, func(w *core.Separator) {})
 	if a.shown == trashKey {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Restore).SetIcon(icons.RestoreFromTrash)
+			withShortcut(w, a.Restore)
 		})
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.EmptyTrash).SetConfirm(true).SetIcon(icons.DeleteForever)
+			withShortcut(w, a.EmptyTrash)
 		})
 	} else {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Trash).SetIcon(icons.Delete)
+			withShortcut(w, a.Trash)
 		})
 	}
 	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.Info).SetIcon(icons.Info)
+		withShortcut(w, a.Info)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.Map).SetIcon(icons.Map)
+		withShortcut(w, a.Map)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(a.Open).SetIcon(icons.OpenInNew)
+		withShortcut(w, a.Open)
 	})
 }
 

@@ -248,6 +248,9 @@ func (lc *libraryClient) setDesc(ctx context.Context, id, desc string) error {
 // gone returns which of the given photos (at most [libraryBatch]) are no
 // longer in Google Photos, as those deleted there.
 func (lc *libraryClient) gone(ctx context.Context, ids []string) (map[string]bool, error) {
+	if len(ids) == 0 {
+		return map[string]bool{}, nil
+	}
 	q := url.Values{"mediaItemIds": ids}
 	var res struct {
 		Results []struct {

@@ -39,6 +39,10 @@ type fakeLibrary struct {
 	albums  map[string]string
 	members map[string][]string
 
+	// there are the photos there already, not added by the app, by the
+	// hash of their bytes, which the app cannot see nor put in albums.
+	there map[string]string
+
 	// requests counts the requests, other than uploads; quota is the
 	// number of uploads allowed, before returning 429, if > 0.
 	requests, uploaded, quota int
@@ -46,7 +50,7 @@ type fakeLibrary struct {
 }
 
 func newFakeLibrary(t *testing.T) (*fakeLibrary, *libraryClient) {
-	fl := &fakeLibrary{uploads: map[string][]byte{}, items: map[string]string{}, byHash: map[string]string{},
+	fl := &fakeLibrary{uploads: map[string][]byte{}, items: map[string]string{}, byHash: map[string]string{}, there: map[string]string{},
 		albums: map[string]string{}, members: map[string][]string{}}
 	reply := func(w http.ResponseWriter, v any) { json.NewEncoder(w).Encode(v) }
 	decode := func(r *http.Request, v any) { require.NoError(t, json.NewDecoder(r.Body).Decode(v)) }
@@ -83,6 +87,11 @@ func newFakeLibrary(t *testing.T) (*fakeLibrary, *libraryClient) {
 		for _, it := range body.NewMediaItems {
 			b := fl.uploads[it.SimpleMediaItem.UploadToken]
 			h := fmt.Sprintf("%x", sha256.Sum256(b))
+			if id, ok := fl.there[h]; ok { // the same photo, not the app's
+				res = append(res, map[string]any{"uploadToken": it.SimpleMediaItem.UploadToken,
+					"status": map[string]any{"message": "Success"}, "mediaItem": map[string]any{"id": id}})
+				continue
+			}
 			id := fl.byHash[h]
 			if _, ok := fl.items[id]; !ok { // none, or deleted
 				id = ""
@@ -478,4 +487,84 @@ func TestBackupAccounts(t *testing.T) {
 	assert.Len(t, ms, 2)
 	_, ms = flb.album("Places / Home")
 	assert.Len(t, ms, 5)
+}
+
+// TestBackupOnly tests backing up only some of the photos, as the
+// selected ones: the others are not uploaded, and those backed up before
+// are left as they are, not moved to the GoogleTrash album.
+func TestBackupOnly(t *testing.T) {
+	lib := smallLibrary(t, 6)
+	fl, lc := newFakeLibrary(t)
+	ctx := context.Background()
+	phs := lib.Photos(nil)
+	require.NoError(t, lib.AddTag("Home", phs...))
+	first := map[*Photo]bool{phs[0]: true, phs[1]: true}
+	only := func(ph *Photo) bool { return first[ph] }
+	res, err := lib.backupGoogleOnly(ctx, lc, me, nil, only, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 2, res.Uploaded)
+	assert.Len(t, fl.items, 2)
+	_, ms := fl.album("Home")
+	assert.Equal(t, ids(phs[0], phs[1]), ms)
+
+	// others, with the first ones changed here: those are left as they are
+	require.NoError(t, lib.Trash(phs[0]))
+	next := map[*Photo]bool{phs[2]: true}
+	res, err = lib.backupGoogleOnly(ctx, lc, me, nil, func(ph *Photo) bool { return next[ph] }, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Uploaded)
+	assert.Equal(t, 0, res.ToDelete)
+	_, ms = fl.album("Home")
+	assert.Equal(t, ids(phs[0], phs[1], phs[2]), ms, "the trashed one left there")
+	_, ms = fl.album(trashAlbumTitle)
+	assert.Empty(t, ms)
+
+	// all: the rest, and the trashed one
+	res, err = lib.backupGoogle(ctx, lc, me, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 3, res.Uploaded)
+	assert.Equal(t, 1, res.ToDelete)
+}
+
+// TestBackupThere tests backing up photos that are in Google Photos
+// already, as from a phone: Google gives the photos there, which the app
+// cannot see nor put in its albums, and which are recorded as there, so
+// that they are not uploaded again, nor put in albums or the GoogleTrash
+// album.
+func TestBackupThere(t *testing.T) {
+	lib := smallLibrary(t, 3)
+	fl, lc := newFakeLibrary(t)
+	ctx := context.Background()
+	phs := lib.Photos(nil)
+	require.NoError(t, lib.AddTag("2026/Davis", phs...))
+	b, err := os.ReadFile(lib.PhotoFile(phs[0]))
+	require.NoError(t, err)
+	fl.there[fmt.Sprintf("%x", sha256.Sum256(b))] = "phone1" // backed up by the phone
+	res, err := lib.backupGoogle(ctx, lc, me, nil, nil)
+	require.NoError(t, err)
+	t.Log(res)
+	assert.Equal(t, 3, res.Uploaded)
+	assert.Equal(t, 1, res.There)
+	assert.Contains(t, res.String(), "in Google Photos already")
+	require.NotNil(t, backupOf(phs[0]))
+	assert.True(t, backupOf(phs[0]).There)
+	assert.Equal(t, "phone1", backupOf(phs[0]).ID)
+	_, ms := fl.album("2026 / Davis")
+	assert.Equal(t, ids(phs[1], phs[2]), ms, "the others")
+
+	// again: not uploaded again, and nothing failed
+	fl.requests = 0
+	res, err = lib.backupGoogle(ctx, lc, me, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 0, res.Uploaded)
+	assert.Equal(t, 1, fl.requests, "only listing the albums")
+	assert.NotNil(t, backupOf(phs[0]), "not forgotten")
+
+	// trashed here: not put in GoogleTrash, which the app cannot do
+	require.NoError(t, lib.Trash(phs[0]))
+	res, err = lib.backupGoogle(ctx, lc, me, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 0, res.ToDelete)
+	_, ms = fl.album(trashAlbumTitle)
+	assert.Empty(t, ms)
 }

@@ -9,6 +9,7 @@ import (
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events/key"
+	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/units"
@@ -85,4 +86,17 @@ func TestKeys(t *testing.T) {
 			waitFor(t, b, func() bool { return !dialog() })
 		}
 	})
+}
+
+// TestMenuShortcuts tests that the buttons of actions in menus show their
+// keyboard shortcuts: those of the settings, and the standard ones.
+func TestMenuShortcuts(t *testing.T) {
+	a := &App{}
+	m := core.NewScene()
+	assert.Equal(t, "Tag", actionName(a.Tag))
+	assert.Equal(t, shortcutOf("Tag"), actionButton(m, a.Tag, icons.Label).Shortcut)
+	assert.NotEmpty(t, actionButton(m, a.RotateLeft, icons.RotateLeft).Shortcut)
+	assert.Equal(t, keymap.Delete.Chord(), actionButton(m, a.Trash, icons.Delete).Shortcut)
+	assert.Equal(t, keymap.Enter.Chord(), actionButton(m, a.OpenWindow, icons.OpenInFull).Shortcut)
+	assert.Empty(t, actionButton(m, a.Info, icons.Info).Shortcut)
 }

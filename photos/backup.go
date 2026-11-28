@@ -79,6 +79,12 @@ type GoogleBackup struct {
 
 	// Albums are the IDs of the albums it is in there.
 	Albums []string `json:",omitempty"`
+
+	// There is whether the photo was in Google Photos already, as from a
+	// phone that backs up to it, when it was uploaded: Google gives the
+	// photo there for the same bytes, which apps cannot put in their
+	// albums, nor see, as it was not added by the app.
+	There bool `json:",omitempty"`
 }
 
 // backupKey is the start of the keys of the states of the backups in the
@@ -196,7 +202,9 @@ func (lib *Library) deletedBackups(phs []*Photo) error {
 	del := map[string][]*GoogleBackup{}
 	for _, ph := range phs {
 		for acct, b := range ph.Backups {
-			del[acct] = append(del[acct], b)
+			if !b.There { // (which cannot be put in GoogleTrash)
+				del[acct] = append(del[acct], b)
+			}
 		}
 	}
 	var errs []error
@@ -236,6 +244,11 @@ type BackupResult struct {
 
 	// Failed is the number of photos that could not be uploaded.
 	Failed int
+
+	// There is the number of photos uploaded that were in Google Photos
+	// already, as from a phone, which apps cannot put in their albums
+	// (see [GoogleBackup.There]).
+	There int
 }
 
 func (r *BackupResult) String() string {
@@ -251,6 +264,9 @@ func (r *BackupResult) String() string {
 	}
 	if r.Failed > 0 {
 		s = append(s, fmt.Sprintf("%d failed", r.Failed))
+	}
+	if r.There > 0 {
+		s = append(s, fmt.Sprintf("%d were in Google Photos already, as from your phone, where apps cannot put them in albums", r.There))
 	}
 	if r.FromGoogle > 0 {
 		s = append(s, fmt.Sprintf("%d came from Google Photos, and are not in its albums", r.FromGoogle))
@@ -275,10 +291,18 @@ var errQuota = errors.New("Google Photos' limit of requests for today was reache
 // they are deleted there. It can be stopped (and is, by the limit of
 // requests per day), and goes on from there the next time.
 func (lib *Library) backupGoogle(ctx context.Context, lc *libraryClient, account string, has func(ph *Photo) bool, progress ScanProgress) (*BackupResult, error) {
+	return lib.backupGoogleOnly(ctx, lc, account, has, nil, progress)
+}
+
+// backupGoogleOnly does [Library.backupGoogle] for only the photos for
+// which only returns true, or all of them if it is nil, as for trying it
+// with a few: the others are left as they are, not uploaded, nor moved to
+// the GoogleTrash album.
+func (lib *Library) backupGoogleOnly(ctx context.Context, lc *libraryClient, account string, has, only func(ph *Photo) bool, progress ScanProgress) (*BackupResult, error) {
 	if has == nil {
 		has = func(ph *Photo) bool { return true }
 	}
-	bk := &backup{lib: lib, lc: lc, account: account, has: has, res: &BackupResult{}, progress: progress}
+	bk := &backup{lib: lib, lc: lc, account: account, has: has, only: only, res: &BackupResult{}, progress: progress}
 	err := bk.run(ctx)
 	if isQuota(err) {
 		err = errQuota
@@ -304,6 +328,10 @@ type backup struct {
 	// for it, by its date.
 	account string
 	has     func(ph *Photo) bool
+
+	// only returns whether a photo is backed up, if not nil, as for
+	// backing up only some of them.
+	only func(ph *Photo) bool
 
 	// albums are the IDs of the albums there.
 	albums map[string]bool
@@ -334,6 +362,16 @@ func (bk *backup) of(ph *Photo) *GoogleBackup {
 	return ph.Backups[bk.account]
 }
 
+// ours returns the backup of the given photo in the account, if it was
+// added by the app, which can be put in its albums (see
+// [GoogleBackup.There]), under the lock.
+func (bk *backup) ours(ph *Photo) *GoogleBackup {
+	if b := ph.Backups[bk.account]; b != nil && !b.There {
+		return b
+	}
+	return nil
+}
+
 // set sets the backup of the given photo in the account, or removes it if
 // nil, under the lock.
 func (bk *backup) set(ph *Photo, b *GoogleBackup) {
@@ -348,6 +386,12 @@ func (bk *backup) set(ph *Photo, b *GoogleBackup) {
 		ph.Backups = map[string]*GoogleBackup{}
 	}
 	ph.Backups[bk.account] = b
+}
+
+// in returns whether the given photo is among those backed up (see
+// [backup.only]).
+func (bk *backup) in(ph *Photo) bool {
+	return bk.only == nil || bk.only(ph)
 }
 
 // wants returns whether the given photo is to be in the account, and in
@@ -393,7 +437,10 @@ func (bk *backup) run(ctx context.Context) error {
 	}
 	lib.mu.RLock()
 	for _, ph := range lib.photos {
-		if bk.of(ph) != nil && !bk.wants(ph) {
+		if !bk.in(ph) {
+			continue
+		}
+		if bk.ours(ph) != nil && !bk.wants(ph) {
 			bk.res.ToDelete++
 		}
 	}
@@ -438,8 +485,11 @@ func (bk *backup) checkGone(ctx context.Context) error {
 	var ids []string
 	lib.mu.RLock()
 	for _, ph := range lib.photos {
-		if bk.of(ph) != nil && !bk.wants(ph) {
-			ids = append(ids, bk.of(ph).ID)
+		if !bk.in(ph) {
+			continue
+		}
+		if b := bk.ours(ph); b != nil && !bk.wants(ph) {
+			ids = append(ids, b.ID)
 		}
 	}
 	lib.mu.RUnlock()
@@ -494,6 +544,9 @@ func (bk *backup) checkChanged() {
 	var files []file
 	lib.mu.RLock()
 	for _, ph := range lib.photos {
+		if !bk.in(ph) {
+			continue
+		}
 		if b := bk.of(ph); b != nil && bk.wants(ph) {
 			files = append(files, file{ph, lib.PhotoFile(ph), b})
 		}
@@ -509,7 +562,9 @@ func (bk *backup) checkChanged() {
 		lib.mu.Lock()
 		if bk.of(f.ph) == f.b {
 			bk.set(f.ph, nil)
-			old = append(old, f.b)
+			if !f.b.There { // (which cannot be put in GoogleTrash)
+				old = append(old, f.b)
+			}
 			changed = append(changed, f.ph)
 		}
 		lib.mu.Unlock()
@@ -535,7 +590,7 @@ func (bk *backup) upload(ctx context.Context) error {
 	var files []file
 	lib.mu.RLock()
 	todo := lib.photosLocked(func(ph *Photo) bool {
-		return bk.of(ph) == nil && bk.wants(ph)
+		return bk.in(ph) && bk.of(ph) == nil && bk.wants(ph)
 	})
 	for _, ph := range todo {
 		if ph.GoogleID != "" {
@@ -603,6 +658,18 @@ func (bk *backup) upload(ctx context.Context) error {
 			bk.res.Left = len(files) - i
 			return err
 		}
+		// those that were there already, which the app cannot see
+		var added []string
+		for k := range created {
+			if ierrs[k] == nil {
+				added = append(added, ids[k])
+			}
+		}
+		there, err := bk.lc.gone(ctx, added)
+		if err != nil {
+			bk.res.Left = len(files) - i
+			return err
+		}
 		var changed []*Photo
 		lib.mu.Lock()
 		for k, j := range created {
@@ -612,6 +679,10 @@ func (bk *backup) upload(ctx context.Context) error {
 				continue
 			}
 			backups[j].ID = ids[k]
+			if there[ids[k]] {
+				backups[j].There = true
+				bk.res.There++
+			}
 			bk.set(batch[j].ph, backups[j])
 			changed = append(changed, batch[j].ph)
 		}
@@ -649,7 +720,10 @@ func (bk *backup) makeAlbums(ctx context.Context) error {
 	trash := len(bk.state().Deleted) > 0
 	lib.mu.RLock()
 	for _, ph := range lib.photos {
-		if bk.of(ph) == nil {
+		if !bk.in(ph) {
+			continue
+		}
+		if bk.ours(ph) == nil {
 			continue
 		}
 		if !bk.wants(ph) {
@@ -746,7 +820,10 @@ func (bk *backup) fillAlbums(ctx context.Context) error {
 	lib.mu.Lock()
 	var changed []*Photo
 	for _, ph := range lib.photos {
-		b := bk.of(ph)
+		if !bk.in(ph) {
+			continue
+		}
+		b := bk.ours(ph)
 		if b == nil {
 			continue
 		}
@@ -879,7 +956,10 @@ func (bk *backup) setDescs(ctx context.Context) error {
 	var descs []desc
 	lib.mu.RLock()
 	for _, ph := range lib.photos {
-		if b := bk.of(ph); b != nil && bk.wants(ph) && ph.Desc != b.Desc {
+		if !bk.in(ph) {
+			continue
+		}
+		if b := bk.ours(ph); b != nil && bk.wants(ph) && ph.Desc != b.Desc {
 			descs = append(descs, desc{ph, b.ID, ph.Desc})
 		}
 	}

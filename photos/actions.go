@@ -391,30 +391,32 @@ func (a *App) photoMenu(m *core.Scene, pos image.Point) {
 	if idx, ok := a.grid.indexAt(pos); ok && !a.grid.Selected[idx] {
 		a.grid.SelectIndex(idx)
 	}
-	core.NewFuncButton(m).SetFunc(a.OpenWindow).SetIcon(icons.OpenInFull)
+	actionButton(m, a.OpenWindow, icons.OpenInFull)
 	if a.shown != allKey || a.searchResults != nil || a.grid != a.main {
-		core.NewFuncButton(m).SetFunc(a.ShowInAll).SetIcon(icons.PhotoLibrary)
+		actionButton(m, a.ShowInAll, icons.PhotoLibrary)
 	}
 	if ph := a.grid.CurrentPhoto(); ph != nil && !ph.GPS.IsZero() {
-		core.NewFuncButton(m).SetFunc(a.PhotosNearby).SetIcon(icons.MyLocation)
+		actionButton(m, a.PhotosNearby, icons.MyLocation)
 	}
-	core.NewFuncButton(m).SetFunc(a.Info).SetIcon(icons.Info)
-	core.NewFuncButton(m).SetFunc(a.Tag).SetIcon(icons.Label)
+	actionButton(m, a.Info, icons.Info)
+	actionButton(m, a.Tag, icons.Label)
 	if strings.HasPrefix(a.shown, "tag:") {
-		core.NewFuncButton(m).SetFunc(a.Untag).SetIcon(icons.LabelOff)
+		actionButton(m, a.Untag, icons.LabelOff)
 	}
-	core.NewFuncButton(m).SetFunc(a.SetDate).SetIcon(icons.CalendarMonth)
-	core.NewFuncButton(m).SetFunc(a.SaveMetadata).SetIcon(icons.Save)
+	actionButton(m, a.SetDate, icons.CalendarMonth)
+	actionButton(m, a.SaveMetadata, icons.Save)
 	core.NewSeparator(m)
-	core.NewFuncButton(m).SetFunc(a.RotateLeft).SetIcon(icons.RotateLeft)
-	core.NewFuncButton(m).SetFunc(a.RotateRight).SetIcon(icons.RotateRight)
+	actionButton(m, a.RotateLeft, icons.RotateLeft)
+	actionButton(m, a.RotateRight, icons.RotateRight)
 	core.NewSeparator(m)
 	if a.shown == trashKey {
-		core.NewFuncButton(m).SetFunc(a.Restore).SetIcon(icons.RestoreFromTrash)
+		actionButton(m, a.Restore, icons.RestoreFromTrash)
 	} else {
-		core.NewFuncButton(m).SetFunc(a.Trash).SetIcon(icons.Delete)
+		actionButton(m, a.Trash, icons.Delete)
 	}
-	core.NewFuncButton(m).SetFunc(a.Open).SetIcon(icons.OpenInNew)
+	actionButton(m, a.Open, icons.OpenInNew)
+	core.NewSeparator(m)
+	actionButton(m, a.BackupSelected, icons.CloudUpload)
 }
 
 // tagMenu is the context menu of the tree of tags.
