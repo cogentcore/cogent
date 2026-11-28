@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -162,6 +163,20 @@ func (st *store) meta(key string) string {
 	var res string
 	st.db.View(func(tx *bolt.Tx) error {
 		res = string(tx.Bucket(metaBucket).Get([]byte(key)))
+		return nil
+	})
+	return res
+}
+
+// metaPrefix returns the information about the library whose keys start
+// with the given prefix, by key.
+func (st *store) metaPrefix(prefix string) map[string]string {
+	res := map[string]string{}
+	st.db.View(func(tx *bolt.Tx) error {
+		c := tx.Bucket(metaBucket).Cursor()
+		for k, v := c.Seek([]byte(prefix)); k != nil && strings.HasPrefix(string(k), prefix); k, v = c.Next() {
+			res[string(k)] = string(v)
+		}
 		return nil
 	})
 	return res

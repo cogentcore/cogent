@@ -7,7 +7,10 @@ package photos
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,13 +29,42 @@ func googleTokenFile(email string) string {
 	return filepath.Join(core.TheApp.AppDataDir(), "auth", email, "google-token.json")
 }
 
+// googleScopes are the OAuth scopes of Google Photos used: picking photos
+// to download, and backing up photos.
+var googleScopes = []string{pickerScope, libraryAppendScope, libraryEditScope, libraryReadScope}
+
 // googleClient signs in to the Google account of the settings, or to one
 // chosen in the browser if there is none, returning a client of the
 // Picker API of Google Photos.
 func googleClient(ctx context.Context) (*pickerClient, error) {
+	hc, err := googleHTTP(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &pickerClient{http: hc}, nil
+}
+
+// googleHTTP signs in to the Google account of the settings, or to one
+// chosen in the browser if there is none, which is then that of the
+// settings, returning an HTTP client that adds its OAuth token to its
+// requests, for the APIs of Google Photos.
+func googleHTTP(ctx context.Context) (*http.Client, error) {
+	hc, user, err := googleSignIn(ctx, Settings.GoogleAccount)
+	if err != nil {
+		return nil, err
+	}
+	if user != "" && user != Settings.GoogleAccount {
+		Settings.GoogleAccount = user
+	}
+	return hc, nil
+}
+
+// googleSignIn signs in to the given Google account, or to one chosen in
+// the browser if "", returning an HTTP client that adds its OAuth token to
+// its requests, for the APIs of Google Photos, and the account.
+func googleSignIn(ctx context.Context, acct string) (*http.Client, string, error) {
 	google.UseBuiltinCredentials()
-	acct := Settings.GoogleAccount
-	ac := &auth.AuthConfig{Ctx: ctx, TokenFile: googleTokenFile, Scopes: []string{pickerScope}}
+	ac := &auth.AuthConfig{Ctx: ctx, TokenFile: googleTokenFile, Scopes: googleScopes}
 	if acct == "" {
 		ac.SelectAccount = true
 	} else {
@@ -41,12 +73,13 @@ func googleClient(ctx context.Context) (*pickerClient, error) {
 	}
 	ts, user, err := auth.GoogleTokenSource(ac)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	if user != nil && user.Email != "" && user.Email != acct {
-		Settings.GoogleAccount = user.Email
+	email := ""
+	if user != nil {
+		email = user.Email
 	}
-	return &pickerClient{http: oauth2.NewClient(ctx, ts)}, nil
+	return oauth2.NewClient(ctx, ts), email, nil
 }
 
 // SyncGoogle adds photos from Google Photos, as those from a phone
@@ -124,9 +157,100 @@ func (a *App) syncGoogle(ctx context.Context) (*GoogleResult, error) {
 	return res, err
 }
 
-// CancelSync stops syncing with Google Photos.
+// CancelSync stops syncing with Google Photos, or backing up to it.
 func (a *App) CancelSync() { //types:add
 	if a.syncCancel != nil {
 		a.syncCancel()
 	}
+}
+
+// BackUp backs up the photos to Google Photos, with an album for each
+// tag, which can be shared there: it uploads the photos not backed up
+// yet, and those changed since, as when rotated, except for those that
+// came from Google Photos, and updates the albums of their tags. Photos
+// in the trash here, or deleted, and the old versions of those changed,
+// are put in the GoogleTrash album there, to be deleted there by hand, as
+// apps cannot delete photos in Google Photos. Google allows about 9,000
+// photos a day to be backed up: backing up again goes on from where it
+// stopped.
+func (a *App) BackUp() { //types:add
+	if a.lib == nil || a.syncCancel != nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.syncCancel = cancel
+	a.updateToolbar()
+	go func() {
+		a.busy.Lock()
+		defer a.busy.Unlock()
+		res, err := a.backUp(ctx)
+		cancel()
+		a.AsyncLock()
+		defer a.AsyncUnlock()
+		a.syncCancel = nil
+		a.statusText = ""
+		if errors.Is(err, context.Canceled) {
+			err = nil
+		}
+		core.ErrorSnackbar(a, err, "Error backing up to Google Photos")
+		if len(res) > 0 {
+			core.MessageSnackbar(a, strings.Join(res, ". "))
+		}
+		saveSettings(a)
+		a.refresh()
+	}()
+}
+
+// backupAccounts returns the accounts to back up to: those of the
+// settings, or else the GoogleAccount, for all of the photos ("" to choose
+// it when signing in).
+func backupAccounts() []BackupAccount {
+	if len(Settings.BackupAccounts) > 0 {
+		return Settings.BackupAccounts
+	}
+	return []BackupAccount{{Account: Settings.GoogleAccount}}
+}
+
+// backUp does [App.BackUp], in its own goroutine, backing up to each of
+// the accounts in turn, signing in to each.
+func (a *App) backUp(ctx context.Context) ([]string, error) {
+	accts := backupAccounts()
+	var msgs []string
+	for i, ba := range accts {
+		if ba.Account == "" && len(accts) > 1 {
+			return msgs, fmt.Errorf("backup account %d has no email address, in the settings", i+1)
+		}
+		a.setStatus("Signing in to Google Photos " + ba.Account + "…")
+		hc, user, err := googleSignIn(ctx, ba.Account)
+		if err != nil {
+			return msgs, err
+		}
+		if ba.Account == "" { // all to the account chosen
+			ba.Account = user
+			Settings.GoogleAccount = user
+		} else if !strings.EqualFold(user, ba.Account) {
+			return msgs, fmt.Errorf("signed in to %s instead of %s: back up again, and choose %s", user, ba.Account, ba.Account)
+		}
+		a.setStatus("Backing up to " + ba.Account + "…")
+		res, err := a.lib.backupGoogle(ctx, &libraryClient{http: hc}, ba.Account, ba.Has, a.progress("Backing up to "+ba.Account))
+		if res != nil {
+			msg := res.String()
+			if len(accts) > 1 {
+				msg = ba.Account + ": " + msg
+			}
+			msgs = append(msgs, msg)
+		}
+		if err != nil {
+			return msgs, err
+		}
+	}
+	if len(accts) > 1 {
+		n := len(a.lib.Photos(func(ph *Photo) bool {
+			return ph.Trashed.IsZero() && !slices.ContainsFunc(accts, func(ba BackupAccount) bool { return ba.Has(ph) })
+		}))
+		if n > 0 {
+			msgs = append(msgs, fmt.Sprintf("%d photos are in the dates of none of the accounts", n))
+		}
+	}
+	return msgs, nil
 }

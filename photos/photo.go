@@ -91,6 +91,11 @@ type Photo struct {
 	// GoogleID is the ID of the photo in Google Photos, if it was
 	// downloaded from there, so that it is not downloaded again.
 	GoogleID string `edit:"-"`
+
+	// Backups are the states of the backups of the photo in Google
+	// Photos, by the Google accounts it is backed up to (see
+	// [Library.backupGoogle]).
+	Backups map[string]*GoogleBackup `edit:"-" display:"-" json:",omitempty"`
 }
 
 // GPSCoord is a GPS position as decimal degrees.

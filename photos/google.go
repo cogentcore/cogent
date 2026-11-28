@@ -93,6 +93,13 @@ func (it *pickedItem) created() time.Time {
 // do does a request of the API with the given method, URL, and JSON body,
 // if any, decoding the JSON response into res, if not nil.
 func (pc *pickerClient) do(ctx context.Context, method, u string, body, res any) error {
+	return doJSON(ctx, pc.http, method, u, body, res)
+}
+
+// doJSON does a request of an API of Google with the given client, method,
+// URL, and JSON body, if any, decoding the JSON response into res, if not
+// nil. Errors of the API are [*googleError]s.
+func doJSON(ctx context.Context, hc *http.Client, method, u string, body, res any) error {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -108,7 +115,7 @@ func (pc *pickerClient) do(ctx context.Context, method, u string, body, res any)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := pc.http.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return err
 	}
@@ -126,6 +133,26 @@ func (pc *pickerClient) do(ctx context.Context, method, u string, body, res any)
 	return json.Unmarshal(data, res)
 }
 
+// googleError is an error of an API of Google, with the HTTP status of
+// the response, and the status and message of its error, if any.
+type googleError struct {
+	// HTTP is the HTTP status code, as 429 for too many requests.
+	HTTP int
+
+	// Status is the status of the error, as RESOURCE_EXHAUSTED.
+	Status string
+
+	// Message is the message of the error.
+	Message string
+}
+
+func (e *googleError) Error() string {
+	if e.Status != "" {
+		return fmt.Sprintf("google photos: %s (%s)", e.Message, e.Status)
+	}
+	return fmt.Sprintf("google photos: %s: %s", http.StatusText(e.HTTP), e.Message)
+}
+
 // apiError returns the error of a response of Google with the given status
 // and body, with its message if it has one.
 func apiError(status int, body []byte) error {
@@ -136,9 +163,9 @@ func apiError(status int, body []byte) error {
 		} `json:"error"`
 	}
 	if json.Unmarshal(body, &ge) == nil && ge.Error.Message != "" {
-		return fmt.Errorf("google photos: %s (%s)", ge.Error.Message, ge.Error.Status)
+		return &googleError{HTTP: status, Status: ge.Error.Status, Message: ge.Error.Message}
 	}
-	return fmt.Errorf("google photos: %s: %s", http.StatusText(status), strings.TrimSpace(string(body)))
+	return &googleError{HTTP: status, Message: strings.TrimSpace(string(body))}
 }
 
 // createSession makes a new session of picking photos, for up to the

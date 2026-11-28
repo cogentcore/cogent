@@ -88,7 +88,8 @@ type App struct {
 	// follow the current photo in the grid (see [App.OpenWindow]).
 	windows []*Viewer
 
-	// syncCancel stops the sync with Google Photos in progress, if any.
+	// syncCancel stops the sync with Google Photos, or the backup to it,
+	// in progress, if any.
 	syncCancel func()
 
 	// keySeq1 is the first chord of a key sequence being typed, as
@@ -292,6 +293,9 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 	} else {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.SyncGoogle).SetText("Sync").SetIcon(icons.Sync).SetTooltip("Add photos from Google Photos, picked there")
+		})
+		tree.Add(p, func(w *core.FuncButton) {
+			w.SetFunc(a.BackUp).SetText("Back up").SetIcon(icons.CloudUpload).SetTooltip("Back up the photos to Google Photos, with an album for each tag")
 		})
 	}
 	tree.Add(p, func(w *core.Separator) {})

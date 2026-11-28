@@ -215,7 +215,12 @@ func (lib *Library) RenameGroup(old, group string) error {
 		}
 	}
 	lib.mu.Unlock()
-	errs = append(errs, lib.Save(phs...))
+	errs = append(errs, lib.Save(phs...), lib.renameBackupTags(func(t string) string {
+		if inGroup(t, old) {
+			return move(t)
+		}
+		return t
+	}))
 	return errors.Join(errs...)
 }
 

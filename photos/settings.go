@@ -44,6 +44,12 @@ type SettingsData struct { //types:add
 	// synced, which is chosen when signing in the first time.
 	GoogleAccount string
 
+	// BackupAccounts are the Google accounts that the photos are backed up
+	// to in Google Photos, each with the photos taken in its dates, as
+	// for an account of the photos up to a day, and another for those
+	// after. With none, they are all backed up to the GoogleAccount.
+	BackupAccounts []BackupAccount
+
 	// GoogleSynced is when photos were last synced from Google Photos.
 	GoogleSynced time.Time `display:"-"`
 

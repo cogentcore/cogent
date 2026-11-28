@@ -615,7 +615,7 @@ func (lib *Library) moveTrash(phs []*Photo, trash bool) error {
 func (lib *Library) Delete(phs ...*Photo) error {
 	lib.mu.Lock()
 	defer lib.mu.Unlock()
-	var errs []error
+	errs := []error{lib.deletedBackups(phs)}
 	var names []string
 	for _, ph := range phs {
 		if err := os.Remove(lib.PhotoFile(ph)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -793,7 +793,12 @@ func (lib *Library) RenameTag(old, tag string) error {
 		ph.AddTag(tag) // nothing for ""
 	}
 	lib.mu.Unlock()
-	return lib.Save(phs...)
+	return errors.Join(lib.Save(phs...), lib.renameBackupTags(func(t string) string {
+		if t == old {
+			return tag
+		}
+		return t
+	}))
 }
 
 // goPixThumbsKey is the key in the meta of the store of whether the
