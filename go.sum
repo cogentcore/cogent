@@ -1,7 +1,7 @@
 codeberg.org/go-pdf/fpdf v0.12.0 h1:g8E/1VqGqB2lZUUaqQrrTnA0IEJLPTTX1DZ0qS/ZmhU=
 codeberg.org/go-pdf/fpdf v0.12.0/go.mod h1:WJNJ2bvCj81rZBdhOf7lKOGoSl+OKMXcIcXqDcP8r5Y=
-cogentcore.org/core v0.5.55 h1:hXC14mzQ3Uexay5RJLFOm6kLwRycorjvTVgF9pdxSyQ=
-cogentcore.org/core v0.5.55/go.mod h1:0wf68yC+w4dZP+3guhJEIigJ4nNgZ0ZzK/AVI0fA9zo=
+cogentcore.org/core v0.5.56 h1:qcz5ZiNLy+yl+8qzZgD2dwGg72V91UG7ARSZMwsizOA=
+cogentcore.org/core v0.5.56/go.mod h1:6LsggJwK7a0rg6M2I1vXEBcFCf6pxL4CwEvhuJOjVnc=
 cogentcore.org/lab v0.2.28 h1:P4URSUPiqe5eGws/c/vxRBQ3TiLTDrWpyk2WyBiKHAM=
 cogentcore.org/lab v0.2.28/go.mod h1:CGutro2R0hUmw113YeKsuVM9iZLIuFRiEDTeFsiKqFs=
 git.sr.ht/~sbinet/overlayfs v0.1.1 h1:HvCHXT1cs8RMSjNLQXxPPosB2hgR3tRC8RniH0f3ESg=
@@ -111,10 +111,6 @@ github.com/cogentcore/glfw4/v3.4/glfw v0.1.0-pre.2.0.20261121165724-248ae4b326b2
 github.com/cogentcore/glfw4/v3.4/glfw v0.1.0-pre.2.0.20261121165724-248ae4b326b2/go.mod h1:waM8FoqA2BC05ULyqxtidvQ/XA5qv8s25frAJkBFTlQ=
 github.com/cogentcore/go-imap/v2 v2.0.0-20261125174307-259d719c2d5d h1:ja+ojxeTKdhuN1gOA5nFOtp1YDsjKmDPifwVJYVK5Lo=
 github.com/cogentcore/go-imap/v2 v2.0.0-20261125174307-259d719c2d5d/go.mod h1:VNv9UlhF72pGzVi5TKXL2OAxdkZjU/KkYtSScG/3s5o=
-github.com/cogentcore/mvm v0.0.0-20261120030535-e3f31e8a9ab5 h1:+8inEpwi0WhT+V2sGqRxN8tSCTU5iJgUiOQ8ZW2T/BY=
-github.com/cogentcore/mvm v0.0.0-20261120030535-e3f31e8a9ab5/go.mod h1:K/Zh/ATxZT2WBuvu5pkyP1s11+9MwFu4whU6fXET0ew=
-github.com/cogentcore/mvm v0.0.0-20261128105706-2f68ecbbcc00 h1:Ip5DIuRHjku8+HY4NnfK2BNnaFKPAGfUd5dI1LQ9EtM=
-github.com/cogentcore/mvm v0.0.0-20261128105706-2f68ecbbcc00/go.mod h1:K/Zh/ATxZT2WBuvu5pkyP1s11+9MwFu4whU6fXET0ew=
 github.com/cogentcore/mvm v0.0.0-20261128220831-b69c3e55c816 h1:LBUvT0tKcLNtyLE3MhunWlKhCb/9LMjOFXTK8MaEm2E=
 github.com/cogentcore/mvm v0.0.0-20261128220831-b69c3e55c816/go.mod h1:K/Zh/ATxZT2WBuvu5pkyP1s11+9MwFu4whU6fXET0ew=
 github.com/cogentcore/star-tex v0.7.2-0.20260625151004-a16970c7d698 h1:GsehCn/Dw8hhYAonDQO48EJz63sAAF4wxEhHmHt/xKA=
