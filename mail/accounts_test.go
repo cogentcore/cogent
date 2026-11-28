@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"cogentcore.org/core/base/auth"
 	"cogentcore.org/core/base/iox/imagex"
 	"cogentcore.org/core/base/iox/tomlx"
 	"cogentcore.org/core/core"
@@ -21,6 +23,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zalando/go-keyring"
+	"golang.org/x/oauth2"
 )
 
 // newPasswordIMAP starts an in-memory IMAP server like that of iCloud: its
@@ -227,4 +230,26 @@ func TestMicrosoftAccount(t *testing.T) {
 	t.Setenv("MICROSOFT_OAUTH2_CLIENT_ID", "")
 	_, _, err := tokenSource(Microsoft, a.authConfig(context.Background(), "me@ru.nl"))
 	assert.ErrorContains(t, err, "MICROSOFT_OAUTH2_CLIENT_ID")
+}
+
+// TestSignOut tests signing out of an account that signs in with OAuth:
+// its saved sign-in is forgotten, from the keychain, and it is no longer
+// signed in, but it stays, with its local copy of the mail.
+func TestSignOut(t *testing.T) {
+	const email = "me@gmail.com"
+	b, a := newAccountsApp(t)
+	Settings.addAccount(Account{Type: Gmail, Email: email})
+	tok := &oauth2.Token{AccessToken: "access", RefreshToken: "refresh", Expiry: time.Now().Add(time.Hour)}
+	require.NoError(t, auth.SaveToken(tok, a.tokenFile(email)))
+	a.setTokens(email, oauth2.StaticTokenSource(tok))
+	require.True(t, a.signedIn(email))
+	core.RenderImage(b, core.Locked(b, func() {
+		a.SignOut(email)
+	}), func() {
+		<-a.signedOut
+		assert.False(t, a.signedIn(email))
+		assert.True(t, Settings.hasAccount(email), "still there")
+		_, err := keyring.Get("Cogent Core auth", a.tokenFile(email))
+		assert.ErrorIs(t, err, keyring.ErrNotFound, "forgotten")
+	})
 }

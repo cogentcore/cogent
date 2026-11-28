@@ -84,6 +84,11 @@ func (a *App) mailboxMenu(email, label string) func(m *core.Scene, pos image.Poi
 				core.NewButton(m).SetText("Sign in again").SetIcon(icons.Login).OnClick(func(e events.Event) {
 					a.SignInAgain(email)
 				})
+				if a.signedIn(email) {
+					core.NewButton(m).SetText("Sign out").SetIcon(icons.Logout).OnClick(func(e events.Event) {
+						a.SignOut(email)
+					})
+				}
 				if accountType(email) == Gmail { // with Google Contacts
 					a.syncContactsButton(m, email)
 				}
