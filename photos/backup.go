@@ -354,7 +354,7 @@ func (bk *backup) set(ph *Photo, b *GoogleBackup) {
 // the albums of its tags there: it is not in the trash, and is in the
 // dates of the account.
 func (bk *backup) wants(ph *Photo) bool {
-	return ph.Trashed.IsZero() && bk.has(ph)
+	return ph.inAll() && bk.has(ph)
 }
 
 // state returns a copy of the state of the backup in the account.

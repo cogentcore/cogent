@@ -202,6 +202,23 @@ func (st *store) imported() map[string]bool {
 	return res
 }
 
+// removeImported forgets that the photos with the given keys were
+// imported from devices.
+func (st *store) removeImported(keys ...string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	return st.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(importedBucket)
+		for _, k := range keys {
+			if err := b.Delete([]byte(k)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // setImported records that the photo with the given key was imported
 // from a device.
 func (st *store) setImported(key string) error {

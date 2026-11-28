@@ -246,7 +246,7 @@ func (a *App) backUp(ctx context.Context) ([]string, error) {
 	}
 	if len(accts) > 1 {
 		n := len(a.lib.Photos(func(ph *Photo) bool {
-			return ph.Trashed.IsZero() && !slices.ContainsFunc(accts, func(ba BackupAccount) bool { return ba.Has(ph) })
+			return ph.inAll() && !slices.ContainsFunc(accts, func(ba BackupAccount) bool { return ba.Has(ph) })
 		}))
 		if n > 0 {
 			msgs = append(msgs, fmt.Sprintf("%d photos are in the dates of none of the accounts", n))

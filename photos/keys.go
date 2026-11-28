@@ -69,6 +69,7 @@ const (
 	KeyFocusSearch
 	KeyFocusNextPanel
 	KeyFocusPrevPanel
+	KeyPlayLive
 )
 
 // KeyMap is a map of the keyboard shortcuts of the actions of the main
@@ -88,6 +89,7 @@ func DefaultKeys() KeyMap {
 		"Command+Alt+F":     KeyFocusSearch,
 		"Control+Tab":       KeyFocusNextPanel,
 		"Control+Shift+Tab": KeyFocusPrevPanel,
+		"Command+Alt+L":     KeyPlayLive,
 	}
 }
 
@@ -154,6 +156,7 @@ var shortcuts = []shortcut{
 	{KeyFocusSearch, (*App).FocusSearch},
 	{KeyFocusNextPanel, (*App).FocusNextPanel},
 	{KeyFocusPrevPanel, (*App).FocusPrevPanel},
+	{KeyPlayLive, (*App).PlayLive},
 }
 
 // textKeys are the standard key functions of editing text, whose chords
@@ -254,6 +257,13 @@ func (a *App) appKeys(e events.Event) {
 // the text.
 func (a *App) typing() bool {
 	return a.search != nil && a.search.StateIs(states.Focused)
+}
+
+// PlayLive plays the video of the Live Photo shown, if it is one.
+func (a *App) PlayLive() { //types:add
+	if a.viewer != nil {
+		a.viewer.PlayLive()
+	}
 }
 
 // FocusSearch moves the keyboard focus to the search field.

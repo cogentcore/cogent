@@ -30,6 +30,9 @@ type File struct {
 	Width, Height int
 	Movie         bool
 	Duration      time.Duration
+	Burst         string
+	BurstPicked   bool
+	BurstFavorite bool
 }
 
 var errNone = errors.New("importing from devices is only on the Mac")

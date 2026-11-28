@@ -89,7 +89,15 @@ static void onMain(dispatch_block_t block) {
 	NSMutableArray* files = [NSMutableArray new];
 	for (ICCameraItem* item in camera.mediaFiles) {
 		if ([item isKindOfClass:[ICCameraFile class]]) {
-			[files addObject:item];
+			ICCameraFile* f = (ICCameraFile*)item;
+			[files addObject:f];
+			// the files with it, as the videos of Live Photos and the
+			// edits (.AAE) of iPhones
+			for (ICCameraItem* sc in f.sidecarFiles) {
+				if ([sc isKindOfClass:[ICCameraFile class]] && ![files containsObject:sc]) {
+					[files addObject:sc];
+				}
+			}
 		}
 	}
 	d.files = files;
@@ -223,6 +231,10 @@ icFile* icFiles(int i, int* n) {
 			res[k].height = (int)f.height;
 			res[k].movie = [f.UTI isEqualToString:@"public.movie"] || f.duration > 0;
 			res[k].duration = f.duration;
+			NSString* burst = f.burstUUID != nil ? f.burstUUID : @"";
+			res[k].burst = strdup(burst.UTF8String);
+			res[k].burstPicked = f.burstPicked ? 1 : 0;
+			res[k].burstFavorite = f.burstFavorite ? 1 : 0;
 		}
 		*n = count;
 	});
@@ -232,6 +244,7 @@ icFile* icFiles(int i, int* n) {
 void icFreeFiles(icFile* files, int n) {
 	for (int k = 0; k < n; k++) {
 		free(files[k].name);
+		free(files[k].burst);
 	}
 	free(files);
 }

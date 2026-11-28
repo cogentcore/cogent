@@ -38,7 +38,7 @@ func distance(a, b GPSCoord) float64 {
 // newest first if newest.
 func (lib *Library) PhotosNear(loc GPSCoord, radius float64, newest bool) []*Photo {
 	phs := lib.Photos(func(ph *Photo) bool {
-		return ph.Trashed.IsZero() && !ph.GPS.IsZero() && distance(loc, ph.GPS) <= radius
+		return ph.inAll() && !ph.GPS.IsZero() && distance(loc, ph.GPS) <= radius
 	})
 	if newest {
 		slices.Reverse(phs)

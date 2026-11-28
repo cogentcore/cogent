@@ -23,14 +23,18 @@ import (
 )
 
 // The files of a library, in its directory (see [Library.Dir]):
-// the photos in All, the photos in the trash in Trash, the store in
+// the photos in All, the photos in the trash in Trash, the original files
+// of edited photos in Originals (see [Photo.Original]), the videos of Live
+// Photos in Live (see [Photo.LiveExt]), the store in
 // photos.db, and the search index in search.bleve. The thumbnails are
 // in the cache directory of the user (see [Library.thumbDir]).
 const (
-	allDir    = "All"
-	trashDir  = "Trash"
-	storeFile = "photos.db"
-	searchDir = "search.bleve"
+	allDir       = "All"
+	trashDir     = "Trash"
+	originalsDir = "Originals"
+	liveDir      = "Live"
+	storeFile    = "photos.db"
+	searchDir    = "search.bleve"
 )
 
 // trashDays is the number of days that photos stay in the trash, after
@@ -67,7 +71,7 @@ type Library struct {
 // [Library.Scan] to update it from the files of the photos.
 func OpenLibrary(dir string) (*Library, error) {
 	lib := &Library{Dir: dir, ThumbDir: defaultThumbDir()}
-	for _, d := range []string{allDir, trashDir} {
+	for _, d := range []string{allDir, trashDir, originalsDir, liveDir} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
 			return nil, err
 		}
@@ -89,6 +93,9 @@ func OpenLibrary(dir string) (*Library, error) {
 	}
 	if err := lib.migrateTags(); err != nil {
 		slog.Error("photos: tags in groups", "err", err)
+	}
+	if err := lib.fixWrongLives(); err != nil {
+		slog.Error("photos: the videos taken as those of Live Photos", "err", err)
 	}
 	return lib, nil
 }
@@ -116,13 +123,93 @@ func (lib *Library) thumbDir() string {
 	return lib.ThumbDir
 }
 
-// PhotoFile returns the file of the given photo, in All or Trash.
+// PhotoFile returns the file of the given photo, in All, Trash, or
+// Originals.
 func (lib *Library) PhotoFile(ph *Photo) string {
 	d := allDir
+	switch {
+	case !ph.Trashed.IsZero():
+		d = trashDir
+	case ph.IsOriginal:
+		d = originalsDir
+	}
+	return filepath.Join(lib.Dir, d, ph.Filename())
+}
+
+// LiveFile returns the file of the video of the Live Photo of the given
+// photo, if it is one (see [Photo.LiveExt]), or "": in Live, or in Trash
+// with the photo, named as the photo, with liv_ instead of img_.
+func (lib *Library) LiveFile(ph *Photo) string {
+	if ph.LiveExt == "" {
+		return ""
+	}
+	d := liveDir
 	if !ph.Trashed.IsZero() {
 		d = trashDir
 	}
-	return filepath.Join(lib.Dir, d, ph.Filename())
+	return filepath.Join(lib.Dir, d, "liv_"+strings.TrimPrefix(ph.Name, ph.namePrefix()+"_")+ph.LiveExt)
+}
+
+// addLive adds the given video file as that of the Live Photo of the
+// given photo, moving it into Live, unless it has one already.
+func (lib *Library) addLive(ph *Photo, filename string) error {
+	lib.mu.Lock()
+	defer lib.mu.Unlock()
+	if ph.LiveExt != "" {
+		return nil
+	}
+	_, ext := splitExt(filename)
+	ph.LiveExt = strings.ToLower(ext)
+	if err := moveOrCopy(filename, lib.LiveFile(ph), true); err != nil {
+		ph.LiveExt = ""
+		return err
+	}
+	return lib.store.put(ph)
+}
+
+// livesCheckedKey is the key in the meta of the store of whether the
+// videos of Live Photos were checked (see [Library.fixWrongLives]).
+const livesCheckedKey = "livesChecked"
+
+// fixWrongLives moves the videos taken as those of Live Photos that are
+// not (see [isLiveVideo]), as other videos with the names of their photos,
+// into All, as videos, once: before they were told apart by their dates
+// and lengths.
+func (lib *Library) fixWrongLives() error {
+	if lib.store.meta(livesCheckedKey) != "" {
+		return nil
+	}
+	var wrong []*Photo
+	lib.mu.RLock()
+	for _, ph := range lib.photos {
+		if ph.LiveExt == "" {
+			continue
+		}
+		v := &Photo{}
+		if err := v.readExif(lib.LiveFile(ph)); err == nil && !isLiveVideo(v, ph) {
+			wrong = append(wrong, ph)
+		}
+	}
+	lib.mu.RUnlock()
+	var errs []error
+	for _, ph := range wrong {
+		lib.mu.Lock()
+		file := lib.LiveFile(ph)
+		ph.LiveExt = ""
+		errs = append(errs, lib.store.put(ph))
+		lib.mu.Unlock()
+		v, err := lib.importFile(file, true)
+		if err != nil && !errors.Is(err, errAlready) {
+			errs = append(errs, err)
+			continue
+		}
+		slog.Info("photos: a video taken as that of a Live Photo is a video", "photo", ph.Name, "video", v.Name)
+		errs = append(errs, lib.Save(v))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	return lib.store.setMeta(livesCheckedKey, time.Now().Format(time.RFC3339))
 }
 
 // thumbFile returns the file of the thumbnail of the given photo.
@@ -168,13 +255,13 @@ func sortByDate(phs []*Photo) {
 }
 
 // Tags returns the numbers of photos with each tag, not counting the
-// photos in the trash.
+// photos in the trash, nor the originals.
 func (lib *Library) Tags() map[string]int {
 	lib.mu.RLock()
 	defer lib.mu.RUnlock()
 	res := map[string]int{}
 	for _, ph := range lib.photos {
-		if !ph.Trashed.IsZero() {
+		if !ph.inAll() {
 			continue
 		}
 		for _, t := range ph.Tags {
@@ -229,6 +316,9 @@ func (lib *Library) renameTo(ph *Photo, name, ext string) error {
 		return err
 	}
 	os.Rename(oldThumb, lib.thumbFile(&np))
+	if lf := lib.LiveFile(ph); lf != "" {
+		os.Rename(lf, lib.LiveFile(&np))
+	}
 	ph.Name, ph.Ext = name, ext
 	delete(lib.photos, oldName)
 	lib.photos[name] = ph
@@ -292,7 +382,7 @@ func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
 			continue
 		}
 		name, ext := splitExt(fn)
-		if ph, ok := lib.photos[name]; ok && ph.Ext == ext && ph.Trashed.IsZero() && !seen[name] {
+		if ph, ok := lib.photos[name]; ok && ph.Ext == ext && ph.inAll() && !seen[name] {
 			seen[name] = true
 			info, err := e.Info()
 			if err == nil && !info.ModTime().Equal(ph.FileMod) {
@@ -312,7 +402,7 @@ func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
 	}
 	var gone []string
 	for name, ph := range lib.photos {
-		if ph.Trashed.IsZero() && !seen[name] {
+		if ph.inAll() && !seen[name] {
 			gone = append(gone, name)
 		}
 	}
@@ -438,8 +528,12 @@ func (lib *Library) SetDate(ph *Photo, date time.Time) error {
 	ph.DateTaken, ph.DateSet = noZone(date), true
 	os.Remove(lib.thumbFile(ph)) // made again with the date
 	err := lib.renameByDate(ph, nil)
-	if err == nil && isJPEG(ph.Filename()) {
+	if err == nil && canWriteExif(ph.Filename()) {
 		err = lib.writeExif(ph)
+		if err != nil && isHEIC(ph.Filename()) { // as one without a date
+			slog.Info("photos: the date could not be written", "err", err)
+			err = nil
+		}
 	}
 	if ph.IsVideo() { // the thumbnail has the date
 		os.Remove(lib.thumbFile(ph))
@@ -461,7 +555,12 @@ func (lib *Library) writeExif(ph *Photo) error {
 }
 
 // Rotate rotates the given photo by the given degrees clockwise (a
-// multiple of 90), and saves it. Its thumbnail is made again.
+// multiple of 90), and saves it. Its thumbnail is made again. The
+// orientation is written into the metadata of JPEG and HEIC files (see
+// [writeExif]), so that other apps, as Google Photos, show it rotated, and
+// into videos (see [Library.rotateVideo]); the rotation of other photos,
+// and of HEIC files without the orientation in their metadata, is only
+// here.
 func (lib *Library) Rotate(ph *Photo, degrees int) error {
 	if ph.IsVideo() {
 		return lib.rotateVideo(ph, degrees)
@@ -470,8 +569,12 @@ func (lib *Library) Rotate(ph *Photo, degrees int) error {
 	ph.Rotation = ((ph.Rotation+degrees)%360 + 360) % 360
 	os.Remove(lib.thumbFile(ph)) // made again
 	var err error
-	if isJPEG(ph.Filename()) { // into its orientation
+	if canWriteExif(ph.Filename()) { // into its orientation
 		err = writeExif(ph, lib.PhotoFile(ph))
+		if err != nil && isHEIC(ph.Filename()) { // rotated here only
+			slog.Info("photos: the orientation could not be written", "err", err)
+			err = nil
+		}
 	}
 	lib.mu.Unlock()
 	return errors.Join(err, lib.store.put(ph))
@@ -507,9 +610,14 @@ func (lib *Library) WriteMetadata(phs []*Photo, convert bool, progress ScanProgr
 		old := ph.Name
 		var werr error
 		switch {
-		case isJPEG(file):
+		case canWriteExif(file):
 			ph.Ext = strings.ToLower(ph.Ext)
 			werr = lib.writeExif(ph)
+			if werr != nil && isHEIC(file) { // without the tags to change
+				skipped++
+				lib.mu.Unlock()
+				continue
+			}
 		case convert && !isHEIC(file):
 			werr = lib.convertToJPEG(ph)
 		default:
@@ -591,7 +699,7 @@ func (lib *Library) moveTrash(phs []*Photo, trash bool) error {
 		if trash == !ph.Trashed.IsZero() {
 			continue
 		}
-		from := lib.PhotoFile(ph)
+		from, liveFrom := lib.PhotoFile(ph), lib.LiveFile(ph)
 		if trash {
 			ph.Trashed = time.Now()
 		} else {
@@ -604,6 +712,11 @@ func (lib *Library) moveTrash(phs []*Photo, trash bool) error {
 			}
 			errs = append(errs, err)
 			continue
+		}
+		if liveFrom != "" { // with its Live Photo video
+			if err := os.Rename(liveFrom, lib.LiveFile(ph)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				errs = append(errs, err)
+			}
 		}
 		moved = append(moved, ph)
 	}
@@ -623,6 +736,9 @@ func (lib *Library) Delete(phs ...*Photo) error {
 			continue
 		}
 		os.Remove(lib.thumbFile(ph))
+		if lf := lib.LiveFile(ph); lf != "" {
+			os.Remove(lf)
+		}
 		delete(lib.photos, ph.Name)
 		names = append(names, ph.Name)
 	}
@@ -684,12 +800,112 @@ func (lib *Library) Import(files []string, move bool, tags []string, progress Sc
 	return phs, errors.Join(errs...)
 }
 
+// moveOrCopy moves (if move) or copies the given file to the given one,
+// copying it if it cannot be moved, as across volumes.
+func moveOrCopy(from, to string, move bool) error {
+	var err error
+	if move {
+		err = os.Rename(from, to)
+	}
+	if !move || err != nil {
+		err = copyFile(to, from)
+		if err == nil && move {
+			os.Remove(from)
+		}
+	}
+	return err
+}
+
+// addOriginal adds the given file as the original of the given edited
+// photo (see [Photo.Original]), in Originals, moving it there, unless it
+// has one already.
+func (lib *Library) addOriginal(ph *Photo, filename string) error {
+	name, ext := splitExt(filename)
+	o := &Photo{OrigName: name, Ext: strings.ToLower(ext), IsOriginal: true}
+	if err := o.readExif(filename); err != nil {
+		return err
+	}
+	lib.mu.Lock()
+	defer lib.mu.Unlock()
+	if _, ok := lib.photos[ph.Original]; ok && ph.Original != "" {
+		return nil
+	}
+	if err := lib.addOriginalLocked(ph, o, filename); err != nil {
+		return err
+	}
+	return lib.store.put(o, ph)
+}
+
+// addOriginalLocked adds the given photo, of the given file, as the
+// original of the given photo, under the lock, moving the file into
+// Originals. The caller saves them.
+func (lib *Library) addOriginalLocked(ph, o *Photo, filename string) error {
+	o.IsOriginal = true
+	o.Name, o.Number = lib.uniqueName(o, 0, nil)
+	to := lib.PhotoFile(o)
+	if err := moveOrCopy(filename, to, true); err != nil {
+		return err
+	}
+	if st, err := os.Stat(to); err == nil {
+		o.FileMod = st.ModTime()
+	}
+	lib.photos[o.Name] = o
+	ph.Original = o.Name
+	return nil
+}
+
+// replaceWithEdit replaces the file of the given photo with the given
+// file, a newer edit of it, as made by a phone, keeping what is set here,
+// as its tags, and its date if set here. If keep, its file, which is its
+// original, is kept in Originals (see [Photo.Original]); otherwise it is
+// replaced.
+func (lib *Library) replaceWithEdit(ph *Photo, filename string, keep bool) error {
+	name, ext := splitExt(filename)
+	np := &Photo{}
+	if err := np.readExif(filename); err != nil {
+		return err
+	}
+	lib.mu.Lock()
+	old := lib.PhotoFile(ph)
+	if keep && ph.Original == "" {
+		o := &Photo{OrigName: ph.OrigName, Ext: ph.Ext}
+		if err := o.readExif(old); err != nil {
+			lib.mu.Unlock()
+			return err
+		}
+		if err := lib.addOriginalLocked(ph, o, old); err != nil {
+			lib.mu.Unlock()
+			return err
+		}
+		lib.store.put(o)
+	} else {
+		os.Remove(old)
+	}
+	np.Name, np.Number, np.Tags, np.Desc = ph.Name, ph.Number, ph.Tags, ph.Desc
+	np.Trashed, np.GoogleID, np.Backups, np.Original = ph.Trashed, ph.GoogleID, ph.Backups, ph.Original
+	np.LiveExt = ph.LiveExt
+	if ph.DateSet {
+		np.DateTaken, np.DateSet = ph.DateTaken, true
+	}
+	np.OrigName, np.Ext = name, strings.ToLower(ext)
+	*ph = *np
+	to := lib.PhotoFile(ph)
+	err := moveOrCopy(filename, to, true)
+	if st, serr := os.Stat(to); serr == nil {
+		ph.FileMod = st.ModTime()
+	}
+	os.Remove(lib.thumbFile(ph))
+	lib.mu.Unlock()
+	return errors.Join(err, lib.Save(ph))
+}
+
 // errAlready is the error of adding a photo that is in the library already.
 var errAlready = errors.New("the photo is in the library already")
 
 // importFile copies (or moves) the given file into the library,
 // renamed by its date, unless the same photo is in it already, by the
-// date it was taken and its size, which is returned, with [errAlready].
+// date it was taken and its size, and its name or file size (see
+// [Library.samePhoto]), which is returned, with [errAlready].
 func (lib *Library) importFile(filename string, move bool) (*Photo, error) {
 	name, ext := splitExt(filename)
 	ph := &Photo{OrigName: name, Ext: strings.ToLower(ext)}
@@ -700,25 +916,19 @@ func (lib *Library) importFile(filename string, move bool) (*Photo, error) {
 	defer lib.mu.Unlock()
 	if ph.Size != (image.Point{}) {
 		key := sameKey(ph.DateTaken, ph.Size)
+		var size int64
+		if st, err := os.Stat(filename); err == nil {
+			size = st.Size()
+		}
 		for _, other := range lib.photos {
-			if other.Trashed.IsZero() && other.IsVideo() == ph.IsVideo() && other.Size != (image.Point{}) && sameKey(other.DateTaken, other.Size) == key {
+			if other.inAll() && other.IsVideo() == ph.IsVideo() && other.Size != (image.Point{}) && sameKey(other.DateTaken, other.Size) == key && lib.samePhoto(other, name, size) {
 				return other, errAlready
 			}
 		}
 	}
 	ph.Name, ph.Number = lib.uniqueName(ph, 0, nil)
 	to := lib.PhotoFile(ph)
-	var err error
-	if move {
-		err = os.Rename(filename, to)
-	}
-	if !move || err != nil { // as across volumes
-		err = copyFile(to, filename)
-		if err == nil && move {
-			os.Remove(filename)
-		}
-	}
-	if err != nil {
+	if err := moveOrCopy(filename, to, move); err != nil {
 		return nil, err
 	}
 	if st, err := os.Stat(to); err == nil {

@@ -14,6 +14,8 @@ typedef struct {
 	int width, height;
 	int movie;
 	double duration;
+	char* burst; // the UUID of its burst, or ""
+	int burstPicked, burstFavorite;
 } icFile;
 
 void icStart(void);

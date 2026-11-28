@@ -6,16 +6,16 @@ import (
 	"cogentcore.org/core/enums"
 )
 
-var _KeyFunctionsValues = []KeyFunctions{0, 1, 2, 3, 4, 5}
+var _KeyFunctionsValues = []KeyFunctions{0, 1, 2, 3, 4, 5, 6}
 
 // KeyFunctionsN is the highest valid value for type KeyFunctions, plus one.
-const KeyFunctionsN KeyFunctions = 6
+const KeyFunctionsN KeyFunctions = 7
 
-var _KeyFunctionsValueMap = map[string]KeyFunctions{`Tag`: 0, `RotateLeft`: 1, `RotateRight`: 2, `FocusSearch`: 3, `FocusNextPanel`: 4, `FocusPrevPanel`: 5}
+var _KeyFunctionsValueMap = map[string]KeyFunctions{`Tag`: 0, `RotateLeft`: 1, `RotateRight`: 2, `FocusSearch`: 3, `FocusNextPanel`: 4, `FocusPrevPanel`: 5, `PlayLive`: 6}
 
-var _KeyFunctionsDescMap = map[KeyFunctions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``}
+var _KeyFunctionsDescMap = map[KeyFunctions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``}
 
-var _KeyFunctionsMap = map[KeyFunctions]string{0: `Tag`, 1: `RotateLeft`, 2: `RotateRight`, 3: `FocusSearch`, 4: `FocusNextPanel`, 5: `FocusPrevPanel`}
+var _KeyFunctionsMap = map[KeyFunctions]string{0: `Tag`, 1: `RotateLeft`, 2: `RotateRight`, 3: `FocusSearch`, 4: `FocusNextPanel`, 5: `FocusPrevPanel`, 6: `PlayLive`}
 
 // String returns the string representation of this KeyFunctions value.
 func (i KeyFunctions) String() string { return enums.String(i, _KeyFunctionsMap) }

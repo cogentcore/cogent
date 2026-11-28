@@ -92,6 +92,20 @@ type Photo struct {
 	// downloaded from there, so that it is not downloaded again.
 	GoogleID string `edit:"-"`
 
+	// Original is the name of the photo of the original file of this one,
+	// in Originals, when this one is the edited version of it, as made by
+	// a phone, which is in All.
+	Original string `edit:"-" json:",omitempty"`
+
+	// LiveExt is the extension of the video of the Live Photo of the photo,
+	// if it is one, as .mov, which is in Live, named as the photo, with
+	// liv_ instead of img_ (see [Library.LiveFile]).
+	LiveExt string `edit:"-" json:",omitempty"`
+
+	// IsOriginal is whether this is the original file of an edited photo
+	// (see [Photo.Original]), in Originals, not in All.
+	IsOriginal bool `edit:"-" json:",omitempty"`
+
 	// Backups are the states of the backups of the photo in Google
 	// Photos, by the Google accounts it is backed up to (see
 	// [Library.backupGoogle]).
@@ -128,6 +142,12 @@ type Exposure struct {
 // Filename returns the name of the file of the photo, without its directory.
 func (ph *Photo) Filename() string {
 	return ph.Name + ph.Ext
+}
+
+// inAll returns whether the photo is in All: not in the trash, nor an
+// original of an edited photo, in Originals.
+func (ph *Photo) inAll() bool {
+	return ph.Trashed.IsZero() && !ph.IsOriginal
 }
 
 // HasTag returns whether the photo has the given tag.

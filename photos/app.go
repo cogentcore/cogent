@@ -81,8 +81,9 @@ type App struct {
 	// statusText is the text of the status, as of the progress of a scan.
 	statusText string
 
-	// allCount and trashCount are the numbers of photos in All and Trash.
-	allCount, trashCount int
+	// allCount, trashCount, and originalsCount are the numbers of photos in
+	// All, Trash, and Originals.
+	allCount, trashCount, originalsCount int
 
 	// windows are the viewers of the windows of photos open, which
 	// follow the current photo in the grid (see [App.OpenWindow]).
@@ -137,8 +138,9 @@ func tagKey(tag string) string     { return "tag:" + tag }
 
 // The keys of the special rows of the tree of tags.
 const (
-	allKey   = "all"
-	trashKey = "trash"
+	allKey       = "all"
+	trashKey     = "trash"
+	originalsKey = "originals"
 )
 
 func (a *App) Init() {
@@ -172,6 +174,9 @@ func (a *App) Init() {
 				})
 				w.Maker(func(p *tree.Plan) {
 					a.fixedButton(p, allKey, "All", icons.PhotoLibrary, func() int { return a.allCount })
+					if a.originalsCount > 0 {
+						a.fixedButton(p, originalsKey, "Originals", icons.Photo, func() int { return a.originalsCount })
+					}
 					a.fixedButton(p, trashKey, "Trash", icons.Delete, func() int { return a.trashCount })
 				})
 			})
@@ -479,6 +484,8 @@ func (a *App) shownName() string {
 	switch {
 	case a.shown == trashKey:
 		return "Trash"
+	case a.shown == originalsKey:
+		return "Originals"
 	case strings.HasPrefix(a.shown, "tag:"):
 		return tagLabel(strings.TrimPrefix(a.shown, "tag:"))
 	case strings.HasPrefix(a.shown, "group:"):
@@ -536,14 +543,16 @@ func (a *App) shownPhotos() []*Photo {
 		fun = func(ph *Photo) bool { return !ph.Trashed.IsZero() }
 	case strings.HasPrefix(key, "tag:"):
 		tag := strings.TrimPrefix(key, "tag:")
-		fun = func(ph *Photo) bool { return ph.Trashed.IsZero() && ph.HasTag(tag) }
+		fun = func(ph *Photo) bool { return ph.inAll() && ph.HasTag(tag) }
 	case strings.HasPrefix(key, "group:"):
 		group := strings.TrimPrefix(key, "group:")
 		fun = func(ph *Photo) bool {
-			return ph.Trashed.IsZero() && slices.ContainsFunc(ph.Tags, func(t string) bool { return inGroup(t, group) })
+			return ph.inAll() && slices.ContainsFunc(ph.Tags, func(t string) bool { return inGroup(t, group) })
 		}
+	case key == originalsKey:
+		fun = func(ph *Photo) bool { return ph.IsOriginal && ph.Trashed.IsZero() }
 	default:
-		fun = func(ph *Photo) bool { return ph.Trashed.IsZero() }
+		fun = func(ph *Photo) bool { return ph.inAll() }
 	}
 	if a.searchResults != nil {
 		inner := fun
@@ -709,11 +718,15 @@ func (a *App) updateTags() {
 			Settings.ClosedGroups[r.group] = r.Closed
 		}
 	})
-	all, trash := 0, 0
+	all, trash, originals := 0, 0, 0
 	groupCounts := map[string]int{}
 	for _, ph := range a.lib.Photos(nil) {
 		if !ph.Trashed.IsZero() {
 			trash++
+			continue
+		}
+		if ph.IsOriginal {
+			originals++
 			continue
 		}
 		all++
@@ -727,7 +740,7 @@ func (a *App) updateTags() {
 			groupCounts[g]++
 		}
 	}
-	a.allCount, a.trashCount = all, trash
+	a.allCount, a.trashCount, a.originalsCount = all, trash, originals
 	groups := map[string]*tagRow{}
 	var rows []*tagRow
 	add := func(r *tagRow, group string) {

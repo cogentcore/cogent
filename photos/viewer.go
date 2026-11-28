@@ -15,6 +15,7 @@ import (
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
@@ -155,6 +156,14 @@ func (v *Viewer) Init() {
 				})
 			})
 		}
+		if ph != nil && ph.LiveExt != "" && !ph.IsVideo() {
+			tree.AddAt(p, "live", func(w *core.Button) {
+				w.SetType(core.ButtonTonal).SetText("Live").SetIcon(icons.Animation)
+				w.SetTooltip("Play the video of the Live Photo")
+				w.SetShortcut(shortcutOf("PlayLive"))
+				w.OnClick(func(e events.Event) { v.PlayLive() })
+			})
+		}
 		tree.AddAt(p, "info", func(w *core.Text) {
 			v.info = w
 			w.SetType(core.TextBodyLarge) // regular text
@@ -204,6 +213,9 @@ func (v *Viewer) infoText() string {
 	}
 	if ph.Duration > 0 {
 		parts = append(parts, formatLength(ph.Duration))
+	}
+	if ph.LiveExt != "" {
+		parts = append(parts, "Live Photo")
 	}
 	if cam := strings.TrimSpace(ph.Make + " " + ph.Model); cam != "" {
 		parts = append(parts, cam)
@@ -278,6 +290,34 @@ func (v *Viewer) SetPhoto(ph *Photo) {
 	}()
 }
 
+// PlayLive plays the video of the Live Photo shown, if it is one, in place
+// of the photo, which is shown again at its end.
+func (v *Viewer) PlayLive() {
+	ph := v.Photo
+	if ph == nil || ph.LiveExt == "" || ph.IsVideo() || v.app == nil || v.app.lib == nil || v.image == nil {
+		return
+	}
+	v.stopVideo()
+	vp := &viewerPlayer{viewer: v, rotation: ph.Rotation, playWanted: true}
+	vp.ended = func() {
+		go func() { // not in the goroutine of the playback, which it stops
+			if !v.AsyncLockIfShown() {
+				return
+			}
+			defer v.AsyncUnlock()
+			if v.player == vp && v.Photo == ph {
+				v.SetPhoto(ph)
+			}
+		}()
+	}
+	v.player = vp
+	go vp.open(v.app.lib.LiveFile(ph), func(img image.Image, err error) {
+		if err != nil {
+			vp.showError(err)
+		}
+	})
+}
+
 // PlayVideo plays or pauses the video shown, if any.
 func (v *Viewer) PlayVideo() {
 	if v.player != nil {
@@ -301,6 +341,10 @@ type viewerPlayer struct {
 	// whether it is closed, under mu.
 	playWanted, closed bool
 
+	// ended is called at the end of playing, if not nil, as for the video
+	// of a Live Photo.
+	ended func()
+
 	// rotation is the rotation of the video in the library, in degrees
 	// clockwise, by which its frames are rotated, for videos whose files
 	// cannot have it (see [Library.rotateVideo]).
@@ -320,7 +364,12 @@ func (vp *viewerPlayer) open(filename string, show func(img image.Image, err err
 	width := min(m.Width, videoMaxWidth)
 	pb := &video.Playback{Media: m, Width: width,
 		OnFrame: vp.showFrame,
-		OnEnd:   vp.refresh,
+		OnEnd: func() {
+			vp.refresh()
+			if vp.ended != nil {
+				vp.ended()
+			}
+		},
 		OnError: vp.showError,
 	}
 	vp.mu.Lock()

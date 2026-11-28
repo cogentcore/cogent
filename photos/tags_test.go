@@ -216,7 +216,8 @@ func TestTagDialogLast(t *testing.T) {
 					return true
 				})
 			}
-			return len(fields) == 2 && fields[1].StateIs(states.Focused)
+			// focused, with the tag selected (after the focus)
+			return len(fields) == 2 && fields[1].StateIs(states.Focused) && fields[1].HasSelection()
 		})
 		b.AsyncLock()
 		require.Len(t, fields, 2, "the group and the tag")
@@ -225,6 +226,7 @@ func TestTagDialogLast(t *testing.T) {
 		assert.Equal(t, "2026", choosers[0].CurrentItem.Value)
 		assert.Equal(t, "Groningen", choosers[1].CurrentItem.Value)
 		assert.True(t, fields[1].StateIs(states.Focused), "the tag is focused")
+		assert.True(t, fields[1].HasSelection(), "and selected")
 		b.AsyncUnlock()
 		ev := a.grid.SystemEvents()
 		ev.KeyChord('R', 0, 0) // replaces it, as it is selected

@@ -638,7 +638,7 @@ func (a *App) SaveMetadata(allPhotos, convert bool) { //types:add
 	}
 	var phs []*Photo
 	if allPhotos {
-		phs = a.lib.Photos(func(ph *Photo) bool { return ph.Trashed.IsZero() })
+		phs = a.lib.Photos(func(ph *Photo) bool { return ph.inAll() })
 	} else {
 		phs = a.selected()
 	}

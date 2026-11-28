@@ -76,6 +76,14 @@ type File struct {
 	Movie    bool
 	Duration time.Duration
 
+	// Burst is the ID of the burst of photos it is in, if any, as taken
+	// by holding the shutter of an iPhone, and BurstPicked is whether it
+	// was picked among them, to keep, and BurstFavorite whether it is the
+	// one chosen by the phone to show the burst.
+	Burst         string
+	BurstPicked   bool
+	BurstFavorite bool
+
 	// index is its index in the files of the device.
 	index int
 }
@@ -139,7 +147,8 @@ func (d *Device) files() []*File {
 		}
 		res[k] = &File{Name: C.GoString(f.name), Size: int64(f.size),
 			Width: int(f.width), Height: int(f.height), Movie: f.movie != 0,
-			Duration: time.Duration(float64(f.duration) * float64(time.Second)), index: k}
+			Duration: time.Duration(float64(f.duration) * float64(time.Second)), index: k,
+			Burst: C.GoString(f.burst), BurstPicked: f.burstPicked != 0, BurstFavorite: f.burstFavorite != 0}
 		if date != 0 {
 			res[k].Date = time.Unix(int64(date), 0)
 		}
