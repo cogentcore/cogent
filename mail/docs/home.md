@@ -36,7 +36,7 @@ When you show another mailbox, its first message is selected and shown (it is ma
 
 ### The list of messages
 
-By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Click the column headers to sort the list.
+By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Messages in the Trash are only shown there: not in the conversations of other mailboxes (a conversation with only one other message is shown as that message on its own), nor in the mailboxes of the labels they keep. Click the column headers to sort the list.
 
 The view button (the tune icon) above the list sets what it shows:
 
@@ -45,6 +45,8 @@ The view button (the tune icon) above the list sets what it shows:
 - **Labels**: the other mailboxes (labels) that each message is in.
 - **Attachments**: the number of attachments of each message.
 - **Stars**: the stars of the starred messages.
+
+The app's icon in the dock shows the number of unread messages in the inboxes of all of the accounts, on macOS, and on Linux in the docks that support it (such as Ubuntu's and KDE Plasma's). On the web, the number is shown before the title of the page.
 
 The filter button, before the refresh button, shows only the unread messages (or conversations with any), and shows all of them again when clicked again. The message you read stays in the list until you read another one. The refresh button checks for new messages in the mailbox now. Inboxes are also checked every 15 seconds, and right away when the server reports new mail; the other mailboxes are synced every minute.
 

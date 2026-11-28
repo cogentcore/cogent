@@ -154,6 +154,10 @@ type App struct {
 	// unread is the number of unread messages in each mailbox of each account.
 	unread map[string]map[string]int
 
+	// badge is the badge last set on the app's icon in the dock:
+	// the number of unread messages in the inboxes (see [App.updateBadge]).
+	badge string
+
 	// currentEmail is the current email account.
 	currentEmail string
 

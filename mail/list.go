@@ -261,9 +261,22 @@ func (a *App) updateConversations() (starts []*CacheMessage, shown int) {
 // threads (by X-GM-THRID), whose first message is the start, and only those
 // with a message with the label being shown are made, as there can be very
 // many messages; elsewhere, a conversation starts with the message that the
-// others reply to (by [CacheMessage.InReplyTo]).
+// others reply to (by [CacheMessage.InReplyTo]). Outside of the Trash, its
+// messages are left out (see [App.isTrashed]), so that a conversation with
+// only one other message is shown as that message on its own.
 func (a *App) accountConversations(email string) (starts []*CacheMessage, shown int) {
-	mp := a.cache[email]
+	all := a.cache[email]
+	mp := all
+	if !a.showsTrash(email) {
+		mp = make(map[string]*CacheMessage, len(all))
+		for k, cm := range all {
+			cm.account = email
+			cm.replies = nil
+			if !a.isTrashed(email, cm) {
+				mp[k] = cm
+			}
+		}
+	}
 	want := map[uint64]bool{} // the threads with the label, on Gmail
 	for _, cm := range mp {
 		cm.account = email
@@ -319,9 +332,34 @@ func labelsOf(names []string) []Label {
 	return res
 }
 
+// isTrashed returns whether the given message of the given account is in
+// its Trash, with the labels it is getting, if any (see [App.pendingLabels]).
+// Trashed messages are only shown in the Trash: not in the conversations of
+// other mailboxes, nor in the mailboxes of the other labels they keep.
+func (a *App) isTrashed(email string, cm *CacheMessage) bool {
+	trash := a.trash[email]
+	if trash == "" {
+		return false
+	}
+	if labels, ok := a.pendingLabels[cm]; ok {
+		return slices.Contains(labels, trash)
+	}
+	return slices.ContainsFunc(cm.Labels, func(l Label) bool { return l.Name == trash })
+}
+
+// showsTrash returns whether the Trash of the given account is being shown.
+func (a *App) showsTrash(email string) bool {
+	trash := a.trash[email]
+	return trash != "" && a.showLabel == trash
+}
+
 // hasLabel returns whether the given message has the label being shown,
 // with the labels it is getting, if any (see [App.pendingLabels]).
+// A trashed message has no other label than the Trash (see [App.isTrashed]).
 func (a *App) hasLabel(cm *CacheMessage) bool {
+	if email := a.accountOf(cm); !a.showsTrash(email) && a.isTrashed(email, cm) {
+		return false
+	}
 	if a.isStarredLabel(a.showLabel) { // by the flag, as soon as it is starred
 		return cm.isStarred()
 	}

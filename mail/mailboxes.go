@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -255,8 +256,13 @@ func (a *App) countUnread() {
 	for email, mp := range a.cache {
 		counts := map[string]int{}
 		starred := a.starredLabel(email)
+		trash := a.trash[email]
 		for _, cm := range mp {
 			if slices.Contains(cm.Flags, imap.FlagSeen) {
+				continue
+			}
+			if a.isTrashed(email, cm) { // only in the Trash
+				counts[trash]++
 				continue
 			}
 			for _, l := range cm.Labels {
@@ -273,6 +279,26 @@ func (a *App) countUnread() {
 		}
 		a.unread[email] = counts
 	}
+	a.updateBadge()
+}
+
+// updateBadge shows the number of unread messages in the inboxes of all of
+// the accounts on the app's icon (see [system.App.SetBadge]), as a mail app does,
+// or no badge if there are none.
+func (a *App) updateBadge() {
+	n := 0
+	for _, counts := range a.unread {
+		n += counts["INBOX"]
+	}
+	badge := ""
+	if n > 0 {
+		badge = strconv.Itoa(n)
+	}
+	if badge == a.badge {
+		return
+	}
+	a.badge = badge
+	go core.TheApp.SetBadge(badge) // on the main thread, not with the lock
 }
 
 // labelRank is the rank of the given label for the order of the mailboxes:
