@@ -78,6 +78,7 @@ func (a *App) ImportFolder(folder core.Filename, move bool, tag string) { //type
 		core.ErrorSnackbar(a, err)
 		return
 	}
+	core.SetWorkingDir(string(folder))
 	var files []string
 	for _, e := range ents {
 		if !e.IsDir() && isMediaFile(e.Name()) {

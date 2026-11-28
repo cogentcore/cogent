@@ -326,6 +326,17 @@ func (a *App) compose(title string) *core.Body {
 		sender, sig = string(sm.Sender.From), sm.Sender.Signature
 		form.Update()
 	})
+	// the working directory is that of a file just attached from the file
+	// picker, where the next file picker starts
+	attached := slices.Clone(sm.Attachments)
+	form.OnChange(func(e events.Event) {
+		for _, f := range sm.Attachments {
+			if f != "" && !slices.Contains(attached, f) && !a.isForwarded(f) {
+				core.SetWorkingDir(string(f))
+			}
+		}
+		attached = slices.Clone(sm.Attachments)
+	})
 	form.OnChange(change)
 	form.OnInput(change)
 	ed.OnInput(change)

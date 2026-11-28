@@ -39,7 +39,7 @@ func main() {
 	}
 	b := core.NewBody("Cogent Files")
 	InitBody(b, root)
-	b.RunMainWindow()
+	b.NewWindow().SetHideOnClose(true).RunMain()
 }
 
 // InitBody initializes the given body of a window as a Files window, with
