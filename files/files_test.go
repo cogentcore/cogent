@@ -164,6 +164,8 @@ func TestFavoritesScrollTop(t *testing.T) {
 	fl := NewFiles(b).SetRoot(root)
 	frame := func() *core.Frame { return fl.Tree.Parent.(*core.Frame) }
 	core.RenderImage(b, func() {
+		// the files of the tree can be added after the first render
+		eventually(t, b, "the tree has all of its files", func() bool { return frame().HasScroll[math32.Y] })
 		b.AsyncLock()
 		defer b.AsyncUnlock()
 		require.True(t, frame().ScrollDimToContentEnd(math32.Y), "scrolls")
