@@ -16,7 +16,6 @@ import (
 	"cogentcore.org/cogent/files/docs"
 	"cogentcore.org/core/content"
 	"cogentcore.org/core/core"
-	"cogentcore.org/core/styles"
 	"cogentcore.org/core/tree"
 )
 
@@ -50,16 +49,12 @@ func InitBody(b *core.Body, root string) *Files {
 	core.NewWindowFunc = newWindow
 	fl := NewFiles(b).SetRoot(root)
 	b.AddTopBar(func(bar *core.Frame) {
-		// the toolbar, with the command bar below it
-		bars := core.NewFrame(bar)
-		bars.Styler(func(s *styles.Style) {
-			s.Direction = styles.Column
-			s.Grow.Set(1, 0)
-			s.Padding.Zero()
-			s.Gap.Zero()
+		// one toolbar: the items of Files, then the commands
+		tb := theCommands().Bar(bar, fl.RunCommand)
+		tb.FirstMaker(func(p *tree.Plan) {
+			fl.MakeToolbar(p)
+			tree.AddAt(p, "commands-separator", func(w *core.Separator) {})
 		})
-		core.NewToolbar(bars).Maker(fl.MakeToolbar)
-		theCommands().Bar(bars, fl.RunCommand)
 	})
 	return fl
 }
