@@ -450,9 +450,7 @@ func (fl *Files) dirMenuItems(m *core.Scene, dir string) {
 }
 
 func (fl *Files) MakeToolbar(p *tree.Plan) {
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(fl.DirUp).SetText("Up").SetIcon(icons.ArrowUpward)
-	})
+	// (Up is beside the path of the directory, in the directory table)
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(fl.TerminalHere).SetText("Terminal").SetIcon(icons.Terminal)
 	})

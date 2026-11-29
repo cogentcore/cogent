@@ -13,6 +13,7 @@ import (
 	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/units"
 	"github.com/stretchr/testify/assert"
@@ -157,4 +158,34 @@ func TestMovePath(t *testing.T) {
 	require.NoError(t, movePath(filepath.Join(dir, "e"), filepath.Join(dir, "d")))
 	assert.Equal(t, "x\n", readTestFile(t, filepath.Join(dir, "e", "x.txt")))
 	assert.NoDirExists(t, filepath.Join(dir, "d"))
+}
+
+// TestDirTableHeader tests the actions beside the path of a directory table:
+// Up, which shows the parent directory and is disabled at the root, and
+// and New folder.
+func TestDirTableHeader(t *testing.T) {
+	testSettings(t)
+	dir := cleanDir(t.TempDir())
+	writeTestFile(t, filepath.Join(dir, "sub", "a.txt"), "a\n")
+	b := core.NewBody()
+	dt := NewDirTable(b).SetDir(filepath.Join(dir, "sub"))
+	core.RenderImage(b, core.Locked(b, func() {
+		header := dt.ChildByName("header")
+		require.NotNil(t, header)
+		up := header.AsTree().ChildByName("up").(*core.Button)
+		path := header.AsTree().ChildByName("path").(*core.Text)
+		nf := header.AsTree().ChildByName("new-folder").(*core.FuncButton)
+		assert.Equal(t, []int{0, 1, 2}, []int{up.AsTree().IndexInParent(), nf.AsTree().IndexInParent(), path.AsTree().IndexInParent()}, "Up and New folder before the path")
+		assert.Equal(t, filepath.Join(dir, "sub"), path.Text)
+
+		up.Send(events.Click)
+		assert.Equal(t, dir, dt.Dir, "the parent directory")
+		dt.Update()
+		assert.Equal(t, dir, path.Text)
+
+		assert.Equal(t, icons.CreateNewFolder, nf.Icon, "(NewFolder is tested in TestActions)")
+
+		dt.SetDir(string(filepath.Separator))
+		assert.True(t, up.IsDisabled(), "disabled at the root")
+	}))
 }

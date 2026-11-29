@@ -97,7 +97,7 @@ func TestFiles(t *testing.T) {
 		require.Equal(t, 1, fl.DirTabs().NumTabs())
 		dt := fl.CurrentDirTable()
 		assert.Equal(t, root, dt.Dir)
-		assert.Equal(t, root, dt.Child(0).(*core.Text).Text)
+		assert.Equal(t, root, dirPathText(dt))
 		assert.Equal(t, []string{"docs", "src", "a.go", "b.txt"}, names(dt))
 		_, terminal := fl.Tabs().TabAtIndex(1)
 		assert.Equal(t, filepath.Base(root), terminal.Text, "labeled with its directory")
@@ -133,7 +133,7 @@ func TestFiles(t *testing.T) {
 		dt.openSelected()
 		assert.Equal(t, filepath.Join(root, "src"), dt.Dir)
 		assert.Equal(t, "src", tab.Text)
-		assert.Equal(t, dt.Dir, dt.Child(0).(*core.Text).Text)
+		assert.Equal(t, dt.Dir, dirPathText(dt))
 
 		// back in docs, for the image
 		fl.DirUp()
@@ -384,4 +384,9 @@ func TestContextMenus(t *testing.T) {
 		}
 		assert.Equal(t, filepath.Join(root, "docs"), fl.CurrentDir())
 	})
+}
+
+// dirPathText returns the text of the path of the directory table.
+func dirPathText(dt *DirTable) string {
+	return dt.ChildByName("header").AsTree().ChildByName("path").(*core.Text).Text
 }
