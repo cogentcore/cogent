@@ -13,6 +13,7 @@ import (
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
+	"cogentcore.org/core/tree"
 	"github.com/cogentcore/go-imap/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -311,5 +312,104 @@ func TestMissingFetched(t *testing.T) {
 			assert.NotNil(t, a.cache[you][k], "fetched again: %s", k)
 		}
 		assert.Len(t, a.cache[you], before, "all of them")
+	}))
+}
+
+// TestUndelete tests that Delete undeletes the messages in the Trash: its
+// button is Undelete there, and the messages are moved into the inbox,
+// keeping their other labels, and are not in the Trash anymore.
+func TestUndelete(t *testing.T) {
+	b, a := newTestingApp(t)
+	you := Settings.Accounts[0].Email
+	var trash string
+	var cm *CacheMessage
+	find := func() *CacheMessage {
+		for _, m := range a.cache[you] {
+			if m.Subject == "Undelete me" {
+				return m
+			}
+		}
+		return nil
+	}
+	hasLabel := func(cm *CacheMessage, name string) bool {
+		return slices.ContainsFunc(cm.Labels, func(l Label) bool { return l.Name == name })
+	}
+	var tb *core.Toolbar // the buttons of the toolbar of the app
+	deleteButton := func() *core.FuncButton {
+		if tb == nil {
+			tb = core.NewToolbar(b)
+			tb.Maker(func(p *tree.Plan) { a.messageButtons(p, true) })
+		}
+		tb.Update()
+		var res *core.FuncButton
+		for w := range tb.AllWidgets() {
+			if fb, ok := w.(*core.FuncButton); ok && fb.Name == "Delete" {
+				res = fb
+			}
+		}
+		return res
+	}
+	selectRow := func(cm *CacheMessage) {
+		for i := 0; a.rowAt(i) != nil; i++ {
+			if a.rowAt(i).message == cm {
+				a.list.SelectIndexEvent(i, events.SelectOne)
+				return
+			}
+		}
+		t.Fatalf("no row of %q", cm.Subject)
+	}
+	waitPending := func() {
+		require.Eventually(t, func() bool {
+			a.AsyncLock()
+			defer a.AsyncUnlock()
+			return len(a.pendingLabels) == 0
+		}, 5*time.Second, 10*time.Millisecond, "done on the server")
+		syncAll(t, a)
+	}
+	core.RenderImage(b, func() {
+		syncAll(t, a)
+		require.NoError(t, a.testServer.CreateMailbox(you, "Work"))
+		msg := "From: zed@example.com\r\nTo: " + you + "\r\nSubject: Undelete me\r\nMessage-ID: <undelete@example.com>\r\nContent-Type: text/plain\r\n\r\nHi.\r\n"
+		require.NoError(t, a.testServer.Append(you, []string{"INBOX"}, []byte(msg), nil, time.Now()))
+		syncAll(t, a)
+	}, core.Locked(b, func() {
+		trash = a.trash[you]
+		cm = find()
+		require.NotNil(t, cm)
+		a.setLabelsOn(you, []*CacheMessage{cm}, func(*CacheMessage) []string { return []string{"INBOX", "Work"} })
+	}), waitPending, core.Locked(b, func() {
+		cm = find()
+		require.True(t, hasLabel(cm, "Work"), "labeled")
+		a.setLabelsOn(you, []*CacheMessage{cm}, func(*CacheMessage) []string { return []string{trash} }) // as Delete
+	}), waitPending, core.Locked(b, func() {
+		cm = find()
+		require.NotNil(t, cm)
+		require.True(t, a.isTrashed(you, cm), "trashed")
+		// Gmail keeps the labels of a trashed message (in its X-GM-LABELS),
+		// which the test server does not
+		if !hasLabel(cm, "Work") {
+			cm.Labels = append(cm.Labels, Label{Name: "Work"})
+		}
+		a.showMailbox(you, trash)
+		a.Update()
+		require.Contains(t, a.listCache, cm, "in the Trash")
+		selectRow(cm)
+		a.Update()
+		bt := deleteButton()
+		require.NotNil(t, bt)
+		assert.Equal(t, "Undelete", bt.Text, "in the Trash")
+		a.Delete()
+	}), waitPending, core.Locked(b, func() {
+		cm = find()
+		require.NotNil(t, cm)
+		assert.False(t, a.isTrashed(you, cm), "out of the Trash")
+		assert.True(t, hasLabel(cm, "INBOX"), "in the inbox")
+		assert.True(t, hasLabel(cm, "Work"), "keeping its label")
+		a.showMailbox(you, "INBOX")
+		a.Update()
+		assert.Contains(t, a.listCache, cm, "shown in the inbox")
+		selectRow(cm)
+		a.Update()
+		assert.Equal(t, "Delete", deleteButton().Text, "outside of the Trash")
 	}))
 }

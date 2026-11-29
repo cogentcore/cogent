@@ -68,7 +68,7 @@ The context menu of a message (and the toolbar) has these actions, which apply t
 - **File** (`Control+O`): moves the messages to another mailbox, out of the one shown. You can file into a mailbox of another account, which copies the messages there. The **FilingAccount** setting puts the mailboxes of one account first, as for filing all of your mail into the folders of one account. The dialog starts on the mailbox you filed into last, so that you can file more there with its **File** button (or `Return`).
 - **Tag** (`Control+T`): adds another label (mailbox) to the messages, which stay in the mailbox shown. On Gmail, mailboxes are labels, and a message can be in several of them.
 - **Star** (`Command+Shift+L`): stars the messages, or unstars them if they are all starred. The **Starred** mailbox has all of the starred messages.
-- **Delete** (`Delete`, `Backspace`, or `Control+D`): moves the messages to the trash. The next message is selected.
+- **Delete** (`Delete`, `Backspace`, or `Control+D`): moves the messages to the trash. The next message is selected. For messages in the Trash, it is **Undelete**, which moves them out of the Trash into the inbox of their account, keeping their other labels. Filing a message out of the Trash also keeps its other labels.
 - **Mark as read** and **Mark as unread** (`Command+Shift+U`).
 - **Remove attachments** (`Command+X`): removes the attachments of the messages, to save space, both here and on the server, replacing each with a note of its name and size. The attachments cannot be recovered, so it asks first.
 

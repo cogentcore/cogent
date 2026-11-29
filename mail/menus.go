@@ -150,7 +150,17 @@ func (a *App) messageButtons(p *tree.Plan, toolbar bool) {
 	button(a.File, "File", icons.DriveFileMove)
 	button(a.Tag, "Tag", icons.Label)
 	button(a.Star, "Star", icons.Star)
-	button(a.Delete, "Delete", icons.Delete)
+	tree.AddAt(p, "Delete", func(w *core.FuncButton) {
+		w.SetFunc(a.Delete).SetShortcut(shortcutOf("Delete"))
+		w.Updater(func() { // Undelete for messages in the Trash
+			if a.readingTrashed() {
+				w.SetText("Undelete").SetIcon(icons.RestoreFromTrash).
+					SetTooltip("Move out of the Trash, into the inbox, keeping the other labels")
+			} else {
+				w.SetText("Delete").SetIcon(icons.Delete).SetTooltip("Move to the Trash")
+			}
+		})
+	})
 	if !toolbar {
 		button(a.RemoveAttachments, "RemoveAttachments", icons.ContentCut)
 	}

@@ -290,7 +290,9 @@ func (a *App) clearPending(targets map[*CacheMessage][]string) {
 	a.updateMail()
 }
 
-// Delete moves the current message to the trash.
+// Delete moves the current message to the trash, or undeletes it if it is
+// in the trash (see [App.undelete]), as all of the messages being read are
+// in the Trash.
 func (a *App) Delete() { //types:add
 	if slices.ContainsFunc(a.readMessages(), (*CacheMessage).isLocal) {
 		a.DiscardDraft() // the local ones, not on the server
@@ -299,6 +301,10 @@ func (a *App) Delete() { //types:add
 		}
 	}
 	msgs := slices.DeleteFunc(a.readMessages(), (*CacheMessage).isLocal)
+	if a.allTrashed(msgs) {
+		a.undelete(msgs)
+		return
+	}
 	for _, cm := range msgs {
 		if email := a.accountOf(cm); a.trash[email] == "" {
 			core.ErrorSnackbar(a, fmt.Errorf("no trash mailbox for %s", email))
@@ -308,6 +314,38 @@ func (a *App) Delete() { //types:add
 	a.byAccount(msgs, func(email string, msgs []*CacheMessage, then ...func()) {
 		trash := a.trash[email]
 		a.setLabelsOn(email, msgs, func(cm *CacheMessage) []string { return []string{trash} }, then...)
+	}, a.selectNext())
+}
+
+// allTrashed returns whether the given messages, of any account, are all in
+// the Trash, and there are some.
+func (a *App) allTrashed(msgs []*CacheMessage) bool {
+	return len(msgs) > 0 && !slices.ContainsFunc(msgs, func(cm *CacheMessage) bool {
+		return !a.isTrashed(a.accountOf(cm), cm)
+	})
+}
+
+// readingTrashed returns whether the messages being read, on the server,
+// are all in the Trash, so that [App.Delete] undeletes them.
+func (a *App) readingTrashed() bool {
+	return a.allTrashed(slices.DeleteFunc(a.readMessages(), (*CacheMessage).isLocal))
+}
+
+// undelete moves the given messages out of the Trash, into the inbox of
+// their account, keeping their other labels (as on Gmail, where a trashed
+// message keeps them). The next message is selected.
+func (a *App) undelete(msgs []*CacheMessage) {
+	a.byAccount(msgs, func(email string, msgs []*CacheMessage, then ...func()) {
+		trash, all := a.trash[email], a.specialUse[email][imap.MailboxAttrAll]
+		a.setLabelsOn(email, msgs, func(cm *CacheMessage) []string {
+			var res []string
+			for _, l := range cm.Labels {
+				if l.Name != trash && l.Name != all && l.Name != "INBOX" && !slices.Contains(res, l.Name) {
+					res = append(res, l.Name)
+				}
+			}
+			return append([]string{"INBOX"}, res...)
+		}, then...)
 	}, a.selectNext())
 }
 
@@ -450,6 +488,19 @@ func viewLabel(cm *CacheMessage) (Label, bool) {
 	return Label{}, false
 }
 
+// movedUID returns the UID that the one message moved has in the mailbox
+// it was moved to, from the given result of the move, or 0 if unknown.
+func movedUID(md *imapclient.MoveData) imap.UID {
+	if md != nil {
+		if dst, ok := md.DestUIDs.(imap.UIDSet); ok {
+			if uids, ok := dst.Nums(); ok && len(uids) == 1 {
+				return uids[0]
+			}
+		}
+	}
+	return 0
+}
+
 // setGmailLabels changes the labels of the given message of the given
 // account on Gmail to the given ones, with the client of the account:
 // moving it to the Trash or the Spam if they are in them, and else adding
@@ -471,28 +522,43 @@ func (a *App) setGmailLabels(c *imapclient.Client, email string, cm *CacheMessag
 		if err != nil {
 			return err
 		}
-		uid := imap.UID(0)
-		if md != nil {
-			if dst, ok := md.DestUIDs.(imap.UIDSet); ok {
-				if uids, ok := dst.Nums(); ok && len(uids) == 1 {
-					uid = uids[0]
-				}
-			}
-		}
 		a.AsyncLock()
-		cm.Labels = []Label{{mb, uid}}
+		cm.Labels = []Label{{mb, movedUID(md)}}
 		a.AsyncUnlock()
 		return nil
 	}
 	if view.Name != a.specialUse[email][imap.MailboxAttrAll] && !slices.Contains(labels, view.Name) {
-		// out of the Trash or the Spam: moved to the first of the labels,
-		// and it is in All Mail again, with a new UID after the next sync
-		dest := a.specialUse[email][imap.MailboxAttrAll]
-		if len(labels) > 0 {
-			dest = labels[0]
+		// out of the Trash or the Spam: moved to the inbox if it is to be
+		// in it, or else to one of its own labels, or All Mail (archived),
+		// not to the first of its labels, which can be a system one, as
+		// Important, leaving it out of the inbox; its other labels are then
+		// added to it there (by its UID there), and it is in All Mail
+		// again, with a new UID after the next sync
+		all := a.specialUse[email][imap.MailboxAttrAll]
+		dest := all
+		if slices.Contains(labels, "INBOX") {
+			dest = "INBOX"
+		} else if i := slices.IndexFunc(labels, func(l string) bool { return a.isUserMailbox(email, l) }); i >= 0 {
+			dest = labels[i]
 		}
-		if _, err := c.Move(view.UIDSet(), dest).Wait(); err != nil {
+		md, err := c.Move(view.UIDSet(), dest).Wait()
+		if err != nil {
 			return err
+		}
+		var add []string
+		for _, l := range labels {
+			if l != dest && l != all {
+				add = append(add, a.gmailLabel(email, l))
+			}
+		}
+		if dst := movedUID(md); len(add) > 0 && dst > 0 {
+			if err := a.selectMailbox(c, email, dest); err != nil {
+				return err
+			}
+			err := c.StoreGmailLabels(imap.UIDSetNum(dst), &imap.StoreGmailLabels{Op: imap.StoreFlagsAdd, Silent: true, Labels: add}).Close()
+			if err != nil {
+				return err
+			}
 		}
 		res := []Label{}
 		for _, l := range labels {
