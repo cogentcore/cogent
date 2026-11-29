@@ -282,3 +282,34 @@ func TestDockBadge(t *testing.T) {
 		}
 	}))
 }
+
+// TestMissingFetched tests that messages missing from the cache, as those
+// lost by an earlier sync, are fetched again by the next sync, although they
+// are before the UIDNEXT of the mailbox at the last sync.
+func TestMissingFetched(t *testing.T) {
+	b, a := newTestingApp(t)
+	you := Settings.Accounts[0].Email
+	var lost []string
+	var before int
+	core.RenderImage(b, func() {
+		syncAll(t, a)
+		a.AsyncLock()
+		before = len(a.cache[you])
+		for k := range a.cache[you] {
+			lost = append(lost, k)
+			delete(a.cache[you], k)
+			if len(lost) == 3 {
+				break
+			}
+		}
+		a.AsyncUnlock()
+		require.Len(t, lost, 3)
+		require.NoError(t, a.stores[you].remove(lost...))
+		syncAll(t, a)
+	}, core.Locked(b, func() {
+		for _, k := range lost {
+			assert.NotNil(t, a.cache[you][k], "fetched again: %s", k)
+		}
+		assert.Len(t, a.cache[you], before, "all of them")
+	}))
+}
