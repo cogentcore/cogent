@@ -5,6 +5,7 @@
 package main
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
@@ -98,6 +99,56 @@ func TestDirTableDND(t *testing.T) {
 		idx, _ := dt.rowAt(dt.Geom.TotalBBox.Max.Sub(dt.Geom.TotalBBox.Size().Div(20)))
 		assert.Equal(t, -1, idx, "below the rows")
 	})
+}
+
+// TestDirTableDropIntoFolder tests dropping files on the row of a folder
+// of a directory table, which puts them into the folder, but not a folder
+// into itself.
+func TestDirTableDropIntoFolder(t *testing.T) {
+	testSettings(t)
+	dir := cleanDir(t.TempDir())
+	other := cleanDir(t.TempDir())
+	writeTestFile(t, filepath.Join(dir, "d", "x.txt"), "x\n")
+	writeTestFile(t, filepath.Join(dir, "a.txt"), "a\n")
+	writeTestFile(t, filepath.Join(other, "b.txt"), "b\n")
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.Set(units.Dp(800), units.Dp(600)) })
+	dt := NewDirTable(b).SetDir(dir)
+	core.RenderImage(b, core.Locked(b, func() {
+		// the center of the row of the folder
+		var pt image.Point
+		dt.table.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if tf, ok := cw.(*core.TextField); ok && tf.Text() == "d" {
+				bb := cwb.Geom.TotalBBox
+				pt = bb.Min.Add(bb.Size().Div(2))
+			}
+			return pt == image.Point{}
+		})
+		require.NotEqual(t, image.Point{}, pt)
+		drop := func(mod events.DropMods, paths ...string) {
+			var md mimedata.Mimes
+			for _, p := range paths {
+				md = append(md, mimedata.NewTextData(p))
+			}
+			de := &events.DragDrop{DropMod: mod, Data: md}
+			de.Typ = events.Drop
+			de.Where, de.WhereLocal = pt, pt
+			dt.drop(de)
+		}
+
+		drop(events.DropCopy, filepath.Join(other, "b.txt"))
+		assert.Equal(t, "b\n", readTestFile(t, filepath.Join(dir, "d", "b.txt")))
+		assert.NoFileExists(t, filepath.Join(dir, "b.txt"))
+
+		drop(events.DropMove, filepath.Join(dir, "a.txt"))
+		assert.Equal(t, "a\n", readTestFile(t, filepath.Join(dir, "d", "a.txt")))
+		assert.NoFileExists(t, filepath.Join(dir, "a.txt"))
+
+		drop(events.DropMove, filepath.Join(dir, "d"))
+		assert.DirExists(t, filepath.Join(dir, "d"), "not into itself")
+		assert.NoDirExists(t, filepath.Join(dir, "d", "d"))
+	}))
 }
 
 func TestMovePath(t *testing.T) {
