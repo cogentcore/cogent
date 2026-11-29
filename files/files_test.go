@@ -224,8 +224,38 @@ func TestFavorites(t *testing.T) {
 				menu(m, pos)
 			}
 		})
-		assert.Contains(t, items, "Terminal here")
-		assert.Contains(t, items, "Edit favorites")
+		assert.Equal(t, []string{"View", "Terminal here", "Edit", "Edit favorites"}, items)
+
+		// View shows the files of the favorite in a new directory tab, or
+		// selects the one that shows them
+		view := func(idx int) {
+			t.Helper()
+			fv.SelectedIndex = idx
+			vm := core.NewScene()
+			for _, menu := range fv.ContextMenus {
+				menu(vm, image.Point{})
+			}
+			vm.Child(0).(*core.Button).Send(events.Click)
+		}
+		ntabs := fl.DirTabs().NumTabs()
+		view(1)
+		assert.Equal(t, ntabs+1, fl.DirTabs().NumTabs())
+		assert.Equal(t, docs, fl.CurrentDirTable().Dir)
+		view(0)
+		assert.Equal(t, ntabs+1, fl.DirTabs().NumTabs(), "shown already")
+		assert.Equal(t, root, fl.CurrentDirTable().Dir)
+		fv.SelectedIndex = 0
+
+		// Edit edits a copy of the favorite, which is set and saved on OK
+		ed := core.NewBody()
+		apply := fl.makeFavoriteEditor(ed, 0)
+		require.NotNil(t, apply)
+		fav := reflect.ValueOf(ed.Child(0).(*core.Form).Struct).Elem()
+		fav.FieldByName("Name").SetString("renamed")
+		assert.NotEqual(t, "renamed", core.SystemSettings.FavPaths[0].Name, "a copy (Cancel)")
+		apply()
+		assert.Equal(t, "renamed", core.SystemSettings.FavPaths[0].Name)
+		assert.Nil(t, fl.makeFavoriteEditor(core.NewBody(), 9), "no such favorite")
 		fv.HandleEvent(events.NewMouse(events.ContextMenu, events.Right, image.Point{}, 0))
 		fv.SelectIndexEvent(1, events.SelectOne)
 		fv.SelectIndexEvent(0, events.SelectOne)

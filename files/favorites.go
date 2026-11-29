@@ -52,14 +52,28 @@ func (fl *Files) initFavorites(w *core.Table) {
 	w.Updater(func() {
 		w.ResetSelectedIndexes() // so that the same one can be selected again
 	})
+	// (instead of the View of the table, which shows the fields of the
+	// favorite: here, View shows its files, and Edit edits it)
+	w.ContextMenus = nil
 	w.AddContextMenu(func(m *core.Scene, pos image.Point) {
-		if path := favoriteAt(w.SelectedIndex); path != "" {
+		idx := w.SelectedIndex
+		if path := favoriteAt(idx); path != "" {
+			core.NewButton(m).SetText("View").SetIcon(icons.Visibility).
+				SetTooltip("Show the files of " + path + " in a directory tab").
+				OnClick(func(e events.Event) {
+					fl.OpenDir(path)
+				})
 			core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
 				SetTooltip("Open a new terminal in " + path).
 				OnClick(func(e events.Event) {
 					fl.NewTerminal(path)
 				})
 			core.NewSeparator(m)
+			core.NewButton(m).SetText("Edit").SetIcon(icons.Edit).
+				SetTooltip("Edit the name, icon and path of this favorite").
+				OnClick(func(e events.Event) {
+					fl.editFavorite(idx)
+				})
 		}
 		core.NewButton(m).SetText("Edit favorites").SetIcon(icons.Edit).
 			SetTooltip("Edit the favorite paths, which are shared by all Cogent Core apps").
@@ -77,6 +91,43 @@ func favoriteAt(idx int) string {
 		return ""
 	}
 	return errors.Log1(homedir.Expand(fav[idx].Path))
+}
+
+// editFavorite edits the favorite path at the given index in a dialog,
+// saving it on OK.
+func (fl *Files) editFavorite(idx int) {
+	d := core.NewBody("Favorite path")
+	apply := fl.makeFavoriteEditor(d, idx)
+	if apply == nil {
+		return
+	}
+	d.AddBottomBar(func(bar *core.Frame) {
+		d.AddCancel(bar)
+		d.AddOK(bar).OnClick(func(e events.Event) {
+			apply()
+		})
+	})
+	d.RunDialog(fl)
+}
+
+// makeFavoriteEditor makes the form of a copy of the favorite path at the
+// given index in the given body, so that Cancel leaves it as it was, and
+// returns the function that sets and saves it, or nil if there is no such
+// favorite path.
+func (fl *Files) makeFavoriteEditor(d *core.Body, idx int) func() {
+	favs := reflect.ValueOf(&core.SystemSettings.FavPaths).Elem()
+	if idx < 0 || idx >= favs.Len() {
+		return nil
+	}
+	fav := reflect.New(favs.Type().Elem())
+	fav.Elem().Set(favs.Index(idx))
+	core.NewForm(d).SetStruct(fav.Interface())
+	return func() {
+		if idx < favs.Len() { // (unless removed meanwhile)
+			favs.Index(idx).Set(fav.Elem())
+			fl.saveFavorites()
+		}
+	}
 }
 
 // EditFavorites edits the favorite paths in a window,
