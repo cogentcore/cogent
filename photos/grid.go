@@ -61,14 +61,16 @@ type Grid struct {
 	cols int
 	cell float32
 
-	// thumbs are the loaded thumbnails, by the names of the photos, under
-	// thumbsMu, and loading are those being loaded.
-	thumbs   map[string]image.Image
+	// thumbs are the loaded thumbnails, by the names of the photos, and
+	// loading are those being loaded, under thumbsMu.
+	thumbs   *imageCache
 	loading  map[string]bool
 	thumbsMu sync.Mutex
 
-	// scaled are the thumbnails scaled to the size of the cells, scaledSize.
-	scaled     map[string]image.Image
+	// scaled are the thumbnails scaled to fit in the cells, by the loaders,
+	// with their sizes, of which scaledSize is the current one, under
+	// thumbsMu.
+	scaled     *imageCache
 	scaledSize int
 
 	// queue are the photos whose thumbnails are to be loaded, the last one
@@ -90,9 +92,9 @@ func (g *Grid) Init() {
 	g.Current = -1
 	g.Selected = map[int]bool{}
 	g.CellSize = units.Dp(136)
-	g.thumbs = map[string]image.Image{}
+	g.thumbs = newImageCache(5000)
 	g.loading = map[string]bool{}
-	g.scaled = map[string]image.Image{}
+	g.scaled = newImageCache(2000)
 	g.wake = make(chan struct{}, 1)
 	g.done = make(chan struct{})
 	for range max(2, runtime.NumCPU()-2) {
@@ -100,6 +102,11 @@ func (g *Grid) Init() {
 	}
 	g.Styler(func(s *styles.Style) {
 		s.SetAbilities(true, abilities.Focusable, abilities.Clickable, abilities.DoubleClickable, abilities.Draggable, abilities.Selectable)
+		// no tint of the whole grid when focused or hovered, nor focus
+		// border: the selected and current photos are shown, and the
+		// border around all of them would be drawn at their full height
+		s.StateLayer = 0
+		s.MaxBorder = styles.Border{}
 		s.Grow.Set(1, 0)
 		s.Min.X.Set(g.CellSize.Value, g.CellSize.Unit)
 	})
@@ -304,10 +311,9 @@ func (g *Grid) Render() {
 	cell := g.cell
 	gap := math32.Max(3, math32.Round(cell/32))
 	inner := int(cell - 2*gap)
-	if inner != g.scaledSize {
-		g.scaled = map[string]image.Image{}
-		g.scaledSize = inner
-	}
+	g.thumbsMu.Lock()
+	g.scaledSize = inner // for the loaders
+	g.thumbsMu.Unlock()
 	r0 := max(0, int((float32(vis.Min.Y)-pos.Y)/cell))
 	r1 := int((float32(vis.Max.Y)-pos.Y)/cell) + 1
 	var need []*Photo
@@ -319,9 +325,11 @@ func (g *Grid) Render() {
 			}
 			ph := g.Photos[idx]
 			x, y := pos.X+float32(c)*cell, pos.Y+float32(r)*cell
-			img := g.scaledThumb(ph, inner)
-			if img == nil {
+			img, sharp := g.cachedThumb(ph, inner)
+			if !sharp {
 				need = append(need, ph)
+			}
+			if img == nil {
 				pc.Fill.Color = colors.Scheme.SurfaceContainerHigh
 				pc.Stroke.Color = nil
 				pc.Rectangle(x+gap, y+gap, cell-2*gap, cell-2*gap)
@@ -350,18 +358,48 @@ func (g *Grid) Render() {
 	}
 }
 
-// scaledThumb returns the thumbnail of the given photo scaled to fit in
-// the given size, or nil if it is not loaded yet.
-func (g *Grid) scaledThumb(ph *Photo, size int) image.Image {
-	if img, ok := g.scaled[ph.Name]; ok {
-		return img
-	}
+// cachedThumb returns the thumbnail of the given photo scaled to fit in
+// the given size, and whether it is the one scaled by the loaders, or nil
+// if it is not loaded yet. Until the loaders scale it to that size, as
+// when the size changes, it is scaled quickly here, with lower quality.
+func (g *Grid) cachedThumb(ph *Photo, size int) (img image.Image, sharp bool) {
 	g.thumbsMu.Lock()
-	thumb := g.thumbs[ph.Name]
-	g.thumbsMu.Unlock()
-	if thumb == nil {
-		return nil
+	defer g.thumbsMu.Unlock()
+	if sc := g.scaled.get(ph.Name); sc != nil && sc.size == size {
+		return sc.img, sc.sharp
 	}
+	th := g.thumbs.get(ph.Name)
+	if th == nil {
+		return nil, false
+	}
+	img = scaleThumb(th.img, size, xdraw.ApproxBiLinear)
+	g.scaled.put(ph.Name, img, size, false)
+	return img, false
+}
+
+// dragImage returns the image of the given photo for dragging it, as
+// shown in the grid, or nil if it is not loaded.
+func (g *Grid) dragImage(ph *Photo) image.Image {
+	g.thumbsMu.Lock()
+	size := g.scaledSize
+	g.thumbsMu.Unlock()
+	img, _ := g.cachedThumb(ph, size)
+	return img
+}
+
+// thumb returns the loaded thumbnail of the given photo, or nil.
+func (g *Grid) thumb(ph *Photo) image.Image {
+	g.thumbsMu.Lock()
+	defer g.thumbsMu.Unlock()
+	if th := g.thumbs.get(ph.Name); th != nil {
+		return th.img
+	}
+	return nil
+}
+
+// scaleThumb returns the given thumbnail scaled to fit in the given size
+// with the given scaler.
+func scaleThumb(thumb image.Image, size int, scaler xdraw.Scaler) image.Image {
 	b := thumb.Bounds()
 	w, h := b.Dx(), b.Dy()
 	var nw, nh int
@@ -371,11 +409,7 @@ func (g *Grid) scaledThumb(ph *Photo, size int) image.Image {
 		nw, nh = max(1, w*size/h), size
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, nw, nh))
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), thumb, b, draw.Src, nil)
-	if len(g.scaled) > 2000 {
-		g.scaled = map[string]image.Image{}
-	}
-	g.scaled[ph.Name] = dst
+	scaler.Scale(dst, dst.Bounds(), thumb, b, draw.Src, nil)
 	return dst
 }
 
@@ -383,9 +417,9 @@ func (g *Grid) scaledThumb(ph *Photo, size int) image.Image {
 // so that it is loaded again.
 func (g *Grid) Forget(ph *Photo) {
 	g.thumbsMu.Lock()
-	delete(g.thumbs, ph.Name)
+	g.thumbs.delete(ph.Name)
+	g.scaled.delete(ph.Name)
 	g.thumbsMu.Unlock()
-	delete(g.scaled, ph.Name)
 	g.NeedsRender()
 }
 
@@ -405,7 +439,8 @@ func (g *Grid) load(phs []*Photo) {
 	}
 }
 
-// loader loads the thumbnails in the queue, the last ones first.
+// loader loads the thumbnails in the queue, the last ones first, unless
+// they are loaded already, and scales them to the size of the cells.
 func (g *Grid) loader() {
 	for {
 		g.thumbsMu.Lock()
@@ -427,20 +462,35 @@ func (g *Grid) loader() {
 			default:
 			}
 		}
+		var img image.Image
+		if th := g.thumbs.get(ph.Name); th != nil {
+			img = th.img // only to be scaled
+		}
+		size := g.scaledSize
 		g.thumbsMu.Unlock()
 		if g.lib == nil || g.This == nil {
 			return
 		}
-		img, err := g.lib.Thumb(ph)
-		if err != nil {
-			slog.Error("photos: thumbnail", "photo", ph.Name, "err", err)
-			img = image.NewRGBA(image.Rect(0, 0, 1, 1)) // not again
+		loaded := img == nil
+		if loaded {
+			var err error
+			img, err = g.lib.Thumb(ph)
+			if err != nil {
+				slog.Error("photos: thumbnail", "photo", ph.Name, "err", err)
+				img = image.NewRGBA(image.Rect(0, 0, 1, 1)) // not again
+			}
+		}
+		var scaled image.Image
+		if size > 0 {
+			scaled = scaleThumb(img, size, xdraw.CatmullRom)
 		}
 		g.thumbsMu.Lock()
-		if len(g.thumbs) > 5000 { // only those in view are needed
-			g.thumbs = map[string]image.Image{}
+		if loaded {
+			g.thumbs.put(ph.Name, img, 0, true)
 		}
-		g.thumbs[ph.Name] = img
+		if scaled != nil && size == g.scaledSize {
+			g.scaled.put(ph.Name, scaled, size, true)
+		}
 		delete(g.loading, ph.Name)
 		pending := g.renderPending
 		g.renderPending = true
@@ -526,7 +576,7 @@ func (g *Grid) dragStart(e events.Event) {
 	}
 	md := mimedata.NewMime(photosMime, []byte(strings.Join(names, "\n")))
 	g.Scene.Events.DragStart(g.This.(core.Widget), md, e)
-	if img := g.scaledThumb(g.Photos[idx], g.scaledSize); img != nil {
+	if img := g.dragImage(g.Photos[idx]); img != nil {
 		g.Scene.Events.SetDragImage(img)
 	}
 	e.SetHandled()
@@ -584,3 +634,65 @@ func (g *Grid) Destroy() {
 	}
 	g.WidgetBase.Destroy()
 }
+
+// imageCache is a cache of images, by the names of photos, with their
+// sizes, which keeps those used most recently: when it has more than its
+// maximum, the half of them used longest ago are dropped.
+type imageCache struct {
+	max     int
+	entries map[string]*cachedImage
+	clock   uint64
+}
+
+// cachedImage is an image in an [imageCache], with its size, whether it
+// is sharp, scaled with high quality, and when it was used last.
+type cachedImage struct {
+	img   image.Image
+	size  int
+	sharp bool
+	used  uint64
+}
+
+// newImageCache returns a new image cache with the given maximum.
+func newImageCache(max int) *imageCache {
+	return &imageCache{max: max, entries: map[string]*cachedImage{}}
+}
+
+// get returns the image of the given name, or nil, as used now.
+func (c *imageCache) get(name string) *cachedImage {
+	e := c.entries[name]
+	if e != nil {
+		c.clock++
+		e.used = c.clock
+	}
+	return e
+}
+
+// put adds the given image, with the given size, and whether it is sharp,
+// by the given name.
+func (c *imageCache) put(name string, img image.Image, size int, sharp bool) {
+	c.clock++
+	c.entries[name] = &cachedImage{img: img, size: size, sharp: sharp, used: c.clock}
+	if len(c.entries) <= c.max {
+		return
+	}
+	used := make([]uint64, 0, len(c.entries))
+	for _, e := range c.entries {
+		used = append(used, e.used)
+	}
+	slices.Sort(used)
+	cutoff := used[len(used)-c.max/2] // keeps the newest half
+	for n, e := range c.entries {
+		if e.used < cutoff {
+			delete(c.entries, n)
+		}
+	}
+}
+
+// delete deletes the image of the given name.
+func (c *imageCache) delete(name string) {
+	delete(c.entries, name)
+}
+
+// len returns the number of images.
+func (c *imageCache) len() int { return len(c.entries) }

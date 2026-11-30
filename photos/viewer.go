@@ -130,7 +130,7 @@ func (v *Viewer) Init() {
 					v.Scene.Events.DragStart(w, md, e)
 					v.Scene.Events.SetDragFiles(v.app.lib.PhotoFile(ph))
 					g := v.app.grid
-					if img := g.scaledThumb(ph, g.scaledSize); img != nil {
+					if img := g.dragImage(ph); img != nil {
 						v.Scene.Events.SetDragImage(img)
 					}
 					e.SetHandled()
@@ -252,9 +252,7 @@ func (v *Viewer) SetPhoto(ph *Photo) {
 		return
 	}
 	g := v.app.grid
-	g.thumbsMu.Lock()
-	thumb := g.thumbs[ph.Name]
-	g.thumbsMu.Unlock()
+	thumb := g.thumb(ph)
 	v.Update()
 	v.image.SetImage(thumb)
 	lib := v.app.lib

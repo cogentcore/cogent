@@ -202,6 +202,7 @@ func (a *App) Init() {
 				tree.AddChild(w, func(w *core.TextField) {
 					a.search = w
 					w.SetPlaceholder("Search, as kyoto 2017").SetLeadingIcon(icons.Search)
+					w.AddClearButton()
 					w.SetType(core.TextFieldOutlined)
 					w.Styler(func(s *styles.Style) {
 						s.Min.X.Em(10)
