@@ -140,7 +140,9 @@ func TestTakeout(t *testing.T) {
 	assert.Equal(t, "the Colosseum", rome.Desc)
 	assert.InDelta(t, 41.89, rome.GPS.Lat, 1e-6)
 	assert.True(t, rome.HasTag("Rome Trip"))
-	assert.Equal(t, wall(at(2)).Format(time.DateTime), rome.DateTaken.Format(time.DateTime), "the local time there")
+	// with no date in its file, it is dated by the time of the export, in
+	// the time zone here, since the zone where it was taken is not known
+	assert.Equal(t, at(2).In(time.Local).Format(time.DateTime), rome.DateTaken.Format(time.DateTime), "the time of the export, here")
 	edited := byTitle["IMG_3003.JPG"].ph
 	assert.True(t, strings.HasSuffix(edited.OrigName, "-edited"))
 	require.NotEmpty(t, edited.Original)
