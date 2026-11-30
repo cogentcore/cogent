@@ -215,6 +215,11 @@ func (a *App) Init() {
 						a.SearchPhotos(w.Text())
 					})
 				})
+				tree.AddChild(w, func(w *core.FuncButton) {
+					w.SetFunc(a.GoToDate).SetText("Go to").SetIcon(icons.CalendarMonth)
+					w.SetType(core.ButtonTonal)
+					withShortcut(w, a.GoToDate)
+				})
 				tree.AddChild(w, func(w *core.Icon) {
 					w.SetIcon(icons.PhotoSizeSelectLarge)
 				})

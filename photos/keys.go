@@ -193,6 +193,7 @@ var standardKeys = map[string]keymap.Functions{
 	"Trash":       keymap.Delete,
 	"OpenWindow":  keymap.Enter,
 	"FocusSearch": keymap.Find,
+	"GoToDate":    keymap.Jump,
 }
 
 // actionName returns the name of the given method of the app, as Tag.
@@ -281,6 +282,9 @@ func (a *App) appKeys(e events.Event) {
 			}
 			a.Trash()
 		}
+	case keymap.Jump:
+		e.SetHandled()
+		a.GoToDate()
 	case keymap.ZoomIn:
 		e.SetHandled()
 		a.zoomThumbs(1.25)
