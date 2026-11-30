@@ -6,11 +6,14 @@ package photos
 
 import (
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"cogentcore.org/core/core"
+	"cogentcore.org/core/events"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -225,4 +228,117 @@ func TestRemoveGoPixThumbs(t *testing.T) {
 	require.NoError(t, os.WriteFile(copied, []byte("gopix"), 0o644))
 	require.NoError(t, lib.removeGoPixThumbs())
 	assert.FileExists(t, copied, "only once")
+}
+
+// TestDuplicate tests that duplicating photos adds copies of their files,
+// named after them, with their tags and descriptions, in All, and that
+// duplicating the app's selected photos selects the copies.
+func TestDuplicate(t *testing.T) {
+	lib := smallLibrary(t, 3)
+	phs := lib.Photos(nil)
+	ph := phs[1]
+	ph.Desc = "the one"
+	require.NoError(t, lib.AddTag("2020/Trip", ph))
+	_, err := lib.Thumb(ph)
+	require.NoError(t, err)
+	require.NoError(t, lib.Trash(phs[2]))
+
+	dups, err := lib.Duplicate(ph, phs[2])
+	require.NoError(t, err)
+	require.Len(t, dups, 2)
+	d := dups[0]
+	assert.NotEqual(t, ph.Name, d.Name)
+	assert.Equal(t, ph.DateTaken, d.DateTaken)
+	assert.Equal(t, ph.Number+1, d.Number)
+	assert.Equal(t, "the one", d.Desc)
+	assert.Equal(t, []string{"2020/Trip"}, d.Tags)
+	d.Tags[0] = "changed" // its own tags
+	assert.Equal(t, "2020/Trip", ph.Tags[0])
+	assert.FileExists(t, lib.PhotoFile(d))
+	assert.FileExists(t, lib.thumbFile(d))
+	a, _ := os.ReadFile(lib.PhotoFile(ph))
+	b, _ := os.ReadFile(lib.PhotoFile(d))
+	assert.Equal(t, a, b)
+	assert.True(t, dups[1].inAll(), "the copy of one in the trash is in All")
+	assert.Equal(t, 4, len(lib.Photos(func(p *Photo) bool { return p.inAll() })))
+
+	// again from the store
+	dir := lib.Dir
+	require.NoError(t, lib.Close())
+	lib2, err := OpenLibrary(dir)
+	require.NoError(t, err)
+	defer lib2.Close()
+	assert.Equal(t, "the one", lib2.Photo(d.Name).Desc)
+}
+
+// TestDuplicateSelects tests that the Duplicate action selects the copies,
+// each shown after its photo.
+func TestDuplicateSelects(t *testing.T) {
+	lib := smallLibrary(t, 6)
+	b := core.NewBody()
+	a := NewApp(b)
+	a.shown = allKey
+	defer func(s SortOrders) { Settings.Sort = s }(Settings.Sort)
+	Settings.Sort = OldestFirst
+	core.RenderImage(b, func() {
+		b.AsyncLock()
+		a.lib = lib
+		a.grid.lib = lib
+		a.refresh()
+		b.AsyncUnlock()
+	}, func() {
+		b.AsyncLock()
+		defer b.AsyncUnlock()
+		a.grid.SelectIndex(1)
+		a.grid.selectEvent(3, events.ExtendOne)
+		a.Duplicate()
+		require.Len(t, a.grid.Photos, 8)
+		var sel []int
+		for i := range a.grid.Photos {
+			if a.grid.Selected[i] {
+				sel = append(sel, i)
+			}
+		}
+		assert.Equal(t, []int{2, 5}, sel, "each copy after its photo")
+		assert.Equal(t, 2, a.grid.Current)
+		assert.Equal(t, a.grid.Photos[1].DateTaken, a.grid.Photos[2].DateTaken)
+	})
+}
+
+// TestEditedElsewhere tests that a photo whose file is changed by another
+// app, as Preview, is read again while it is shown: its size, and its
+// thumbnail, which is made again.
+func TestEditedElsewhere(t *testing.T) {
+	lib := smallLibrary(t, 3)
+	b := core.NewBody()
+	a := NewApp(b)
+	a.shown = allKey
+	done := make(chan struct{})
+	defer close(done)
+	core.RenderImage(b, func() {
+		b.AsyncLock()
+		a.lib = lib
+		a.grid.lib = lib
+		a.refresh()
+		b.AsyncUnlock()
+	}, func() {
+		b.AsyncLock()
+		a.grid.SelectIndex(1)
+		ph := a.grid.CurrentPhoto()
+		b.AsyncUnlock()
+		old, err := lib.Thumb(ph)
+		require.NoError(t, err)
+		changed, err := lib.CheckChanged(ph)
+		require.NoError(t, err)
+		assert.False(t, changed)
+
+		// edited elsewhere: cropped, and another color
+		writeJPEG(t, lib.PhotoFile(ph), 200, 40, 30, time.Now().Add(time.Minute))
+		go a.watchShown(done)
+		waitFor(t, b, func() bool { return ph.Size == image.Pt(40, 30) })
+		assert.Equal(t, image.Pt(40, 30), ph.Size, "read again")
+		th, err := lib.Thumb(ph)
+		require.NoError(t, err)
+		assert.NotEqual(t, old.Bounds().Size(), th.Bounds().Size(), "the thumbnail made again")
+	})
 }

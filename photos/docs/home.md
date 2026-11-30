@@ -59,7 +59,8 @@ The toolbar and the context menu of the photos have these actions:
 - **Map**: shows where the photo was taken in Google Maps.
 - **Photos nearby**: shows the photos taken near the current photo in a tab of their own, with a slider for the radius.
 - **Show in All**: shows the current photo in All, with the photos taken at about the same time around it.
-- **Open**: opens the photo in its default app, as for editing it.
+- **Open**: opens the photo in its default app, as for editing it. When the photo shown is changed by another app, as when you edit it in Preview, it and its thumbnail are updated within a couple of seconds. **Rescan** finds the other photos that were changed.
+- **Duplicate** (`Alt+D`): adds copies of the photos, each after its photo, with its tags, description, and place, as for editing one while keeping the other. The copies are selected.
 - **Rotate left** (`Command+L`) and **Rotate right** (`Command+R`): rotate the photos, writing the rotation into the metadata of their files (for JPEG and HEIC photos), without changing the images themselves, so that nothing is lost, and other apps show them rotated too.
 - **Set date**: sets the date the photos were taken, as for scans of old photos, which renames them by it. Each photo after the first can be taken a number of days and minutes after the one before it, to keep them in order.
 - **Save metadata**: writes the dates and rotations of the photos (or of all of them) into the metadata of their files where they differ, so that other apps, as Google Photos, show them too. Setting the date and rotating JPEG and HEIC photos write them already. Other kinds of files can be converted to JPEG, with the original files kept in `Trash/Converted`.
@@ -95,7 +96,7 @@ These are the default shortcuts of the main window:
 
 - `Control+T` or `Control+O`: tag.
 - `Command+L` and `Command+R`: rotate left and right.
-- `Delete`: move to the trash.
+- `Delete`: move to the trash. `Alt+D`: duplicate.
 - `Return`: open the photo in its own window.
 - `Command+Alt+F`: search. `Control+J`: go to a date.
 - `Command+Alt+L`: play the video of a Live Photo.

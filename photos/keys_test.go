@@ -98,5 +98,6 @@ func TestMenuShortcuts(t *testing.T) {
 	assert.NotEmpty(t, actionButton(m, a.RotateLeft, icons.RotateLeft).Shortcut)
 	assert.Equal(t, keymap.Delete.Chord(), actionButton(m, a.Trash, icons.Delete).Shortcut)
 	assert.Equal(t, keymap.Enter.Chord(), actionButton(m, a.OpenWindow, icons.OpenInFull).Shortcut)
+	assert.Equal(t, keymap.Duplicate.Chord(), actionButton(m, a.Duplicate, icons.ContentCopy).Shortcut)
 	assert.Empty(t, actionButton(m, a.Info, icons.Info).Shortcut)
 }

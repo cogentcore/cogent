@@ -280,6 +280,7 @@ func (v *Viewer) SetPhoto(ph *Photo) {
 		return
 	}
 	go func() {
+		v.app.checkChanged(lib, ph) // as when edited in another app
 		img, err := openPhoto(ph, lib.PhotoFile(ph), viewMaxSize)
 		if err == nil {
 			img = scaleToFit(img, viewMaxSize)

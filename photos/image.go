@@ -259,23 +259,31 @@ func makeThumb(ph *Photo, filename, thumbFile string) (image.Image, error) {
 	img = scaleToFit(img, ThumbSize)
 	img = orientImage(img, ph.Orient, ph.Rotation)
 	img = drawDate(img, ph.DateTaken)
+	return img, saveThumb(img, thumbFile)
+}
+
+// saveThumb saves the given thumbnail in the given file, through a
+// temporary file of its own, so that thumbnails of the same photo made at
+// the same time, as by the grid and by [Library.MakeThumbs], do not write
+// the same file.
+func saveThumb(img image.Image, thumbFile string) error {
 	if err := os.MkdirAll(filepath.Dir(thumbFile), 0o755); err != nil {
-		return img, err
+		return err
 	}
-	tmp := thumbFile + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.CreateTemp(filepath.Dir(thumbFile), filepath.Base(thumbFile)+".*.tmp")
 	if err != nil {
-		return img, err
+		return err
 	}
+	tmp := f.Name()
 	err = jpeg.Encode(f, img, &jpeg.Options{Quality: 85})
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		os.Remove(tmp)
-		return img, err
+		return err
 	}
-	return img, os.Rename(tmp, thumbFile)
+	return os.Rename(tmp, thumbFile)
 }
 
 // openThumb opens the thumbnail in the given file.

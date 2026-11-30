@@ -305,6 +305,38 @@ func (a *App) SetDate(date time.Time, dayIncrement, minuteIncrement int) { //typ
 	a.refresh()
 }
 
+// Duplicate adds copies of the selected photos to the library, each after
+// its photo, as for editing one while keeping the other, and selects them.
+func (a *App) Duplicate() { //types:add
+	phs := a.selected()
+	if len(phs) == 0 {
+		return
+	}
+	dups, err := a.lib.Duplicate(phs...)
+	core.ErrorSnackbar(a, err)
+	if len(dups) == 0 {
+		return
+	}
+	a.refresh()
+	g := a.grid
+	g.Selected = map[int]bool{}
+	g.Current = -1
+	for i, ph := range g.Photos {
+		if slices.Contains(dups, ph) {
+			g.Selected[i] = true
+			if g.Current < 0 {
+				g.Current = i
+			}
+		}
+	}
+	if g.Current < 0 { // not shown here, as from the trash
+		core.MessageSnackbar(a, fmt.Sprintf("Duplicated %d photos into All", len(dups)))
+		return
+	}
+	g.Send(events.Select)
+	g.NeedsRender()
+}
+
 // Trash moves the selected photos to the trash, where they are deleted
 // for good after 30 days.
 func (a *App) Trash() { //types:add
@@ -415,6 +447,7 @@ func (a *App) photoMenu(m *core.Scene, pos image.Point) {
 		actionButton(m, a.Trash, icons.Delete)
 	}
 	actionButton(m, a.Open, icons.OpenInNew)
+	actionButton(m, a.Duplicate, icons.ContentCopy)
 	core.NewSeparator(m)
 	actionButton(m, a.BackupSelected, icons.CloudUpload)
 }

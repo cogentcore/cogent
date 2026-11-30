@@ -938,6 +938,67 @@ func (lib *Library) importFile(filename string, move bool) (*Photo, error) {
 	return ph, nil
 }
 
+// CheckChanged checks whether the file of the given photo was changed since
+// its information was read, as when it was edited in another app, and if
+// so reads its size and orientation again (and length, of a video), with
+// its new modification time, so that its thumbnail is made again, and saves
+// it. It returns whether it changed.
+func (lib *Library) CheckChanged(ph *Photo) (bool, error) {
+	lib.mu.RLock()
+	file, mod := lib.PhotoFile(ph), ph.FileMod
+	lib.mu.RUnlock()
+	st, err := os.Stat(file)
+	if err != nil || st.ModTime().Equal(mod) {
+		return false, nil // (a file gone is found by Scan)
+	}
+	fresh := &Photo{Name: ph.Name, Ext: ph.Ext}
+	if err := fresh.readExif(file); err != nil {
+		return false, err
+	}
+	lib.mu.Lock()
+	ph.FileMod, ph.Size, ph.Orient = fresh.FileMod, fresh.Size, fresh.Orient
+	if ph.IsVideo() {
+		ph.Duration = fresh.Duration
+	}
+	lib.mu.Unlock()
+	return true, lib.Save(ph)
+}
+
+// Duplicate adds copies of the given photos to the library, as for editing
+// one while keeping the other, named by their dates with the next free
+// numbers, so that each is shown after its photo, with its tags,
+// description, place, and rotation, and its thumbnail. The copies are in
+// All, also of photos in the trash or in Originals, without the videos of
+// Live Photos, and not backed up yet.
+func (lib *Library) Duplicate(phs ...*Photo) ([]*Photo, error) {
+	var dups []*Photo
+	var errs []error
+	lib.mu.Lock()
+	for _, ph := range phs {
+		d := *ph
+		d.Tags = slices.Clone(ph.Tags)
+		d.Trashed = time.Time{}
+		d.IsOriginal = false
+		d.Original, d.LiveExt, d.GoogleID = "", "", ""
+		d.Backups = nil
+		d.Name, d.Number = lib.uniqueName(&d, ph.Number+1, nil)
+		to := lib.PhotoFile(&d)
+		if err := copyFile(to, lib.PhotoFile(ph)); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if st, err := os.Stat(to); err == nil {
+			d.FileMod = st.ModTime()
+		}
+		copyFile(lib.thumbFile(&d), lib.thumbFile(ph)) // made again if not
+		lib.photos[d.Name] = &d
+		dups = append(dups, &d)
+	}
+	lib.mu.Unlock()
+	errs = append(errs, lib.Save(dups...))
+	return dups, errors.Join(errs...)
+}
+
 // copyFile copies the file from to the file to, with its modification time.
 func copyFile(to, from string) error {
 	in, err := os.Open(from)

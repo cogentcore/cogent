@@ -10,7 +10,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/jpeg"
 	"log/slog"
 	"math"
 	"os"
@@ -269,23 +268,7 @@ func makeVideoThumb(ph *Photo, filename, thumbFile string) (image.Image, error) 
 	}
 	img = drawDate(img, ph.DateTaken)
 	img = drawPlayMark(img, ph.Duration, 1)
-	if err := os.MkdirAll(filepath.Dir(thumbFile), 0o755); err != nil {
-		return img, err
-	}
-	tmp := thumbFile + ".tmp"
-	f, err := os.Create(tmp)
-	if err != nil {
-		return img, err
-	}
-	err = jpeg.Encode(f, img, &jpeg.Options{Quality: 85})
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(tmp)
-		return img, err
-	}
-	return img, os.Rename(tmp, thumbFile)
+	return img, saveThumb(img, thumbFile)
 }
 
 // drawPlayMark draws a play mark at the bottom left of the given image,

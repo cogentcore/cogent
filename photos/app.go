@@ -404,7 +404,10 @@ func (a *App) Start() {
 			slog.Error("photos: removing the thumbnails of GoPix", "err", err)
 		}
 		imagecapture.Start() // finding devices takes a moment
+		watchDone := make(chan struct{})
+		go a.watchShown(watchDone)
 		core.TheApp.AddQuitCleanFunc(func() {
+			close(watchDone)
 			a.saveView() // for the next start
 			core.SaveSettings(Settings)
 			lib.Close()
@@ -1046,4 +1049,61 @@ func (a *App) setThumbSize(size float32) {
 		g.NeedsLayout()
 		g.Defer(func() { g.scrollToIndex(max(g.Current, 0)) })
 	}
+}
+
+// watchShown checks the file of the photo shown every two seconds, until
+// done is closed, for when it is edited in another app, as Preview, so
+// that it and its thumbnail are shown again as edited (see
+// [App.checkChanged]). Only the photo shown is checked, with one stat of
+// its file; the others are found changed by Rescan.
+func (a *App) watchShown(done chan struct{}) {
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		a.AsyncLock()
+		var ph *Photo
+		if a.viewer != nil {
+			ph = a.viewer.Photo
+		}
+		lib := a.lib
+		a.AsyncUnlock()
+		if ph != nil && lib != nil && a.checkChanged(lib, ph) {
+			a.AsyncLock()
+			if a.viewer.Photo == ph {
+				a.viewer.SetPhoto(ph) // the edited image
+			}
+			a.AsyncUnlock()
+		}
+	}
+}
+
+// checkChanged checks whether the file of the given photo was changed
+// since its information was read (see [Library.CheckChanged]), and if so
+// forgets its thumbnails in the grids, so that they are made again. It
+// returns whether it changed. It must be called without the lock.
+func (a *App) checkChanged(lib *Library, ph *Photo) bool {
+	changed, err := lib.CheckChanged(ph)
+	if err != nil {
+		slog.Error("photos: reading a changed photo", "photo", ph.Name, "err", err)
+	}
+	if !changed {
+		return false
+	}
+	a.AsyncLock()
+	defer a.AsyncUnlock()
+	grids := []*Grid{a.main, a.grid}
+	for _, nv := range a.nearby {
+		grids = append(grids, nv.grid)
+	}
+	for _, g := range grids {
+		if g != nil {
+			g.Forget(ph)
+		}
+	}
+	return true
 }
