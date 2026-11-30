@@ -278,7 +278,7 @@ func (a *App) appKeys(e events.Event) {
 	case keymap.Delete, keymap.Backspace:
 		if a.grid.StateIs(states.Focused) || a.viewer.StateIs(states.Focused) {
 			e.SetHandled()
-			if a.shown == trashKey {
+			if a.shownKey() == trashKey {
 				return
 			}
 			a.Trash()

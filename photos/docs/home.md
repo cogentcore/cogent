@@ -32,6 +32,8 @@ The window has three panels, side by side, which you can resize by dragging the 
 
 Click a photo to select it, and `Shift` or `Command` and a click to select several. The actions of the toolbar and of the context menu (right-click) act on the selected photos. Double-click a photo, or press `Return`, to open it in a window of its own, as large as the screen allows, where the left and right arrow keys go to the previous and next photos.
 
+To view a tag (or All, Trash, Originals, or a group) in a tab of its own, as in a browser, Command+click it, or choose **View in new tab** in its context menu, and close the tab with its ×. Clicking a tag goes to its tab, if it has one, and otherwise shows it in the first tab, so that you can go back and forth between tags, and between them and the photos nearby. The search applies to all of the tabs.
+
 Each tag remembers where you were in its photos: the scroll position and the current photo, for when you show it again, also when the app starts again.
 
 ## Tags

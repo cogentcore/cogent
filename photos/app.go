@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"log/slog"
 	"slices"
 	"strings"
@@ -72,6 +73,12 @@ type App struct {
 
 	// nearby are the tabs of photos nearby others.
 	nearby []*nearbyView
+
+	// fixed is the frame of All, Originals, and Trash, above the tags.
+	fixed *core.Frame
+
+	// tagTabs are the tabs of tags opened with View in new tab.
+	tagTabs []*tagTab
 
 	viewer  *Viewer
 	status  *core.Text
@@ -167,6 +174,7 @@ func (a *App) Init() {
 				s.Direction = styles.Column
 			})
 			tree.AddChild(w, func(w *core.Frame) { // All and Trash, always there
+				a.fixed = w
 				w.Styler(func(s *styles.Style) {
 					s.Direction = styles.Column
 					s.Gap.Zero()
@@ -265,6 +273,7 @@ func (a *App) Init() {
 				g := a.newGridIn(fr)
 				a.main, a.grid = g, g
 				a.dropFiles(g, a.shownTag)
+				fr.OnShow(func(e events.Event) { a.tabShown(a.shown) })
 			})
 		})
 		tree.AddChild(w, func(w *Viewer) {
@@ -334,7 +343,7 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 		w.SetFunc(a.Tag).SetIcon(icons.Label)
 		withShortcut(w, a.Tag)
 	})
-	if strings.HasPrefix(a.shown, "tag:") {
+	if strings.HasPrefix(a.shownKey(), "tag:") {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Untag).SetIcon(icons.LabelOff)
 			withShortcut(w, a.Untag)
@@ -349,7 +358,7 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 		withShortcut(w, a.SaveMetadata)
 	})
 	tree.Add(p, func(w *core.Separator) {})
-	if a.shown == trashKey {
+	if a.shownKey() == trashKey {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Restore).SetIcon(icons.RestoreFromTrash)
 			withShortcut(w, a.Restore)
@@ -483,6 +492,9 @@ func (a *App) refresh() {
 	for _, nv := range a.nearby {
 		nv.update()
 	}
+	for _, tt := range a.tagTabs {
+		tt.update()
+	}
 	a.viewer.SetPhoto(a.grid.CurrentPhoto())
 	a.updateToolbar()
 	a.Update()
@@ -514,15 +526,21 @@ func setGridPhotos(g *Grid, phs []*Photo) {
 
 // shownName returns the name of the tag shown, for its tab.
 func (a *App) shownName() string {
+	return keyName(a.shown)
+}
+
+// keyName returns the name of the tag (or All, Trash, Originals, or a
+// group) with the given key, as for its tab.
+func keyName(key string) string {
 	switch {
-	case a.shown == trashKey:
+	case key == trashKey:
 		return "Trash"
-	case a.shown == originalsKey:
+	case key == originalsKey:
 		return "Originals"
-	case strings.HasPrefix(a.shown, "tag:"):
-		return tagLabel(strings.TrimPrefix(a.shown, "tag:"))
-	case strings.HasPrefix(a.shown, "group:"):
-		return tagLabel(strings.TrimPrefix(a.shown, "group:"))
+	case strings.HasPrefix(key, "tag:"):
+		return tagLabel(strings.TrimPrefix(key, "tag:"))
+	case strings.HasPrefix(key, "group:"):
+		return tagLabel(strings.TrimPrefix(key, "group:"))
 	}
 	return "All"
 }
@@ -569,7 +587,12 @@ func (a *App) newGridIn(tab *core.Frame) *Grid {
 
 // shownPhotos returns the photos of the tag shown, that match the search.
 func (a *App) shownPhotos() []*Photo {
-	key := a.shown
+	return a.photosOf(a.shown)
+}
+
+// photosOf returns the photos of the tag (or All, Trash, Originals, or a
+// group) with the given key, that match the search, in the order shown.
+func (a *App) photosOf(key string) []*Photo {
 	var fun func(ph *Photo) bool
 	switch {
 	case key == trashKey:
@@ -619,6 +642,11 @@ func (a *App) SearchPhotos(search string) {
 
 // showTag shows the photos of the tag row with the given key.
 func (a *App) showTag(key string) {
+	if tt := a.tagTabOf(key); tt != nil { // its own tab
+		a.selectTab(tt.tab)
+		return
+	}
+	a.selectTab(a.mainTab)
 	if key == a.shown {
 		return
 	}
@@ -714,9 +742,15 @@ func (a *App) initTags(w *core.TreeTable) {
 		}
 	}
 	w.OnSelect(func(e events.Event) {
-		if r := a.tagRowAt(w.SelectedIndex); r != nil {
-			a.showTag(r.Key)
+		r := a.tagRowAt(w.SelectedIndex)
+		if r == nil {
+			return
 		}
+		if a.commandHeld() { // Command+click, as in a browser
+			a.ViewInNewTab(r.Key)
+			return
+		}
+		a.showTag(r.Key)
 	})
 	w.Styler(func(s *styles.Style) { // (not as a read-only tree table)
 		s.SetAbilities(true, abilities.Droppable)
@@ -847,10 +881,20 @@ func walkTagRows(rows []*tagRow, fun func(r *tagRow)) {
 // selectShownTag selects the row of the tag shown in the tree of tags,
 // opening the groups it is in if needed.
 func (a *App) selectShownTag() {
+	a.selectTagRow(a.shown)
+}
+
+// selectTagRow selects the row of the tag with the given key in the tree
+// of tags, opening the groups it is in if needed, or none for All, Trash,
+// and Originals, without a Select event.
+func (a *App) selectTagRow(key string) {
+	if a.tags == nil {
+		return
+	}
 	var in []string
-	if tag, ok := strings.CutPrefix(a.shown, "tag:"); ok {
+	if tag, ok := strings.CutPrefix(key, "tag:"); ok {
 		in = tagGroups(tag)
-	} else if group, ok := strings.CutPrefix(a.shown, "group:"); ok {
+	} else if group, ok := strings.CutPrefix(key, "group:"); ok {
 		in = tagGroups(group)
 	}
 	opened := false
@@ -871,7 +915,7 @@ func (a *App) selectShownTag() {
 	a.tags.SelectedIndex = -1
 	a.tags.NeedsRender()
 	for i, r := range *rows {
-		if r.Key == a.shown {
+		if r.Key == key {
 			a.tags.SelectedIndex = i
 			a.tags.ResetSelectedIndexes()
 			a.tags.SelectedIndexes[i] = struct{}{}
@@ -1012,7 +1056,7 @@ func (a *App) fixedButton(p *tree.Plan, key, name string, icon icons.Icon, count
 			s.Min.X.Pw(100) // the width of the sidebar
 			s.Justify.Content = styles.Start
 			s.SetAbilities(true, abilities.Droppable)
-			if a.shown == key {
+			if a.shownKey() == key {
 				s.Background = colors.Scheme.Select.Container
 				s.Font.Weight = rich.Bold
 			}
@@ -1021,7 +1065,16 @@ func (a *App) fixedButton(p *tree.Plan, key, name string, icon icons.Icon, count
 			w.SetText(fmt.Sprintf("%s  %d", name, count()))
 		})
 		w.OnClick(func(e events.Event) {
+			if e.SelectMode() == events.ExtendOne { // Command+click
+				a.ViewInNewTab(key)
+				return
+			}
 			a.showTag(key)
+		})
+		w.AddContextMenu(func(m *core.Scene, pos image.Point) {
+			core.NewButton(m).SetText("View in new tab").SetIcon(icons.Tab).OnClick(func(e events.Event) {
+				a.ViewInNewTab(key)
+			})
 		})
 		w.On(events.Drop, func(e events.Event) {
 			a.dropOn(e, w, key, "")
