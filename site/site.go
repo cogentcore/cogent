@@ -17,6 +17,7 @@ import (
 	filesdocs "cogentcore.org/cogent/files/docs"
 	listsdocs "cogentcore.org/cogent/lists/docs"
 	maildocs "cogentcore.org/cogent/mail/docs"
+	photosdocs "cogentcore.org/cogent/photos/docs"
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fsx"
 	"cogentcore.org/core/colors"
@@ -67,6 +68,7 @@ var Apps = []*App{
 	{Name: "Lists", Path: "lists", About: "All of your lists", Docs: listsdocs.FS},
 	{Name: "Files", Path: "files", About: "A file explorer", Docs: filesdocs.FS},
 	{Name: "Mail", Path: "mail", About: "Email for all of your accounts", Docs: maildocs.FS},
+	{Name: "Photos", Path: "photos", About: "Your library of photos and videos", Docs: photosdocs.FS},
 	{Name: "Chess", Path: "chess", About: "Play chess"},
 	{Name: "Marbles", Path: "marbles", About: "Marbles bouncing on graphs of equations"},
 }
