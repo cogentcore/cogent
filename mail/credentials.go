@@ -10,16 +10,17 @@ import (
 )
 
 // The OAuth client of Cogent Mail registered with Google, for signing in to
-// Gmail accounts, which is a "Desktop app" client: Google does not treat its
-// secret as secret, as it is in every copy of the app, and the security of
-// signing in is the consent of the user in the browser, PKCE, and the
-// redirect to this computer. It is in the source code, so that the app built
-// from it can be used, encoded (XOR with [credentialsKey], then base64) only
-// so that it is not found by the scanners of secrets, which would have it
-// disabled. Anyone can decode it; using it in another app is against the
-// terms of Google. The environment variables GOOGLE_OAUTH2_CLIENT_ID and
-// GOOGLE_OAUTH2_CLIENT_SECRET, if set, are used instead (see
-// [useBuiltinCredentials]), as for a client of one's own.
+// Google accounts, for Gmail and Google Contacts, which is a "Desktop app" client:
+// Google does not treat its secret as secret, as it is in every copy of
+// the app, and the security of signing in is the consent of the user in
+// the browser, PKCE, and the redirect to this computer. It is in the
+// source code, so that the app built from it can be used, encoded (XOR
+// with [credentialsKey], then base64) only so that it is not found by the
+// scanners of secrets, which would have it disabled. Anyone can decode it;
+// using it in another app is against the terms of Google. The environment
+// variables GOOGLE_OAUTH2_CLIENT_ID and GOOGLE_OAUTH2_CLIENT_SECRET, if
+// set, are used instead (see [useBuiltinCredentials]), as for a client of
+// one's own.
 const (
 	credentialsKey        = "q0AGS+daMD+TUDRnkEin/M7g4smW0XME"
 	googleClientIDEnc     = "QABzcGQSUVR/dhJsZmk7Wl80WxxIIVMTREJdPQI/OSIUBHF2MlgXCD93RjFicXwPGzUaQEgiWABYFhgkVSouKh9EJCknBQcOIA=="

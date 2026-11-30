@@ -294,6 +294,9 @@ func (br *Browser) confirmDelete() {
 // Google Contacts, replacing those that were imported before.
 func (br *Browser) ImportVCards(file core.Filename) error { //types:add
 	n, err := br.Store.ImportFile(string(file))
+	if err == nil {
+		core.SetWorkingDir(string(file))
+	}
 	br.updateShown()
 	br.Update()
 	if err == nil {

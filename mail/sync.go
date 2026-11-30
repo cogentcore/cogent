@@ -272,7 +272,12 @@ func (a *App) countMessages(email string) {
 	a.AsyncLock()
 	defer a.AsyncUnlock()
 	counts := map[string]int{}
+	trash := a.trash[email]
 	for _, cm := range a.cache[email] {
+		if a.isTrashed(email, cm) { // only in the Trash
+			counts[trash]++
+			continue
+		}
 		for _, l := range cm.Labels {
 			counts[l.Name]++
 		}
@@ -371,14 +376,24 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 		}
 	}
 
-	// the messages that are gone
+	// the messages that are gone, and those that are missing from the cache
 	if a.countUIDs(email, mailbox) != int(sd.NumMessages) {
 		sdata, err := c.UIDSearch(&imap.SearchCriteria{}, nil).Wait()
 		if err != nil {
 			return fmt.Errorf("searching for the messages: %w", err)
 		}
-		if err := a.removeMailboxUIDs(email, mailbox, sdata.AllUIDs()); err != nil {
+		all := sdata.AllUIDs()
+		// Fewer than the mailbox has, as when the response was cut short:
+		// nothing is removed, as all of the messages not in it would be
+		// (those after the cut, the newest), never to be fetched again.
+		// (Messages removed meanwhile are removed by the next sync.)
+		if len(all) < int(sd.NumMessages) {
+			slog.Warn("mail: fewer messages found than in the mailbox, not removing any", "account", email, "mailbox", mailbox, "found", len(all), "messages", sd.NumMessages)
+		} else if err := a.removeMailboxUIDs(email, mailbox, all); err != nil {
 			return err
+		}
+		if err := a.fetchMissing(c, email, mailbox, all, fetchOptions, quiet); err != nil {
+			return fmt.Errorf("fetching missing messages: %w", err)
 		}
 	}
 
@@ -386,6 +401,50 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 	state.HighestModSeq = sd.HighestModSeq
 	state.Synced = time.Now()
 	return st.setMailbox(mailbox, state)
+}
+
+// fetchMissing fetches the messages with the given UIDs (all of those in
+// the given mailbox) that are not in the cache, as those lost by an earlier
+// sync, which are otherwise never fetched again, as they are before the
+// UIDNEXT of the mailbox at the last sync.
+func (a *App) fetchMissing(c *imapclient.Client, email, mailbox string, all []imap.UID, options *imap.FetchOptions, quiet bool) error {
+	missing := a.missingUIDs(email, mailbox, all)
+	if len(missing) == 0 {
+		return nil
+	}
+	slog.Info("mail: fetching messages missing from the cache", "account", email, "mailbox", mailbox, "missing", len(missing))
+	opts := *options
+	opts.Envelope = true
+	opts.RFC822Size = true
+	var uids imap.UIDSet
+	uids.AddNum(missing...)
+	total := len(missing)
+	if quiet {
+		total = -1
+	}
+	return a.fetchMessages(c, email, mailbox, uids, &opts, 1, total)
+}
+
+// missingUIDs returns those of the given UIDs in the given mailbox that no
+// message of the given account in the cache has.
+func (a *App) missingUIDs(email, mailbox string, uids []imap.UID) []imap.UID {
+	a.AsyncLock()
+	have := map[imap.UID]bool{}
+	for _, cm := range a.cache[email] {
+		for _, l := range cm.Labels {
+			if l.Name == mailbox && l.UID > 0 {
+				have[l.UID] = true
+			}
+		}
+	}
+	a.AsyncUnlock()
+	var missing []imap.UID
+	for _, uid := range uids {
+		if !have[uid] {
+			missing = append(missing, uid)
+		}
+	}
+	return missing
 }
 
 // countUIDs returns the number of messages of the given account that

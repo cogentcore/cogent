@@ -9,6 +9,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"cogentcore.org/core/base/errors"
@@ -16,13 +17,17 @@ import (
 	"cogentcore.org/core/base/fsx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/states"
+	"cogentcore.org/core/tree"
 )
 
 // handleDND sets up drag-and-drop for the table of files, as in
 // [core.FilePicker]: files can be dragged out of it, to other widgets,
 // windows and apps, and dropped files are copied (or moved) into the
-// directory.
+// directory, or into the folder of the row they are dropped on, which
+// is highlighted while they are dragged over it.
 func (dt *DirTable) handleDND(w *core.Table) {
 	w.On(events.DragStart, func(e events.Event) {
 		dt.dragStart(e)
@@ -34,12 +39,48 @@ func (dt *DirTable) handleDND(w *core.Table) {
 	})
 	w.On(events.DragLeave, func(e events.Event) {
 		w.SetState(false, states.DragHovered)
+		w.SetDropIndex(-1)
 		w.NeedsRender()
 		e.SetHandled()
 	})
 	w.On(events.Drop, func(e events.Event) {
 		dt.drop(e)
 	})
+
+	// the cells of the rows of folders are the targets of drops into them
+	w.TableStyler = func(cw core.Widget, s *styles.Style, row, col int) {
+		s.SetAbilities(dt.dirAt(row) != "", abilities.Droppable)
+	}
+	tree.AddChildInit(w, "grid", func(g *core.ListGrid) {
+		g.SetOnChildAdded(func(n tree.Node) {
+			cw, ok := n.(core.Widget)
+			if !ok {
+				return
+			}
+			cw.AsWidget().On(events.DragEnter, func(e events.Event) {
+				e.SetHandled()
+				if idx, _ := dt.rowAt(e.Pos()); dt.dirAt(idx) != "" {
+					w.SetDropIndex(idx)
+				}
+			})
+			cw.AsWidget().On(events.DragLeave, func(e events.Event) {
+				e.SetHandled()
+				w.SetDropIndex(-1) // (before the enter of another cell)
+			})
+			cw.AsWidget().On(events.Drop, func(e events.Event) {
+				dt.drop(e)
+			})
+		})
+	})
+}
+
+// dirAt returns the path of the folder of the file at the given index,
+// or "" if it is not a folder.
+func (dt *DirTable) dirAt(idx int) string {
+	if idx < 0 || idx >= len(dt.files) || !dt.files[idx].IsDir() {
+		return ""
+	}
+	return dt.files[idx].Path
 }
 
 // rowAt returns the index of the file in the row of the table at the given
@@ -85,17 +126,25 @@ func (dt *DirTable) dragStart(e events.Event) {
 	e.SetHandled()
 }
 
-// drop copies the files dropped on the table into the directory, or moves
-// them for [events.DropMove], first asking whether to overwrite any
-// existing files of the same names.
+// drop copies the files dropped on the table into the directory, or into
+// the folder of the row they are dropped on, or moves them for
+// [events.DropMove], first asking whether to overwrite any existing files
+// of the same names. A folder is not put into itself.
 func (dt *DirTable) drop(e events.Event) {
 	de := e.(*events.DragDrop)
 	e.SetHandled()
 	dt.table.SetState(false, states.DragHovered)
-	paths := core.DroppedFiles(de)
+	dt.table.SetDropIndex(-1)
+	dir := dt.Dir
+	if idx, _ := dt.rowAt(de.Pos()); dt.dirAt(idx) != "" {
+		dir = dt.dirAt(idx)
+	}
+	paths := slices.DeleteFunc(core.DroppedFiles(de), func(p string) bool {
+		return dir == p || strings.HasPrefix(dir, p+string(filepath.Separator))
+	})
 	var existing []string
 	for _, p := range paths {
-		tp := filepath.Join(dt.Dir, filepath.Base(p))
+		tp := filepath.Join(dir, filepath.Base(p))
 		if tp != p && fsx.Exists(tp) {
 			existing = append(existing, filepath.Base(p))
 		}
@@ -104,7 +153,7 @@ func (dt *DirTable) drop(e events.Event) {
 	drop := func() {
 		var errs []error
 		for _, p := range paths {
-			tp := filepath.Join(dt.Dir, filepath.Base(p))
+			tp := filepath.Join(dir, filepath.Base(p))
 			if tp == p {
 				continue
 			}
@@ -124,7 +173,7 @@ func (dt *DirTable) drop(e events.Event) {
 		return
 	}
 	d := core.NewBody("Overwrite?")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("Overwrite existing file(s) in %s: %s?", dt.Dir, strings.Join(existing, ", ")))
+	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("Overwrite existing file(s) in %s: %s?", dir, strings.Join(existing, ", ")))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Overwrite").OnClick(func(e events.Event) {

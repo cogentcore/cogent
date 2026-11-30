@@ -36,7 +36,7 @@ When you show another mailbox, its first message is selected and shown (it is ma
 
 ### The list of messages
 
-By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Click the column headers to sort the list.
+By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Messages in the Trash are only shown there: not in the conversations of other mailboxes (a conversation with only one other message is shown as that message on its own), nor in the mailboxes of the labels they keep. Click the column headers to sort the list.
 
 The view button (the tune icon) above the list sets what it shows:
 
@@ -45,6 +45,8 @@ The view button (the tune icon) above the list sets what it shows:
 - **Labels**: the other mailboxes (labels) that each message is in.
 - **Attachments**: the number of attachments of each message.
 - **Stars**: the stars of the starred messages.
+
+The app's icon in the dock shows the number of unread messages in the inboxes of all of the accounts, on macOS, and on Linux in the docks that support it (such as Ubuntu's and KDE Plasma's). On the web, the number is shown before the title of the page.
 
 The filter button, before the refresh button, shows only the unread messages (or conversations with any), and shows all of them again when clicked again. The message you read stays in the list until you read another one. The refresh button checks for new messages in the mailbox now. Inboxes are also checked every 15 seconds, and right away when the server reports new mail; the other mailboxes are synced every minute.
 
@@ -66,7 +68,7 @@ The context menu of a message (and the toolbar) has these actions, which apply t
 - **File** (`Control+O`): moves the messages to another mailbox, out of the one shown. You can file into a mailbox of another account, which copies the messages there. The **FilingAccount** setting puts the mailboxes of one account first, as for filing all of your mail into the folders of one account. The dialog starts on the mailbox you filed into last, so that you can file more there with its **File** button (or `Return`).
 - **Tag** (`Control+T`): adds another label (mailbox) to the messages, which stay in the mailbox shown. On Gmail, mailboxes are labels, and a message can be in several of them.
 - **Star** (`Command+Shift+L`): stars the messages, or unstars them if they are all starred. The **Starred** mailbox has all of the starred messages.
-- **Delete** (`Delete`, `Backspace`, or `Control+D`): moves the messages to the trash. The next message is selected.
+- **Delete** (`Delete`, `Backspace`, or `Control+D`): moves the messages to the trash. The next message is selected. For messages in the Trash, it is **Undelete**, which moves them out of the Trash into the inbox of their account, keeping their other labels. Filing a message out of the Trash also keeps its other labels.
 - **Mark as read** and **Mark as unread** (`Command+Shift+U`).
 - **Remove attachments** (`Command+X`): removes the attachments of the messages, to save space, both here and on the server, replacing each with a note of its name and size. The attachments cannot be recovered, so it asks first.
 

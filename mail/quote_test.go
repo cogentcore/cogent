@@ -32,3 +32,13 @@ func TestChangeQuoteLevel(t *testing.T) {
 	ed.Lines.Undo()
 	assert.Equal(t, "one\ntwo\nthree\nfour\n", ed.Lines.String(), "one undo")
 }
+
+// TestMsgIDList tests that the message IDs of a References header are
+// parsed leniently: also those without angle brackets, which some mail
+// apps send, and for which the message was not shown at all.
+func TestMsgIDList(t *testing.T) {
+	assert.Equal(t, []string{"a@x", "b@y"}, msgIDList("<a@x> <b@y>"))
+	assert.Equal(t, []string{"A-1@x.com"}, msgIDList("A-1@x.com"), "without angle brackets")
+	assert.Equal(t, []string{"a@x", "b@y", "c@z"}, msgIDList("<a@x><b@y>,\r\n c@z"))
+	assert.Empty(t, msgIDList(""))
+}

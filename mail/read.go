@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"cogentcore.org/core/base/datasize"
 	"cogentcore.org/core/base/fileinfo/mimedata"
@@ -327,11 +328,7 @@ func parseMessage(cm *CacheMessage) (htmls []string, images map[string]*partImag
 		return
 	}
 
-	refs, err := mr.Header.MsgIDList("References")
-	if err != nil {
-		return
-	}
-	cm.parsed.references = refs
+	cm.parsed.references = msgIDList(mr.Header.Get("References"))
 
 	cm.parsed.attachments = nil
 	cm.parsed.removed = nil
@@ -416,6 +413,22 @@ func parseMessage(cm *CacheMessage) (htmls []string, images map[string]*partImag
 		}
 	}
 	return htmls, images, shown, nil
+}
+
+// msgIDList returns the message IDs in the given value of a header such as
+// References, without their angle brackets. It is lenient, unlike
+// [mail.Header.MsgIDList], which fails for an ID without angle brackets, as
+// some mail apps send: the message was then not shown at all (missing '<'
+// in msg-id), for a header only used for its conversation.
+func msgIDList(v string) []string {
+	var ids []string
+	sep := func(r rune) bool { return r == ',' || r == '<' || r == '>' || unicode.IsSpace(r) }
+	for _, id := range strings.FieldsFunc(v, sep) {
+		if strings.Contains(id, "@") {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // displayMessageContents updates the given frame to display the contents of

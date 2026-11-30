@@ -447,6 +447,7 @@ func (cv *Code) SetWindowNameTitle() {
 // current Code object if it is empty, changing the directory of its terminal
 // to the project root, or otherwise opens a new window.
 func (cv *Code) OpenPath(path core.Filename) *Code { //types:add
+	core.SetWorkingDir(string(path))
 	empty := cv.IsEmpty()
 	ncv := cv.openPath(path)
 	if empty {
@@ -495,6 +496,7 @@ func (cv *Code) openPath(path core.Filename) *Code { //types:add
 // in a standard toml-formatted file: in the current Code object if it is
 // empty, changing the directory of its terminal to the project root.
 func (cv *Code) OpenProject(filename core.Filename) *Code { //types:add
+	core.SetWorkingDir(string(filename))
 	empty := cv.IsEmpty()
 	ncv := cv.openProject(filename)
 	if empty {
@@ -548,6 +550,7 @@ func (cv *Code) NewProject(path core.Filename, folder string, mainLang fileinfo.
 		core.MessageDialog(cv, fmt.Sprintf("Could not make folder for project at: %v, err: %v", np, err), "Could not Make Folder")
 		return nil
 	}
+	core.SetWorkingDir(np)
 	nge := cv.openPath(core.Filename(np))
 	nge.Settings.MainLang = mainLang
 	nge.Settings.VersionControl = versionControl
@@ -614,6 +617,7 @@ func (cv *Code) SaveProjectAs(filename core.Filename) bool { //types:add
 	cv.ProjectFilename = cv.Settings.ProjectFilename
 	cv.GrabSettings()
 	cv.Settings.Save(filename)
+	core.SetWorkingDir(string(filename))
 	cv.Files.UpdatePath(string(filename))
 	cv.Changed = false
 	return false

@@ -326,6 +326,17 @@ func (a *App) compose(title string) *core.Body {
 		sender, sig = string(sm.Sender.From), sm.Sender.Signature
 		form.Update()
 	})
+	// the working directory is that of a file just attached from the file
+	// picker, where the next file picker starts
+	attached := slices.Clone(sm.Attachments)
+	form.OnChange(func(e events.Event) {
+		for _, f := range sm.Attachments {
+			if f != "" && !slices.Contains(attached, f) && !a.isForwarded(f) {
+				core.SetWorkingDir(string(f))
+			}
+		}
+		attached = slices.Clone(sm.Attachments)
+	})
 	form.OnChange(change)
 	form.OnInput(change)
 	ed.OnInput(change)
@@ -480,19 +491,26 @@ func (sm *SendMessage) contents() string {
 
 // htmlMarkdown returns the markdown of the body of the given draft for its
 // HTML: the body, with the lines of its signature that would be a list of
-// one item, as "- Randy", as plain text (see [escapeLoneItems]).
+// one item, as "- Randy", as plain text on lines of their own (see
+// [escapeLoneItems]).
 func htmlMarkdown(d *draft) string {
 	sig := signatureNamed(d.Signature)
-	if sig == "" || !strings.Contains(d.Body, sig) {
+	i := strings.Index(d.Body, sig)
+	if sig == "" || i < 0 {
 		return d.Body
 	}
-	return strings.Replace(d.Body, sig, escapeLoneItems(sig), 1)
+	first := strings.Count(d.Body[:i], "\n")
+	return escapeLoneItems(d.Body, first, first+strings.Count(sig, "\n")+1)
 }
 
-// escapeLoneItems returns the given markdown with the lines that would be
-// lists of one item, without another item before or after them, as
-// "- Randy" in a signature, escaped, so that they are plain text.
-func escapeLoneItems(text string) string {
+// escapeLoneItems returns the given markdown with the lines from the given
+// one up to the given end (as those of a signature) that would be lists of
+// one item, without another item before or after them, as "- Randy",
+// escaped, so that they are plain text, on lines of their own: with hard
+// line breaks before and after them, as they are otherwise part of the
+// paragraph of the lines around them, joined with them by spaces (as
+// "Thanks,\n- Randy" was "Thanks, - Randy").
+func escapeLoneItems(text string, from, to int) string {
 	lines := strings.Split(text, "\n")
 	item := func(i int) bool {
 		if i < 0 || i >= len(lines) {
@@ -501,11 +519,27 @@ func escapeLoneItems(text string) string {
 		l := strings.TrimLeft(lines[i], " ")
 		return len(l) >= 2 && strings.IndexByte("-*+", l[0]) >= 0 && (l[1] == ' ' || l[1] == '\t')
 	}
+	text1 := func(i int) bool { // a line of text, not blank
+		return i >= 0 && i < len(lines) && strings.TrimSpace(lines[i]) != ""
+	}
 	escaped := slices.Clone(lines)
-	for i, l := range lines {
-		if item(i) && !item(i-1) && !item(i+1) {
-			j := len(l) - len(strings.TrimLeft(l, " "))
-			escaped[i] = l[:j] + `\` + l[j:]
+	breakAfter := func(i int) { // a hard line break at the end of the line
+		if l := escaped[i]; !strings.HasSuffix(l, "  ") && !strings.HasSuffix(l, `\`) {
+			escaped[i] = strings.TrimRight(l, " \t") + `\`
+		}
+	}
+	for i := max(from, 0); i < min(to, len(lines)); i++ {
+		if !item(i) || item(i-1) || item(i+1) {
+			continue
+		}
+		l := lines[i]
+		j := len(l) - len(strings.TrimLeft(l, " "))
+		escaped[i] = l[:j] + `\` + l[j:]
+		if text1(i - 1) {
+			breakAfter(i - 1)
+		}
+		if text1(i + 1) {
+			breakAfter(i)
 		}
 	}
 	return strings.Join(escaped, "\n")

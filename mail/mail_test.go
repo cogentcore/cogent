@@ -1783,3 +1783,20 @@ func TestNewestFirst(t *testing.T) {
 		assert.Equal(t, []*messageRow{b, a, c}, rows, "the same minute, in the same order")
 	}
 }
+
+// TestReferencesWithoutBrackets tests that a message whose References has
+// an ID without angle brackets, as some mail apps send, is shown, with its
+// references, instead of the error of parsing them (missing '<' in msg-id).
+func TestReferencesWithoutBrackets(t *testing.T) {
+	b, a := newTestApp(t, newIMAP(t))
+	msg := "From: me@example.com\r\nSubject: Re: plans\r\nReferences: 7A63-DB38@example.com <b@example.com>\r\n" +
+		"Content-Type: text/plain\r\n\r\nSounds good.\r\n"
+	require.NoError(t, os.MkdirAll(a.messagesDir(testEmail), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(a.messagesDir(testEmail), "refs"), []byte(msg), 0o600))
+	cm := &CacheMessage{Filename: "refs"}
+	dmf := NewDisplayMessageFrame(b)
+	dmf.Message = cm
+	require.NoError(t, dmf.displayMessageContents(core.NewFrame(b)))
+	assert.Equal(t, "Sounds good.\r\n", cm.parsed.plain, "shown")
+	assert.Equal(t, []string{"7A63-DB38@example.com", "b@example.com"}, cm.parsed.references)
+}

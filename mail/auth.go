@@ -359,6 +359,41 @@ func (a *App) confirmRemoveAccount(email string) {
 	d.RunDialog(a)
 }
 
+// SignOut signs out of the given account, which signs in with OAuth (as
+// Gmail): its sign-in, saved in the keychain, is forgotten, and its
+// connection is closed, keeping its local copy of the mail, which is
+// shown, and synced again once it is signed in to again, when it is
+// clicked, with the consent of Google's page in the browser.
+func (a *App) SignOut(email string) {
+	if !a.usesOAuth(email) {
+		return
+	}
+	c, mu := a.imapClient[email], a.imapMu[email]
+	delete(a.imapClient, email)
+	a.stopIdle(email)
+	a.authMu.Lock()
+	delete(a.tokens, email)
+	delete(a.authErrs, email)
+	a.authMu.Unlock()
+	delete(a.signInShown, email)
+	a.Update()
+	core.MessageSnackbar(a, "Signed out of "+email+": click it to sign in again")
+	done := make(chan struct{})
+	a.signedOut = done
+	go func() { // after any sync of it
+		defer close(done)
+		if mu != nil {
+			mu.Lock()
+			defer mu.Unlock()
+		}
+		if c != nil {
+			c.Logout().Wait()
+			c.Close()
+		}
+		cerrors.Log(auth.DeleteToken(a.tokenFile(email)))
+	}()
+}
+
 // RemoveAccount removes the given account from the app: its sign-in, and
 // its local copy of the mail, which stays on the server.
 func (a *App) RemoveAccount(email string) {

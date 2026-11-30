@@ -7,6 +7,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cogentcore.org/core/cli/commands"
@@ -79,15 +80,24 @@ func TestCommandBar(t *testing.T) {
 			}
 			return tb == nil
 		})
-		require.NotNil(t, tb, "the command bar")
-		var labels []string
-		for _, kid := range tb.Children[:2] {
-			labels = append(labels, kid.(*core.Button).Text)
+		require.NotNil(t, tb, "the command bar, which is the toolbar")
+		// the items of Files, then the commands
+		var entries []*core.Button
+		for _, kid := range tb.Children {
+			if strings.HasPrefix(kid.AsTree().Name, "entry-") {
+				entries = append(entries, kid.(*core.Button))
+			}
 		}
-		assert.Equal(t, []string{"Git", "Ls"}, labels)
-		assert.NotNil(t, tb.Child(0).(*core.Button).Menu, "the menu of the subcommands of git")
-		assert.Nil(t, tb.Child(1).(*core.Button).Menu, "ls has none")
+		require.GreaterOrEqual(t, len(entries), 2)
+		assert.Equal(t, []string{"Git", "Ls"}, []string{entries[0].Text, entries[1].Text})
+		assert.NotNil(t, entries[0].Menu, "the menu of the subcommands of git")
+		assert.Nil(t, entries[1].Menu, "ls has none")
 		assert.NotNil(t, tb.ChildByName("edit-commands"), "the edit button")
+		_, isTerminal := tb.Child(0).(*core.FuncButton)
+		assert.True(t, isTerminal, "Terminal first")
+		sep := tb.ChildByName("commands-separator")
+		require.NotNil(t, sep)
+		assert.Less(t, sep.AsTree().IndexInParent(), entries[0].IndexInParent(), "before the commands")
 
 		// the default terminal is the last one used at the start
 		n := fl.Tabs().NumTabs()

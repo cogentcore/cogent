@@ -26,6 +26,7 @@ func (gr *Graph) OpenJSON(filename core.Filename) error { //types:add
 		return err
 	}
 	gr.State.File = filename
+	core.SetWorkingDir(string(filename))
 	gr.graphAndUpdate()
 	return nil
 }
@@ -55,6 +56,7 @@ func (gr *Graph) SaveJSON(filename core.Filename) error { //types:add
 		return err
 	}
 	gr.State.File = filename
+	core.SetWorkingDir(string(filename))
 	gr.graphAndUpdate()
 	return nil
 }

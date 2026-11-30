@@ -191,9 +191,26 @@ func TestSignatureDash(t *testing.T) {
 	assert.Contains(t, msg, "\r\n- Randy", "the plain text as written")
 	msg = html("Long", "Hi\n\n"+signatureNamed("Long"))
 	assert.Contains(t, msg, "<li>a</li>", "a list of more than one item in a signature")
-	assert.Equal(t, "Randy  \n\\- x  \nHi", escapeLoneItems("Randy  \n- x  \nHi"))
-	assert.Equal(t, "  \\* x", escapeLoneItems("  * x"))
-	assert.Equal(t, "-- \nMe", escapeLoneItems("-- \nMe"), "the delimiter is not an item")
+	all := func(text string) string { return escapeLoneItems(text, 0, 1000) }
+	assert.Equal(t, "Randy  \n\\- x  \nHi", all("Randy  \n- x  \nHi"))
+	assert.Equal(t, "  \\* x", all("  * x"))
+	assert.Equal(t, "-- \nMe", all("-- \nMe"), "the delimiter is not an item")
+	assert.Equal(t, "Thanks,\\\n\\- Randy\\\nastera.org", all("Thanks,\n- Randy\nastera.org"), "on a line of its own")
+	assert.Equal(t, "Thanks,\n- Randy", escapeLoneItems("Thanks,\n- Randy", 0, 1), "only in the lines given")
+
+	// on a line of its own after the text before it, in the signature or not
+	Settings.Signatures = append(Settings.Signatures, Signature{Name: "Thanks", Text: "Thanks,\n- Randy\n"})
+	for _, c := range []struct {
+		sig  SignatureName
+		body string
+	}{
+		{"Thanks", "Hi\n\n" + signatureNamed("Thanks")},
+		{"Short", "Hi\n\nThanks,\n" + sig},
+	} {
+		msg = html(c.sig, c.body)
+		assert.Contains(t, msg, "Thanks,<br>\r\n- Randy", "on a line of its own: %s", c.sig)
+		assert.NotContains(t, msg, "Thanks, - Randy")
+	}
 }
 
 // TestComposeQuoteButtons tests the buttons for quoting the text of a

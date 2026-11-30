@@ -97,7 +97,7 @@ func TestFiles(t *testing.T) {
 		require.Equal(t, 1, fl.DirTabs().NumTabs())
 		dt := fl.CurrentDirTable()
 		assert.Equal(t, root, dt.Dir)
-		assert.Equal(t, root, dt.Child(0).(*core.Text).Text)
+		assert.Equal(t, root, dirPathText(dt))
 		assert.Equal(t, []string{"docs", "src", "a.go", "b.txt"}, names(dt))
 		_, terminal := fl.Tabs().TabAtIndex(1)
 		assert.Equal(t, filepath.Base(root), terminal.Text, "labeled with its directory")
@@ -133,7 +133,7 @@ func TestFiles(t *testing.T) {
 		dt.openSelected()
 		assert.Equal(t, filepath.Join(root, "src"), dt.Dir)
 		assert.Equal(t, "src", tab.Text)
-		assert.Equal(t, dt.Dir, dt.Child(0).(*core.Text).Text)
+		assert.Equal(t, dt.Dir, dirPathText(dt))
 
 		// back in docs, for the image
 		fl.DirUp()
@@ -164,6 +164,8 @@ func TestFavoritesScrollTop(t *testing.T) {
 	fl := NewFiles(b).SetRoot(root)
 	frame := func() *core.Frame { return fl.Tree.Parent.(*core.Frame) }
 	core.RenderImage(b, func() {
+		// the files of the tree can be added after the first render
+		eventually(t, b, "the tree has all of its files", func() bool { return frame().HasScroll[math32.Y] })
 		b.AsyncLock()
 		defer b.AsyncUnlock()
 		require.True(t, frame().ScrollDimToContentEnd(math32.Y), "scrolls")
@@ -222,8 +224,38 @@ func TestFavorites(t *testing.T) {
 				menu(m, pos)
 			}
 		})
-		assert.Contains(t, items, "Terminal here")
-		assert.Contains(t, items, "Edit favorites")
+		assert.Equal(t, []string{"View", "Terminal here", "Edit", "Edit favorites"}, items)
+
+		// View shows the files of the favorite in a new directory tab, or
+		// selects the one that shows them
+		view := func(idx int) {
+			t.Helper()
+			fv.SelectedIndex = idx
+			vm := core.NewScene()
+			for _, menu := range fv.ContextMenus {
+				menu(vm, image.Point{})
+			}
+			vm.Child(0).(*core.Button).Send(events.Click)
+		}
+		ntabs := fl.DirTabs().NumTabs()
+		view(1)
+		assert.Equal(t, ntabs+1, fl.DirTabs().NumTabs())
+		assert.Equal(t, docs, fl.CurrentDirTable().Dir)
+		view(0)
+		assert.Equal(t, ntabs+1, fl.DirTabs().NumTabs(), "shown already")
+		assert.Equal(t, root, fl.CurrentDirTable().Dir)
+		fv.SelectedIndex = 0
+
+		// Edit edits a copy of the favorite, which is set and saved on OK
+		ed := core.NewBody()
+		apply := fl.makeFavoriteEditor(ed, 0)
+		require.NotNil(t, apply)
+		fav := reflect.ValueOf(ed.Child(0).(*core.Form).Struct).Elem()
+		fav.FieldByName("Name").SetString("renamed")
+		assert.NotEqual(t, "renamed", core.SystemSettings.FavPaths[0].Name, "a copy (Cancel)")
+		apply()
+		assert.Equal(t, "renamed", core.SystemSettings.FavPaths[0].Name)
+		assert.Nil(t, fl.makeFavoriteEditor(core.NewBody(), 9), "no such favorite")
 		fv.HandleEvent(events.NewMouse(events.ContextMenu, events.Right, image.Point{}, 0))
 		fv.SelectIndexEvent(1, events.SelectOne)
 		fv.SelectIndexEvent(0, events.SelectOne)
@@ -382,4 +414,9 @@ func TestContextMenus(t *testing.T) {
 		}
 		assert.Equal(t, filepath.Join(root, "docs"), fl.CurrentDir())
 	})
+}
+
+// dirPathText returns the text of the path of the directory table.
+func dirPathText(dt *DirTable) string {
+	return dt.ChildByName("header").AsTree().ChildByName("path").(*core.Text).Text
 }

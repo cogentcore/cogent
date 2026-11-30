@@ -5,6 +5,7 @@
 package main
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/units"
 	"github.com/stretchr/testify/assert"
@@ -100,10 +102,90 @@ func TestDirTableDND(t *testing.T) {
 	})
 }
 
+// TestDirTableDropIntoFolder tests dropping files on the row of a folder
+// of a directory table, which puts them into the folder, but not a folder
+// into itself.
+func TestDirTableDropIntoFolder(t *testing.T) {
+	testSettings(t)
+	dir := cleanDir(t.TempDir())
+	other := cleanDir(t.TempDir())
+	writeTestFile(t, filepath.Join(dir, "d", "x.txt"), "x\n")
+	writeTestFile(t, filepath.Join(dir, "a.txt"), "a\n")
+	writeTestFile(t, filepath.Join(other, "b.txt"), "b\n")
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.Set(units.Dp(800), units.Dp(600)) })
+	dt := NewDirTable(b).SetDir(dir)
+	core.RenderImage(b, core.Locked(b, func() {
+		// the center of the row of the folder
+		var pt image.Point
+		dt.table.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if tf, ok := cw.(*core.TextField); ok && tf.Text() == "d" {
+				bb := cwb.Geom.TotalBBox
+				pt = bb.Min.Add(bb.Size().Div(2))
+			}
+			return pt == image.Point{}
+		})
+		require.NotEqual(t, image.Point{}, pt)
+		drop := func(mod events.DropMods, paths ...string) {
+			var md mimedata.Mimes
+			for _, p := range paths {
+				md = append(md, mimedata.NewTextData(p))
+			}
+			de := &events.DragDrop{DropMod: mod, Data: md}
+			de.Typ = events.Drop
+			de.Where, de.WhereLocal = pt, pt
+			dt.drop(de)
+		}
+
+		drop(events.DropCopy, filepath.Join(other, "b.txt"))
+		assert.Equal(t, "b\n", readTestFile(t, filepath.Join(dir, "d", "b.txt")))
+		assert.NoFileExists(t, filepath.Join(dir, "b.txt"))
+
+		drop(events.DropMove, filepath.Join(dir, "a.txt"))
+		assert.Equal(t, "a\n", readTestFile(t, filepath.Join(dir, "d", "a.txt")))
+		assert.NoFileExists(t, filepath.Join(dir, "a.txt"))
+
+		drop(events.DropMove, filepath.Join(dir, "d"))
+		assert.DirExists(t, filepath.Join(dir, "d"), "not into itself")
+		assert.NoDirExists(t, filepath.Join(dir, "d", "d"))
+	}))
+}
+
 func TestMovePath(t *testing.T) {
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "d", "x.txt"), "x\n")
 	require.NoError(t, movePath(filepath.Join(dir, "e"), filepath.Join(dir, "d")))
 	assert.Equal(t, "x\n", readTestFile(t, filepath.Join(dir, "e", "x.txt")))
 	assert.NoDirExists(t, filepath.Join(dir, "d"))
+}
+
+// TestDirTableHeader tests the actions beside the path of a directory table:
+// Up, which shows the parent directory and is disabled at the root, and
+// and New folder.
+func TestDirTableHeader(t *testing.T) {
+	testSettings(t)
+	dir := cleanDir(t.TempDir())
+	writeTestFile(t, filepath.Join(dir, "sub", "a.txt"), "a\n")
+	b := core.NewBody()
+	dt := NewDirTable(b).SetDir(filepath.Join(dir, "sub"))
+	core.RenderImage(b, core.Locked(b, func() {
+		header := dt.ChildByName("header")
+		require.NotNil(t, header)
+		up := header.AsTree().ChildByName("up").(*core.Button)
+		path := header.AsTree().ChildByName("path").(*core.Text)
+		nf := header.AsTree().ChildByName("new-folder").(*core.FuncButton)
+		assert.Equal(t, []int{0, 1, 2}, []int{up.AsTree().IndexInParent(), nf.AsTree().IndexInParent(), path.AsTree().IndexInParent()}, "Up and New folder before the path")
+		assert.Equal(t, filepath.Join(dir, "sub"), path.Text)
+
+		up.Send(events.Click)
+		assert.Equal(t, dir, dt.Dir, "the parent directory")
+		dt.Update()
+		assert.Equal(t, dir, path.Text)
+
+		assert.Equal(t, icons.CreateNewFolder, nf.Icon, "(NewFolder is tested in TestActions)")
+
+		dt.SetDir(string(filepath.Separator))
+		assert.True(t, up.IsDisabled(), "disabled at the root")
+	}))
 }

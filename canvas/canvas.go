@@ -222,6 +222,9 @@ func (cv *Canvas) OpenDrawingFile(fnm core.Filename) error {
 // OpenDrawing opens a new .svg drawing
 func (cv *Canvas) OpenDrawing(fnm core.Filename) error {
 	err := cv.OpenDrawingFile(fnm)
+	if err == nil {
+		core.SetWorkingDir(string(fnm))
+	}
 	RecentPaths.AddPath(string(fnm), core.SystemSettings.SavedPathsMax)
 	SavePaths()
 
@@ -318,6 +321,7 @@ func (cv *Canvas) SaveDrawingAs(fname core.Filename) error { //types:add
 	sv.SetMetaData()
 	err := sv.SVG.SaveXML(path)
 	if errors.Log(err) == nil {
+		core.SetWorkingDir(path)
 		cv.AutosaveDelete()
 	}
 	cv.SetTitle()

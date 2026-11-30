@@ -57,6 +57,10 @@ type App struct {
 	// under the lock of the window.
 	signInShown map[string]bool
 
+	// signedOut is closed when the last sign-out is done (see
+	// [App.SignOut]), as for tests.
+	signedOut chan struct{}
+
 	// passwords are the passwords of the accounts that sign in with one,
 	// from the keychain, under authMu (see [App.password]).
 	passwords map[string]string
@@ -149,6 +153,10 @@ type App struct {
 
 	// unread is the number of unread messages in each mailbox of each account.
 	unread map[string]map[string]int
+
+	// badge is the badge last set on the app's icon in the dock:
+	// the number of unread messages in the inboxes (see [App.updateBadge]).
+	badge string
 
 	// currentEmail is the current email account.
 	currentEmail string

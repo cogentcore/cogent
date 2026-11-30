@@ -171,7 +171,11 @@ func (ab *AttachmentButton) Init() {
 // saveAs prompts for the file to save the attachment to.
 func (ab *AttachmentButton) saveAs() {
 	fb := core.NewSoloFuncButton(ab).SetFunc(func(filename core.Filename) error {
-		return os.WriteFile(string(filename), ab.Attachment.Data, 0666)
+		if err := os.WriteFile(string(filename), ab.Attachment.Data, 0666); err != nil {
+			return err
+		}
+		core.SetWorkingDir(string(filename))
+		return nil
 	})
 	fb.Args[0].Value = core.Filename(filepath.Join(errors.Log1(homedir.Dir()), "Downloads", ab.Attachment.Filename))
 	fb.CallFunc()

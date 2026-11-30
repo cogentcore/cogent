@@ -79,13 +79,45 @@ func (dt *DirTable) Init() {
 			}
 		}
 	})
-	tree.AddChildAt(dt, "path", func(w *core.Text) {
-		w.SetType(core.TextTitleSmall)
+	// the path of the directory, after the actions on it: up to the parent
+	// directory, and a new folder in it (before the path, which can be too
+	// long for the panel, with no spaces to wrap at). They are not
+	// focusable, so that the keyboard focus moves to the table of the files,
+	// and typed letters do not focus them by their names (as "p" does "up").
+	notFocusable := func(s *styles.Style) {
+		s.SetAbilities(false, abilities.Focusable)
+	}
+	tree.AddChildAt(dt, "header", func(w *core.Frame) {
 		w.Styler(func(s *styles.Style) {
 			s.Grow.Set(1, 0)
+			s.Align.Items = styles.Center
+			s.Gap.X.Em(0.25)
 		})
-		w.Updater(func() {
-			w.SetText(dt.Dir)
+		tree.AddChildAt(w, "up", func(w *core.Button) {
+			w.SetType(core.ButtonAction).SetIcon(icons.ArrowUpward)
+			w.SetTooltip("Up: show the files of the parent directory")
+			w.Styler(notFocusable)
+			w.OnClick(func(e events.Event) {
+				dt.DirUp()
+			})
+			w.Updater(func() {
+				w.SetEnabled(filepath.Dir(dt.Dir) != dt.Dir) // (not at the root)
+			})
+		})
+		tree.AddChildAt(w, "new-folder", func(w *core.FuncButton) {
+			w.SetFunc(dt.NewFolder).SetType(core.ButtonAction).SetIcon(icons.CreateNewFolder)
+			w.SetText("")
+			w.SetTooltip("New folder: make a new folder in this directory")
+			w.Styler(notFocusable)
+		})
+		tree.AddChildAt(w, "path", func(w *core.Text) {
+			w.SetType(core.TextTitleSmall)
+			w.Styler(func(s *styles.Style) {
+				s.Grow.Set(1, 0)
+			})
+			w.Updater(func() {
+				w.SetText(dt.Dir)
+			})
 		})
 	})
 	tree.AddChildAt(dt, "files", func(w *core.Table) {
