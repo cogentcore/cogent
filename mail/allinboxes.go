@@ -18,10 +18,6 @@ func (a *App) ShowAllInboxes() {
 	changed := !a.allInboxes
 	if changed {
 		a.selectedRows = nil
-		a.searchResults = nil // back to the mailbox
-		if a.searchField != nil {
-			a.searchField.SetText("")
-		}
 	}
 	a.allInboxes = true
 	a.showLabel = "INBOX"
@@ -31,6 +27,9 @@ func (a *App) ShowAllInboxes() {
 	if Settings.ShownAccount != allInboxesShown || Settings.ShownMailbox != "INBOX" {
 		Settings.ShownAccount, Settings.ShownMailbox = allInboxesShown, "INBOX"
 		a.saveSettings() // shown when the app starts again
+	}
+	if changed && a.searchText != "" { // the search, in its scope there
+		a.searchAgain()
 	}
 	a.Update()
 	if changed { // its first message, as selected

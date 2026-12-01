@@ -38,7 +38,7 @@ func TestSearchIndex(t *testing.T) {
 	require.NoError(t, idx.add(map[string]*searchDoc{"1": d1, "2": d2}))
 	search := func(q string) []string {
 		t.Helper()
-		keys, err := idx.search(q, 10)
+		keys, err := idx.search(q, 10, nil)
 		require.NoError(t, err)
 		return keys
 	}

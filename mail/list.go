@@ -338,13 +338,16 @@ func labelsOf(names []string) []Label {
 // other mailboxes, nor in the mailboxes of the other labels they keep.
 func (a *App) isTrashed(email string, cm *CacheMessage) bool {
 	trash := a.trash[email]
-	if trash == "" {
-		return false
-	}
+	return trash != "" && a.labeled(cm, trash)
+}
+
+// labeled returns whether the given message has the given label, with the
+// labels it is getting, if any (see [App.pendingLabels]).
+func (a *App) labeled(cm *CacheMessage, label string) bool {
 	if labels, ok := a.pendingLabels[cm]; ok {
-		return slices.Contains(labels, trash)
+		return slices.Contains(labels, label)
 	}
-	return slices.ContainsFunc(cm.Labels, func(l Label) bool { return l.Name == trash })
+	return slices.ContainsFunc(cm.Labels, func(l Label) bool { return l.Name == label })
 }
 
 // showsTrash returns whether the Trash of the given account is being shown.
@@ -353,26 +356,30 @@ func (a *App) showsTrash(email string) bool {
 	return trash != "" && a.showLabel == trash
 }
 
-// hasLabel returns whether the given message has the label being shown,
-// with the labels it is getting, if any (see [App.pendingLabels]).
-// A trashed message has no other label than the Trash (see [App.isTrashed]).
+// hasLabel returns whether the given message has the label being shown
+// (see [App.hasLabelIn]).
 func (a *App) hasLabel(cm *CacheMessage) bool {
-	if email := a.accountOf(cm); !a.showsTrash(email) && a.isTrashed(email, cm) {
+	return a.hasLabelIn(a.accountOf(cm), cm, a.showLabel)
+}
+
+// hasLabelIn returns whether the given message of the given account is in
+// the mailbox of the given label, with the labels it is getting, if any
+// (see [App.pendingLabels]). A trashed message has no other label than the
+// Trash (see [App.isTrashed]).
+func (a *App) hasLabelIn(email string, cm *CacheMessage, label string) bool {
+	if label != a.trash[email] && a.isTrashed(email, cm) {
 		return false
 	}
-	if a.isStarredLabel(a.showLabel) { // by the flag, as soon as it is starred
+	if label == a.starredLabel(email) { // by the flag, as soon as it is starred
 		return cm.isStarred()
 	}
-	if a.showLabel == untaggedLabel { // by the labels, also those it is getting
+	if label == untaggedLabel { // by the labels, also those it is getting
 		if labels, ok := a.pendingLabels[cm]; ok {
-			return a.isUntagged(a.accountOf(cm), &CacheMessage{Labels: labelsOf(labels), key: cm.key})
+			return a.isUntagged(email, &CacheMessage{Labels: labelsOf(labels), key: cm.key})
 		}
-		return a.isUntagged(a.accountOf(cm), cm)
+		return a.isUntagged(email, cm)
 	}
-	if labels, ok := a.pendingLabels[cm]; ok {
-		return slices.Contains(labels, a.showLabel)
-	}
-	return slices.ContainsFunc(cm.Labels, func(l Label) bool { return l.Name == a.showLabel })
+	return a.labeled(cm, label)
 }
 
 // updateList updates the rows of the list of messages for the current
@@ -419,10 +426,11 @@ func (a *App) updateList() {
 
 	rows := a.listRows[:0]
 	if a.searchResults != nil { // each message found, on its own
-		for _, email := range a.listAccounts() {
+		for _, email := range a.searchScope.accounts {
 			for _, cm := range a.cache[email] {
 				cm.account = email
-				if !a.searchResults[searchKey(email, cm.key)] || !a.unreadShown(cm, false) {
+				// (in the scope still, as after it is deleted or filed)
+				if !a.searchResults[searchKey(email, cm.key)] || !a.inScope(email, cm, a.searchScope) || !a.unreadShown(cm, false) {
 					continue
 				}
 				a.listCache = append(a.listCache, cm)
@@ -751,10 +759,8 @@ func (a *App) makeListPanel(p *tree.Plan) {
 			w.SetType(core.TextTitleMedium)
 			w.Updater(func() {
 				switch {
-				case a.searchResults != nil && a.allInboxes:
-					w.SetText("Search: all accounts")
 				case a.searchResults != nil:
-					w.SetText("Search: " + a.currentEmail)
+					w.SetText(a.searchScope.title(a))
 				case a.allInboxes:
 					w.SetText("Inboxes")
 				default:
@@ -821,7 +827,7 @@ func (a *App) makeListPanel(p *tree.Plan) {
 	tree.Add(p, func(w *core.TextField) {
 		a.searchField = w
 		w.SetPlaceholder("Search").SetLeadingIcon(icons.Search)
-		w.SetTooltip(`Search the messages of the account: all of the words, "phrases", from: to: cc: subject: body: attachment: for those fields, and -word for not; Escape clears it`)
+		w.SetTooltip(`Search the messages of the mailbox, the account, or all of the accounts, as chosen below while searching: all of the words, "phrases", from: to: cc: subject: body: attachment: for those fields, -word for not, in:mailbox (in:trash, in:anywhere) and account:name for where; Escape clears it`)
 		w.Styler(func(s *styles.Style) {
 			s.Grow.Set(1, 0)
 			s.Max.X.Zero()
@@ -841,6 +847,16 @@ func (a *App) makeListPanel(p *tree.Plan) {
 			}
 		})
 	})
+	if a.searchText != "" { // where it searches
+		tree.Add(p, func(w *core.Switches) {
+			core.Bind(&Settings.SearchScope, w)
+			w.SetTooltip("Where to search: the mailbox shown, all of the mailboxes of the account (but its Trash and Spam), or those of all of the accounts; in: and account: in the search override it")
+			w.OnChange(func(e events.Event) {
+				a.saveSettings()
+				a.searchAgain()
+			})
+		})
+	}
 	// a new list for the fields shown, which are set before the items
 	tree.AddAt(p, fmt.Sprintf("list-%v-%v-%v-%v", a.compactList(), a.labelsShown(), a.attachmentsShown(), a.starsShown()), a.initList)
 }
@@ -859,28 +875,30 @@ func (a *App) viewMenu(m *core.Scene, pos image.Point) {
 // searchLimit is the maximum number of messages found by a search.
 var searchLimit = 1000
 
-// SearchMessages shows the messages of the current account (or of all of
-// them, for all of the inboxes) that match the given
-// search (see [searchIndex.query]), the newest first, or the messages of
-// the mailbox being shown again for an empty one.
+// SearchMessages shows the messages that match the given search (see
+// [searchIndex.query]), in its scope: the mailbox being shown, the account,
+// or all of the accounts ([SettingsData.SearchScope]), or where its in: and
+// account: terms say (see [App.newSearchScope]), the newest first, or the
+// messages of the mailbox being shown again for an empty one.
 func (a *App) SearchMessages(search string) { //types:add
 	search = strings.TrimSpace(search)
 	a.searchText = search
 	a.selectedRows = nil
 	if search == "" {
-		a.searchResults = nil
+		a.searchResults, a.searchScope = nil, nil
 		a.Update()
 		return
 	}
+	sc, text := a.newSearchScope(search)
 	results := map[string]bool{}
 	searched := false
-	for _, email := range a.listAccounts() {
+	for _, email := range sc.accounts {
 		si := a.searches[email]
 		if si == nil {
 			continue
 		}
 		searched = true
-		keys, err := si.search(search, searchLimit)
+		keys, err := si.search(text, searchLimit, a.scopeFilter(email, sc))
 		if err != nil {
 			core.ErrorSnackbar(a, err, "Error searching")
 			return
@@ -889,11 +907,19 @@ func (a *App) SearchMessages(search string) { //types:add
 			results[searchKey(email, k)] = true
 		}
 	}
-	if !searched {
+	if !searched && len(sc.accounts) > 0 { // none can be searched yet
 		return
 	}
-	a.searchResults = results
+	a.searchResults, a.searchScope = results, sc
 	a.Update()
+}
+
+// searchAgain runs the current search again, if any, as in another
+// mailbox, whose scope can be different.
+func (a *App) searchAgain() {
+	if a.searchText != "" {
+		a.SearchMessages(a.searchText)
+	}
 }
 
 // searchKey returns the key of the message of the given account with the

@@ -119,6 +119,9 @@ type App struct {
 	searchText    string
 	searchResults map[string]bool
 
+	// searchScope is the scope of the current search, if any.
+	searchScope *searchScope
+
 	// searchField is the search field of the list of messages.
 	searchField *core.TextField
 
@@ -445,10 +448,6 @@ func (a *App) showMailbox(email, mailbox string) {
 	changed := a.allInboxes || email != a.currentEmail || mailbox != a.showLabel
 	if changed {
 		a.selectedRows = nil
-		a.searchResults = nil // back to the mailbox
-		if a.searchField != nil {
-			a.searchField.SetText("")
-		}
 	}
 	a.offerSignIn(email) // when clicked, if it is not signed in
 	if email != a.currentEmail {
@@ -460,6 +459,9 @@ func (a *App) showMailbox(email, mailbox string) {
 	if Settings.ShownAccount != email || Settings.ShownMailbox != mailbox {
 		Settings.ShownAccount, Settings.ShownMailbox = email, mailbox
 		a.saveSettings() // shown when the app starts again
+	}
+	if changed && a.searchText != "" { // the search, in its scope there
+		a.searchAgain()
 	}
 	a.Update()
 	if changed { // its first message, as selected
