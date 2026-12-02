@@ -261,20 +261,18 @@ func (a *App) updateConversations() (starts []*CacheMessage, shown int) {
 // threads (by X-GM-THRID), whose first message is the start, and only those
 // with a message with the label being shown are made, as there can be very
 // many messages; elsewhere, a conversation starts with the message that the
-// others reply to (by [CacheMessage.InReplyTo]). Outside of the Trash, its
-// messages are left out (see [App.isTrashed]), so that a conversation with
-// only one other message is shown as that message on its own.
+// others reply to (by [CacheMessage.InReplyTo]). The messages of the Trash,
+// the Drafts, and the Outbox are left out of the other mailboxes (see
+// [App.onlyIn]), so that a conversation with only one other message is
+// shown as that message on its own.
 func (a *App) accountConversations(email string) (starts []*CacheMessage, shown int) {
 	all := a.cache[email]
-	mp := all
-	if !a.showsTrash(email) {
-		mp = make(map[string]*CacheMessage, len(all))
-		for k, cm := range all {
-			cm.account = email
-			cm.replies = nil
-			if !a.isTrashed(email, cm) {
-				mp[k] = cm
-			}
+	mp := make(map[string]*CacheMessage, len(all))
+	for k, cm := range all {
+		cm.account = email
+		cm.replies = nil
+		if only := a.onlyIn(email, cm); only == "" || only == a.showLabel {
+			mp[k] = cm
 		}
 	}
 	want := map[uint64]bool{} // the threads with the label, on Gmail
@@ -350,10 +348,22 @@ func (a *App) labeled(cm *CacheMessage, label string) bool {
 	return slices.ContainsFunc(cm.Labels, func(l Label) bool { return l.Name == label })
 }
 
-// showsTrash returns whether the Trash of the given account is being shown.
-func (a *App) showsTrash(email string) bool {
-	trash := a.trash[email]
-	return trash != "" && a.showLabel == trash
+// onlyIn returns the mailbox that the given message of the given account is
+// shown only in, if any: the Trash, for a trashed message (see
+// [App.isTrashed]), the Outbox, for a message waiting to be sent, and the
+// Drafts, for a draft. They are not shown in the other mailboxes of their
+// labels, nor in the conversations of the other mailboxes, as a draft of a
+// reply in a conversation in the inbox.
+func (a *App) onlyIn(email string, cm *CacheMessage) string {
+	switch {
+	case a.isTrashed(email, cm):
+		return a.trash[email]
+	case a.labeled(cm, outboxLabel):
+		return outboxLabel
+	case a.labeled(cm, a.draftsLabel(email)):
+		return a.draftsLabel(email)
+	}
+	return ""
 }
 
 // hasLabel returns whether the given message has the label being shown
@@ -364,10 +374,10 @@ func (a *App) hasLabel(cm *CacheMessage) bool {
 
 // hasLabelIn returns whether the given message of the given account is in
 // the mailbox of the given label, with the labels it is getting, if any
-// (see [App.pendingLabels]). A trashed message has no other label than the
-// Trash (see [App.isTrashed]).
+// (see [App.pendingLabels]). A message in the Trash, the Drafts, or the
+// Outbox has no other label (see [App.onlyIn]).
 func (a *App) hasLabelIn(email string, cm *CacheMessage, label string) bool {
-	if label != a.trash[email] && a.isTrashed(email, cm) {
+	if only := a.onlyIn(email, cm); only != "" && only != label {
 		return false
 	}
 	if label == a.starredLabel(email) { // by the flag, as soon as it is starred
@@ -850,7 +860,7 @@ func (a *App) makeListPanel(p *tree.Plan) {
 	if a.searchText != "" { // where it searches
 		tree.Add(p, func(w *core.Switches) {
 			core.Bind(&Settings.SearchScope, w)
-			w.SetTooltip("Where to search: the mailbox shown, all of the mailboxes of the account (but its Trash and Spam), or those of all of the accounts; in: and account: in the search override it")
+			w.SetTooltip("Where to search: the mailbox shown, all of the mailboxes of the account (but its Trash, Spam, Drafts, and Outbox), or those of all of the accounts; in: and account: in the search override it")
 			w.OnChange(func(e events.Event) {
 				a.saveSettings()
 				a.searchAgain()

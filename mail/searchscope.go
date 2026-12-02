@@ -26,11 +26,11 @@ const (
 
 	// ScopeAccount searches all of the mailboxes of the account being
 	// shown (of all of the accounts when Inboxes is shown), except its
-	// Trash and Spam.
+	// Trash, Spam, Drafts, and Outbox.
 	ScopeAccount
 
 	// ScopeEverywhere searches all of the mailboxes of all of the
-	// accounts, except their Trash and Spam.
+	// accounts, except their Trash, Spam, Drafts, and Outbox.
 	ScopeEverywhere
 )
 
@@ -48,7 +48,7 @@ type searchScope struct {
 	// in is the mailbox of the in: term of the search, if any, as it is
 	// typed (as trash), which is matched to the mailboxes of each account
 	// by [App.mailboxMatches]; "anywhere" is all of the mailboxes, with
-	// the Trash and Spam.
+	// the Trash, Spam, Drafts, and Outbox.
 	in string
 
 	// account is the account: term of the search, if any.
@@ -56,7 +56,7 @@ type searchScope struct {
 }
 
 // anywhere is the in: term of a search for all of the mailboxes, with the
-// Trash and Spam.
+// Trash, Spam, Drafts, and Outbox.
 const anywhere = "anywhere"
 
 // newSearchScope returns the scope of the given search, from the
@@ -104,8 +104,8 @@ func (a *App) newSearchScope(search string) (*searchScope, string) {
 }
 
 // inScope returns whether the given message of the given account is in
-// the given scope of a search: in its mailbox, or in any but the Trash and
-// Spam.
+// the given scope of a search: in its mailbox, or in any but the Trash,
+// Spam, Drafts, and Outbox.
 func (a *App) inScope(email string, cm *CacheMessage, sc *searchScope) bool {
 	switch {
 	case sc.label != "":
@@ -120,7 +120,7 @@ func (a *App) inScope(email string, cm *CacheMessage, sc *searchScope) bool {
 		}
 		return false
 	}
-	return !a.isTrashed(email, cm) && !a.isSpam(email, cm)
+	return a.onlyIn(email, cm) == "" && !a.isSpam(email, cm)
 }
 
 // searchLabels returns the labels of the mailboxes of the given account

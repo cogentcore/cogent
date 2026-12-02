@@ -256,13 +256,12 @@ func (a *App) countUnread() {
 	for email, mp := range a.cache {
 		counts := map[string]int{}
 		starred := a.starredLabel(email)
-		trash := a.trash[email]
 		for _, cm := range mp {
 			if slices.Contains(cm.Flags, imap.FlagSeen) {
 				continue
 			}
-			if a.isTrashed(email, cm) { // only in the Trash
-				counts[trash]++
+			if only := a.onlyIn(email, cm); only != "" { // only in the Trash or the Drafts
+				counts[only]++
 				continue
 			}
 			for _, l := range cm.Labels {
