@@ -282,20 +282,6 @@ func TestImportBursts(t *testing.T) {
 	assert.Len(t, lib.Photos(func(ph *Photo) bool { return ph.OrigName == "IMG_2401" }), 1)
 	assert.Empty(t, lib.Photos(func(ph *Photo) bool { return ph.OrigName == "IMG_2400" }))
 	assert.Equal(t, n+5, lib.Len())
-
-	// one dropped before as the same as another: forgotten, once
-	lib2 := smallLibrary(t, 0)
-	lib = lib2
-	d := file("IMG_3000.JPG", 80, "", false)
-	e := file("IMG_3001.JPG", 90, "", false)
-	imp(d)
-	require.NoError(t, lib.store.setImported(deviceKey("Test iPhone", e))) // dropped
-	lib.store.setMeta(importedDropped, "")
-	di = imp(d, e)
-	assert.Equal(t, 1, di.photos, "the one dropped")
-	assert.Len(t, lib.Photos(func(ph *Photo) bool { return ph.OrigName == "IMG_3001" }), 1)
-	assert.True(t, lib.store.imported()[deviceKey("Test iPhone", e)])
-	assert.NotEmpty(t, lib.store.meta(importedDropped))
 }
 
 // TestImportSameNumbers tests importing from a phone that used the same
@@ -358,35 +344,4 @@ func (nd *namedDevice) Download(f *imagecapture.File, dir, name string) (string,
 	}
 	to := filepath.Join(dir, name)
 	return to, copyFile(to, from)
-}
-
-// TestFixWrongLives tests that videos taken before as those of Live
-// Photos that are not, by their dates and lengths, are moved into All as
-// videos, once.
-func TestFixWrongLives(t *testing.T) {
-	home, _ := os.UserHomeDir()
-	mov := filepath.Join(home, "Pictures", "CogentPhotos", "All", "vid_2015_08_10_18_55_34_n0.mov")
-	if _, err := os.Stat(mov); err != nil {
-		t.Skip("no real videos")
-	}
-	lib := smallLibrary(t, 1)
-	ph := lib.Photos(nil)[0]
-	tmp := filepath.Join(t.TempDir(), "IMG_0129.MOV")
-	require.NoError(t, copyFile(tmp, mov))
-	require.NoError(t, lib.addLive(ph, tmp))
-	live := lib.LiveFile(ph)
-	require.NoError(t, lib.store.setMeta(livesCheckedKey, ""))
-	dir, thumbs := lib.Dir, lib.ThumbDir
-	lib.Close()
-	lib, err := OpenLibrary(dir)
-	require.NoError(t, err)
-	lib.ThumbDir = thumbs
-	defer lib.Close()
-	ph = lib.Photo(ph.Name)
-	assert.Empty(t, ph.LiveExt)
-	assert.NoFileExists(t, live)
-	videos := lib.Photos(func(ph *Photo) bool { return ph.IsVideo() })
-	require.Len(t, videos, 1)
-	assert.FileExists(t, lib.PhotoFile(videos[0]))
-	assert.NotEmpty(t, lib.store.meta(livesCheckedKey))
 }

@@ -5,6 +5,7 @@
 package photos
 
 import (
+	"image"
 	"testing"
 
 	"cogentcore.org/core/core"
@@ -100,4 +101,25 @@ func TestMenuShortcuts(t *testing.T) {
 	assert.Equal(t, keymap.Enter.Chord(), actionButton(m, a.OpenWindow, icons.OpenInFull).Shortcut)
 	assert.Equal(t, keymap.Duplicate.Chord(), actionButton(m, a.Duplicate, icons.ContentCopy).Shortcut)
 	assert.Empty(t, actionButton(m, a.Info, icons.Info).Shortcut)
+}
+
+// TestFileMenu tests the File menu of the toolbar: its actions, with the
+// cancel of an import or sync while it runs.
+func TestFileMenu(t *testing.T) {
+	a := &App{}
+	texts := func() []string {
+		m := core.NewScene()
+		a.fileMenu(m, image.Point{})
+		var res []string
+		for _, c := range m.Children {
+			if bt, ok := c.(*core.FuncButton); ok {
+				res = append(res, bt.Text)
+			}
+		}
+		return res
+	}
+	assert.Equal(t, []string{"Rescan", "Import from camera", "Import folder", "Compare with Google Takeout", "Sync from Google Photos", "Backup to Google Photos"}, texts())
+	a.importCancel = func() {}
+	a.syncCancel = func() {}
+	assert.Equal(t, []string{"Rescan", "Cancel import", "Import folder", "Compare with Google Takeout", "Cancel sync"}, texts())
 }

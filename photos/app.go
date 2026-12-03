@@ -4,8 +4,7 @@
 
 // Package photos implements Cogent Photos, an app for a library of
 // photos, in one directory, named by the dates they were taken, with tags
-// as albums, which a photo can have any number of, as the successor of
-// GoPix.
+// as albums, which a photo can have any number of.
 package photos
 
 import (
@@ -152,7 +151,6 @@ const (
 
 func (a *App) Init() {
 	a.Frame.Init()
-	Settings.migrateTags()
 	a.shown = cmp.Or(Settings.ShownTag, allKey)
 	a.Styler(func(s *styles.Style) {
 		s.Grow.Set(1, 1)
@@ -291,43 +289,20 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 		w.SetFunc(core.SettingsWindow).SetText("").SetIcon(icons.Settings)
 		w.SetTooltip("Settings")
 	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.Rescan).SetIcon(icons.Refresh)
-		withShortcut(w, a.Rescan)
+	tree.Add(p, func(w *core.Button) {
+		w.SetText("File").SetIcon(icons.Folder).SetMenu(a.fileMenu)
+		w.SetTooltip("Import, sync, and back up the photos")
 	})
-	if a.importCancel != nil {
+	if a.importCancel != nil { // on the toolbar while it runs
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.CancelImport).SetIcon(icons.Cancel)
 			withShortcut(w, a.CancelImport)
 		})
-	} else {
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.ImportFromCamera).SetText("Camera").SetIcon(icons.PhotoCamera)
-			withShortcut(w, a.ImportFromCamera)
-		})
 	}
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.ImportTakeout).SetText("Takeout").SetIcon(icons.Inventory)
-		w.SetTooltip("Compare with Google Photos, with an export from Google Takeout, and import the photos not here")
-		withShortcut(w, a.ImportTakeout)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.ImportFolder).SetIcon(icons.Download)
-		withShortcut(w, a.ImportFolder)
-	})
 	if a.syncCancel != nil {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.CancelSync).SetIcon(icons.Cancel)
 			withShortcut(w, a.CancelSync)
-		})
-	} else {
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.SyncGoogle).SetText("Sync").SetIcon(icons.Sync).SetTooltip("Add photos from Google Photos, picked there")
-			withShortcut(w, a.SyncGoogle)
-		})
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.Backup).SetText("Backup").SetIcon(icons.CloudUpload).SetTooltip("Back up the photos to Google Photos, with an album for each tag")
-			withShortcut(w, a.Backup)
 		})
 	}
 	tree.Add(p, func(w *core.Separator) {})
@@ -396,7 +371,7 @@ func (a *App) updateToolbar() {
 }
 
 // Start opens the library and shows its photos, scanning it for changes
-// in the background, and first importing GoPix if the library is new.
+// in the background.
 func (a *App) Start() {
 	go func() {
 		a.busy.Lock()
@@ -408,9 +383,6 @@ func (a *App) Start() {
 			core.ErrorDialog(a, err, "Error opening the library of photos in "+dir)
 			a.AsyncUnlock()
 			return
-		}
-		if err := lib.removeGoPixThumbs(); err != nil { // before they are shown
-			slog.Error("photos: removing the thumbnails of GoPix", "err", err)
 		}
 		imagecapture.Start() // finding devices takes a moment
 		watchDone := make(chan struct{})
@@ -430,15 +402,7 @@ func (a *App) Start() {
 
 		a.setStatus("Scanning the photos…")
 		progress := a.progress("Scanning")
-		if lib.Len() == 0 && GoPixDir() != "" && !lib.GoPixImported() {
-			a.setStatus("Importing the photos of GoPix…")
-			err = lib.ScanGoPix(GoPixDir(), progress)
-		} else {
-			err = lib.Scan(nil, progress)
-			if err == nil && GoPixDir() != "" {
-				err = lib.ImportGoPixVideos(GoPixDir())
-			}
-		}
+		err = lib.Scan(progress)
 		a.AsyncLock()
 		if err != nil {
 			core.ErrorSnackbar(a, err, "Error scanning the photos")
@@ -447,9 +411,6 @@ func (a *App) Start() {
 		a.refresh()
 		a.AsyncUnlock()
 
-		if err := lib.updateVideoThumbs(); err != nil {
-			slog.Error("photos: updating the thumbnails of videos", "err", err)
-		}
 		lib.MakeThumbs(a.progress("Thumbnails"))
 		a.setStatus("")
 	}()
@@ -1080,6 +1041,31 @@ func (a *App) fixedButton(p *tree.Plan, key, name string, icon icons.Icon, count
 			a.dropOn(e, w, key, "")
 		})
 	})
+}
+
+// fileMenu is the File menu of the toolbar: rescanning, importing, and
+// syncing with and backing up to Google Photos, or canceling an import or
+// sync while it runs.
+func (a *App) fileMenu(m *core.Scene, pos image.Point) {
+	actionButton(m, a.Rescan, icons.Refresh)
+	core.NewSeparator(m)
+	if a.importCancel != nil {
+		actionButton(m, a.CancelImport, icons.Cancel)
+	} else {
+		actionButton(m, a.ImportFromCamera, icons.PhotoCamera).SetText("Import from camera")
+	}
+	actionButton(m, a.ImportFolder, icons.Download)
+	actionButton(m, a.ImportTakeout, icons.Inventory).SetText("Compare with Google Takeout").
+		SetTooltip("Compare with Google Photos, with an export from Google Takeout, and import the photos not here")
+	core.NewSeparator(m)
+	if a.syncCancel != nil {
+		actionButton(m, a.CancelSync, icons.Cancel)
+	} else {
+		actionButton(m, a.SyncGoogle, icons.Sync).SetText("Sync from Google Photos").
+			SetTooltip("Add photos from Google Photos, picked there")
+		actionButton(m, a.Backup, icons.CloudUpload).SetText("Backup to Google Photos").
+			SetTooltip("Back up the photos to Google Photos, with an album for each tag")
+	}
 }
 
 // zoomThumbs changes the size of the thumbnails by the given factor.

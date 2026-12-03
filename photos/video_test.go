@@ -114,35 +114,20 @@ func TestVideoNames(t *testing.T) {
 		t.Skip("no video")
 	}
 	require.NoError(t, copyFile(filepath.Join(dir, "All", "clip.3gp"), vfile))
-	require.NoError(t, lib.Scan(nil, nil))
+	require.NoError(t, lib.Scan(nil))
 	vids := lib.Photos((*Photo).IsVideo)
 	require.Len(t, vids, 1)
 	v := vids[0]
 	assert.True(t, strings.HasPrefix(v.Name, "vid_"), v.Name)
 
-	// as named before: img_
-	old := "img" + strings.TrimPrefix(v.Name, "vid")
 	vname := v.Name
-	lib.mu.Lock()
-	require.NoError(t, lib.renameTo(v, old, v.Ext))
-	lib.mu.Unlock()
-	require.NoError(t, lib.store.rename(vname, v))
-	require.NoError(t, lib.AddTag("2012_CampingMiscVideo", v))
-	_, err := lib.Thumb(v)
-	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(dir, "All", old+".3gp"))
-
-	require.NoError(t, lib.Scan(nil, nil))
-	assert.Equal(t, vname, v.Name)
-	assert.FileExists(t, filepath.Join(dir, "All", vname+".3gp"))
-	assert.FileExists(t, lib.thumbFile(v))
-	assert.Nil(t, lib.Photo(old))
+	require.NoError(t, lib.AddTag("2012 CampingMiscVideo", v))
 	require.NoError(t, lib.Close())
 	lib2, err := OpenLibrary(dir)
 	require.NoError(t, err)
 	defer lib2.Close()
 	v2 := lib2.Photo(vname)
-	require.NotNil(t, v2, "stored by its new name")
+	require.NotNil(t, v2, "stored by its name")
 	assert.Equal(t, []string{"2012/CampingMiscVideo"}, v2.Tags)
 	assert.Equal(t, len(realPhotos)+1, lib2.Len())
 	res, err := lib2.Search("kind:video")
@@ -182,7 +167,7 @@ func TestRotateVideos(t *testing.T) {
 	for _, n := range pick {
 		require.NoError(t, copyFile(filepath.Join(lib.Dir, "All", n), filepath.Join(src, n)))
 	}
-	require.NoError(t, lib.Scan(nil, nil))
+	require.NoError(t, lib.Scan(nil))
 	for kind, n := range pick {
 		name, _ := splitExt(n)
 		ph := lib.Photo(name)

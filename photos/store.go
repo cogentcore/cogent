@@ -20,8 +20,8 @@ var (
 	// photosBucket has the [Photo]s, as JSON, by their names.
 	photosBucket = []byte("photos")
 
-	// metaBucket has information about the library, such as whether the
-	// folders of GoPix were imported.
+	// metaBucket has information about the library, such as the backups
+	// to Google Photos.
 	metaBucket = []byte("meta")
 
 	// importedBucket has the keys of the photos imported from devices, as
@@ -74,7 +74,7 @@ func (st *store) load() (map[string]*Photo, error) {
 				return fmt.Errorf("photo %q: %w", k, err)
 			}
 			ph.Name = string(k)
-			if ph.DateTaken.Location() != time.UTC { // as from GoPix
+			if ph.DateTaken.Location() != time.UTC { // as stored with a time zone
 				ph.DateTaken = noZone(ph.DateTaken)
 			}
 			res[ph.Name] = ph
@@ -136,27 +136,6 @@ func (st *store) rename(old string, ph *Photo) error {
 	})
 }
 
-// renameAll stores the given photos under their new names, removing them
-// under their old names, by which they are given, in one transaction.
-func (st *store) renameAll(phs map[string]*Photo) error {
-	return st.db.Update(func(tx *bolt.Tx) error {
-		b := tx.Bucket(photosBucket)
-		for old, ph := range phs {
-			data, err := json.Marshal(ph)
-			if err != nil {
-				return err
-			}
-			if err := b.Delete([]byte(old)); err != nil {
-				return err
-			}
-			if err := b.Put([]byte(ph.Name), data); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
 // meta returns the value of the given key of the information about the
 // library, or "" if it has none.
 func (st *store) meta(key string) string {
@@ -200,23 +179,6 @@ func (st *store) imported() map[string]bool {
 		})
 	})
 	return res
-}
-
-// removeImported forgets that the photos with the given keys were
-// imported from devices.
-func (st *store) removeImported(keys ...string) error {
-	if len(keys) == 0 {
-		return nil
-	}
-	return st.db.Update(func(tx *bolt.Tx) error {
-		b := tx.Bucket(importedBucket)
-		for _, k := range keys {
-			if err := b.Delete([]byte(k)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 }
 
 // setImported records that the photo with the given key was imported

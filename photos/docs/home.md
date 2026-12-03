@@ -18,9 +18,7 @@ The library is a folder, `~/Pictures/CogentPhotos` by default (the **Library** s
 
 The information about the photos, such as their tags and descriptions, is in `photos.db` in the library, with the search index in `search.bleve`. The thumbnails are in the cache folder of your user account, and are made again as needed.
 
-You can add photos by putting their files in All, and then clicking **Rescan** in the toolbar, which also finds the files that were changed or deleted. Photos and videos of any of the usual kinds can be in the library: JPEG, HEIC, PNG, GIF, TIFF, BMP, and WebP photos, and MOV, MP4, and other videos. Videos need [FFmpeg](https://ffmpeg.org) to be installed (as with `brew install ffmpeg` on macOS), for their dates, thumbnails, playing them, and rotating them.
-
-The first time Cogent Photos starts, if you used GoPix, its predecessor, the photos in `~/Pix` are imported, with its folders as tags.
+You can add photos by putting their files in All, and then choosing **Rescan** in the **File** menu of the toolbar, which also finds the files that were changed or deleted. Photos and videos of any of the usual kinds can be in the library: JPEG, HEIC, PNG, GIF, TIFF, BMP, and WebP photos, and MOV, MP4, and other videos. Videos need [FFmpeg](https://ffmpeg.org) to be installed (as with `brew install ffmpeg` on macOS), for their dates, thumbnails, playing them, and rotating them.
 
 ## Layout
 
@@ -72,7 +70,9 @@ Drag photos to the Finder, the desktop, or another app to copy their files there
 
 ## Importing photos
 
-- **Camera**: imports the new photos and videos from a phone or camera connected with a cable (on macOS). An iPhone must be unlocked and trust the Mac, and an Android phone must be set to PTP (Transfer photos) in its USB notification. Only the photos not imported before are imported, even if they were deleted here since. The edits of photos made on an iPhone are imported in place of their originals, which are put in Originals, and newer edits replace older ones. Of bursts, only the picked photos are imported, or all of them if none were picked, and Live Photos are imported with their videos. **Cancel** stops importing, and importing again goes on with the rest.
+The **File** menu of the toolbar has the actions for importing, and for Google Photos. While an import or a sync runs, its **Cancel** is on the toolbar too.
+
+- **Import from camera**: imports the new photos and videos from a phone or camera connected with a cable (on macOS). An iPhone must be unlocked and trust the Mac, and an Android phone must be set to PTP (Transfer photos) in its USB notification. Only the photos not imported before are imported, even if they were deleted here since. The edits of photos made on an iPhone are imported in place of their originals, which are put in Originals, and newer edits replace older ones. Of bursts, only the picked photos are imported, or all of them if none were picked, and Live Photos are imported with their videos. **Cancel** stops importing, and importing again goes on with the rest.
 - **Import folder**: imports the photos in a folder, copying or moving them, with a tag, if any.
 - Drop photos and videos, or folders of them, on the window, as from the Finder or a web browser, to add copies of them, with the tag shown, if any, or with the tag they are dropped on.
 
@@ -80,11 +80,11 @@ Photos that are in the library already, with the same date and file, are not imp
 
 ## Google Photos
 
-Cogent Photos signs in to Google in your browser, with its own client registered with Google, which is built into the app. To use a client of your own instead, set the environment variables `GOOGLE_OAUTH2_CLIENT_ID` and `GOOGLE_OAUTH2_CLIENT_SECRET`. Since March 2025, Google does not let apps list or delete the photos in Google Photos, other than those they uploaded, which limits what can be done:
+Cogent Photos signs in to Google in your browser, with its own client registered with Google, which is built into the app. To use a client of your own instead, set the environment variables `GOOGLE_OAUTH2_CLIENT_ID` and `GOOGLE_OAUTH2_CLIENT_SECRET`. Since March 2025, Google does not let apps list or delete the photos in Google Photos, other than those they uploaded, which limits what can be done. These are in the **File** menu:
 
-- **Sync**: adds photos from Google Photos, as those of a phone that backs up to it. You pick them in Google Photos in your browser, the newest first, and those not here already are downloaded. Google does not give apps the locations of photos picked this way.
-- **Takeout**: compares Google Photos with the library, with an export of it from [Google Takeout](https://takeout.google.com): choose the folder with its zip files, or where you unzipped them. It shows how many photos are not here, by year, with a list of them, and imports them: their edited versions, with the originals in Originals, the videos of Live Photos, and their descriptions and locations from the export, with tags for their albums if you want. Photos shared with you by others are in the export too, as albums.
-- **Backup**: backs up the photos to Google Photos, with an album for each tag, which you can share there. It uploads the photos not backed up yet, and those changed since, as when rotated, and updates the albums. Photos in the trash here, and the old versions of those changed, are put in the **GoogleTrash** album there, for you to delete there by hand, since apps cannot delete photos in Google Photos. Google allows about 9,000 photos a day to be backed up: backing up again goes on from where it stopped. **Backup selected**, in the context menu, backs up only the selected photos, as for trying it with a few.
+- **Sync from Google Photos**: adds photos from Google Photos, as those of a phone that backs up to it. You pick them in Google Photos in your browser, the newest first, and those not here already are downloaded. Google does not give apps the locations of photos picked this way.
+- **Compare with Google Takeout**: compares Google Photos with the library, with an export of it from [Google Takeout](https://takeout.google.com): choose the folder with its zip files, or where you unzipped them. It shows how many photos are not here, by year, with a list of them, and imports them: their edited versions, with the originals in Originals, the videos of Live Photos, and their descriptions and locations from the export, with tags for their albums if you want. Photos shared with you by others are in the export too, as albums.
+- **Backup to Google Photos**: backs up the photos to Google Photos, with an album for each tag, which you can share there. It uploads the photos not backed up yet, and those changed since, as when rotated, and updates the albums. Photos in the trash here, and the old versions of those changed, are put in the **GoogleTrash** album there, for you to delete there by hand, since apps cannot delete photos in Google Photos. Google allows about 9,000 photos a day to be backed up: backing up again goes on from where it stopped. **Backup selected**, in the context menu, backs up only the selected photos, as for trying it with a few.
 
 The **BackupAccounts** setting can back up the photos to several Google accounts by their dates, as one account for the photos up to a day and another for those after: each account has a **From** and a **To** date, which are included, and a blank one means no limit. With no backup accounts, the photos are backed up to the **GoogleAccount**, the account chosen when you first sign in.
 

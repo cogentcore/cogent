@@ -57,7 +57,7 @@ func (a *App) Rescan() { //types:add
 	go func() {
 		a.busy.Lock()
 		defer a.busy.Unlock()
-		err := a.lib.Scan(nil, a.progress("Scanning"))
+		err := a.lib.Scan(a.progress("Scanning"))
 		a.AsyncLock()
 		defer a.AsyncUnlock()
 		a.statusText = ""

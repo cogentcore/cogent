@@ -25,7 +25,7 @@ func TestComposeOrient(t *testing.T) {
 
 func TestWriteExif(t *testing.T) {
 	lib, dir := testLibrary(t)
-	require.NoError(t, lib.Scan(nil, nil))
+	require.NoError(t, lib.Scan(nil))
 	byOrig := map[string]*Photo{}
 	for _, ph := range lib.Photos(nil) {
 		byOrig[ph.OrigName] = ph
@@ -71,7 +71,7 @@ func TestWriteExif(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, jpeg.Encode(f, im, nil))
 	f.Close()
-	require.NoError(t, lib.Scan(nil, nil))
+	require.NoError(t, lib.Scan(nil))
 	scan := lib.Photos(func(ph *Photo) bool { return ph.OrigName == "scan" })
 	require.Len(t, scan, 1)
 	date = time.Date(1965, 7, 4, 12, 0, 0, 0, time.UTC)

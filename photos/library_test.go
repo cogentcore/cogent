@@ -76,15 +76,8 @@ func testLibrary(t *testing.T) (*Library, string) {
 
 func TestScan(t *testing.T) {
 	lib, dir := testLibrary(t)
-	// a GoPix folder of links
-	pix := filepath.Join(t.TempDir(), "Pix")
-	require.NoError(t, os.MkdirAll(filepath.Join(pix, "All"), 0o755))
-	require.NoError(t, os.MkdirAll(filepath.Join(pix, "2017_Kyoto"), 0o755))
-	require.NoError(t, os.Symlink("../All/IMG_0073_1.HEIC", filepath.Join(pix, "2017_Kyoto", "IMG_0073_1.HEIC")))
-	require.NoError(t, os.Symlink("../All/img_2015_03_27_11_19_51_n0.jpg", filepath.Join(pix, "2017_Kyoto", "img_2015_03_27_11_19_51_n0.jpg")))
-
 	start := time.Now()
-	require.NoError(t, lib.ScanGoPix(pix, nil))
+	require.NoError(t, lib.Scan(nil))
 	t.Log("scan", time.Since(start))
 	phs := lib.Photos(nil)
 	require.Len(t, phs, len(realPhotos))
@@ -96,6 +89,9 @@ func TestScan(t *testing.T) {
 	}
 	heic := lib.Photos(func(ph *Photo) bool { return ph.OrigName == "IMG_0073_1" })
 	require.Len(t, heic, 1)
+	kyoto := lib.Photos(func(ph *Photo) bool { return ph.OrigName == "img_2015_03_27_11_19_51_n0" })
+	require.Len(t, kyoto, 1)
+	require.NoError(t, lib.AddTag("2017 Kyoto", heic[0], kyoto[0])) // in the group of the year
 	assert.Equal(t, ".heic", heic[0].Ext)
 	assert.Equal(t, []string{"2017/Kyoto"}, heic[0].Tags)
 	assert.Equal(t, time.Date(2023, 5, 8, 0, 21, 26, 0, time.UTC), heic[0].DateTaken)
@@ -120,7 +116,7 @@ func TestScan(t *testing.T) {
 	require.NoError(t, err)
 	lib2.ThumbDir = lib.ThumbDir
 	defer lib2.Close()
-	require.NoError(t, lib2.Scan(nil, nil))
+	require.NoError(t, lib2.Scan(nil))
 	assert.Equal(t, len(realPhotos), lib2.Len())
 	ph := lib2.Photo(heic[0].Name)
 	require.NotNil(t, ph)
@@ -129,7 +125,7 @@ func TestScan(t *testing.T) {
 	// trash and restore
 	require.NoError(t, lib2.Trash(ph))
 	assert.FileExists(t, filepath.Join(dir, "Trash", ph.Filename()))
-	require.NoError(t, lib2.Scan(nil, nil)) // still there, in the trash
+	require.NoError(t, lib2.Scan(nil)) // still there, in the trash
 	assert.Equal(t, len(realPhotos), lib2.Len())
 	require.NoError(t, lib2.Restore(ph))
 	assert.FileExists(t, filepath.Join(dir, "All", ph.Filename()))
@@ -198,36 +194,6 @@ func TestImportAgain(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, phs, 0)
 	assert.Equal(t, 4, lib.Len())
-}
-
-// TestRemoveGoPixThumbs tests that the thumbnails copied from GoPix are
-// removed once, for making them again, and not the others.
-func TestRemoveGoPixThumbs(t *testing.T) {
-	lib := smallLibrary(t, 2)
-	require.NoError(t, lib.store.setMeta(goPixThumbsKey, "")) // as before
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cache, err := os.UserCacheDir()
-	require.NoError(t, err)
-	gopix := filepath.Join(cache, "GoPix", "thumbs")
-	require.NoError(t, os.MkdirAll(gopix, 0o755))
-	phs := lib.Photos(nil)
-	for i, ph := range phs {
-		ph.OrigName = fmt.Sprintf("IMG_%d.JPG", i)
-		require.NoError(t, os.WriteFile(filepath.Join(gopix, ph.OrigName+".jpg"), []byte("gopix"), 0o644))
-	}
-	copied, made := lib.thumbFile(phs[0]), lib.thumbFile(phs[1])
-	require.NoError(t, os.MkdirAll(filepath.Dir(copied), 0o755))
-	require.NoError(t, os.WriteFile(copied, []byte("gopix"), 0o644))
-	require.NoError(t, os.WriteFile(made, []byte("made here"), 0o644))
-
-	require.NoError(t, lib.removeGoPixThumbs())
-	assert.NoFileExists(t, copied, "the copy is removed")
-	assert.FileExists(t, made, "the one made here is kept")
-
-	require.NoError(t, os.WriteFile(copied, []byte("gopix"), 0o644))
-	require.NoError(t, lib.removeGoPixThumbs())
-	assert.FileExists(t, copied, "only once")
 }
 
 // TestDuplicate tests that duplicating photos adds copies of their files,

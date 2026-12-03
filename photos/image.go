@@ -315,7 +315,7 @@ var thumbFace = sync.OnceValue(func() font.Face {
 })
 
 // drawDate draws the given date at the top left of the given thumbnail,
-// in white or black, as is darker or lighter there, as GoPix did.
+// in white or black, as is darker or lighter there, for reading it on any photo.
 func drawDate(img image.Image, date time.Time) image.Image {
 	face := thumbFace()
 	if face == nil || date.IsZero() {

@@ -62,7 +62,7 @@ func fakePicker(t *testing.T, files map[string]string) *httptest.Server {
 
 func TestAddGoogle(t *testing.T) {
 	lib, dir := testLibrary(t)
-	require.NoError(t, lib.Scan(nil, nil))
+	require.NoError(t, lib.Scan(nil))
 	n := lib.Len()
 	home, _ := os.UserHomeDir()
 	src := filepath.Join(home, "Pictures", "CogentPhotos", "All")

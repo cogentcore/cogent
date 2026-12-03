@@ -32,22 +32,22 @@ type Photo struct {
 
 	// OrigName is the name of the file of the photo, without its
 	// extension, before it was renamed by its date, for finding it by
-	// that name, as when importing the folders of GoPix.
+	// that name, as when comparing with Google Photos.
 	OrigName string `edit:"-"`
 
 	// Desc is a description of the photo.
 	Desc string
 
 	// Tags are the tags of the photo, which are like albums, except that
-	// a photo can have any number of them. A tag that starts with a year
-	// and an underscore, as 2017_Kyoto, is shown in that year.
+	// a photo can have any number of them. A tag is in groups, as
+	// 2017/Kyoto (see [cleanTag]).
 	Tags []string
 
 	// DateTaken is when the photo was taken, as the local time where it
 	// was taken, with no time zone (as UTC), as in the metadata of photos.
 	DateTaken time.Time
 
-	// DateSet is whether [Photo.DateTaken] was set here (or by GoPix),
+	// DateSet is whether [Photo.DateTaken] was set here,
 	// instead of being from the metadata, which it is then not set from
 	// again.
 	DateSet bool `edit:"-"`
@@ -198,7 +198,7 @@ func (ph *Photo) DisplaySize() image.Point {
 // Orientations are the orientations of images in EXIF metadata, with
 // the values of the standard, which say how the pixels as stored are to
 // be turned to be upright. The names are those of how the image is
-// stored, as in GoPix.
+// stored.
 type Orientations int32 //enums:enum
 
 const (

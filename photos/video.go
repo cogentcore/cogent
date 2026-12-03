@@ -326,23 +326,6 @@ func formatLength(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
-// videoThumbsVersion is the version of the thumbnails of videos, which
-// are made again when it changes (see [Library.updateVideoThumbs]):
-// 2 has the play mark of the right shape.
-const videoThumbsVersion = "2"
-
-// updateVideoThumbs removes the thumbnails of the videos if they are of
-// another version (see [videoThumbsVersion]), for making them again.
-func (lib *Library) updateVideoThumbs() error {
-	if lib.store.meta("videoThumbs") == videoThumbsVersion {
-		return nil
-	}
-	for _, ph := range lib.Photos((*Photo).IsVideo) {
-		os.Remove(lib.thumbFile(ph))
-	}
-	return lib.store.setMeta("videoThumbs", videoThumbsVersion)
-}
-
 // rotationExts are the extensions of the files of videos that have their
 // rotation in their metadata (the display matrix of MP4 and QuickTime).
 var rotationExts = map[string]bool{".mov": true, ".mp4": true, ".m4v": true, ".3gp": true}
