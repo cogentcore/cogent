@@ -1879,3 +1879,62 @@ func TestReferencesWithoutBrackets(t *testing.T) {
 	assert.Equal(t, "Sounds good.\r\n", cm.parsed.plain, "shown")
 	assert.Equal(t, []string{"7A63-DB38@example.com", "b@example.com"}, cm.parsed.references)
 }
+
+// TestSearchFoundMessage tests reading a message found by a search of all
+// of the accounts, in another account's Sent, which stays read after the
+// syncs (it was gone after the next one, not being in the account shown),
+// with the actions in its account, and that ending a search shows the
+// message read: in the mailbox shown if it is there, or else in a mailbox
+// of its own.
+func TestSearchFoundMessage(t *testing.T) {
+	b, a := newTestingApp(t)
+	you, other := Settings.Accounts[0].Email, Settings.Accounts[1].Email
+	t.Cleanup(func() { Settings.SearchScope = ScopeMailbox })
+	var sent string
+	core.RenderImage(b, func() {
+		syncAll(t, a)
+		sent = a.specialUse[other][imap.MailboxAttrSent]
+		require.NotEmpty(t, sent)
+		msg := "From: " + other + "\r\nTo: zed@example.com\r\nSubject: Zebrafish notes\r\nDate: " + time.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <zebra@example.com>\r\nContent-Type: text/plain\r\n\r\nAbout zebrafish.\r\n"
+		require.NoError(t, a.testServer.Append(other, []string{sent}, []byte(msg), []imap.Flag{imap.FlagSeen}, time.Now()))
+		syncAll(t, a)
+	}, core.Locked(b, func() {
+		a.showMailbox(you, "INBOX")
+		Settings.SearchScope = ScopeEverywhere
+		a.SearchMessages("zebrafish")
+		require.Len(t, a.listRows, 1)
+		a.list.SelectIndexEvent(0, events.SelectOne)
+		require.NotNil(t, a.readMessage)
+		assert.Equal(t, other, a.currentEmail, "the actions are in its account")
+		assert.Equal(t, you, a.shownEmail(), "the account shown")
+	}), func() {
+		syncAll(t, a)
+		a.AsyncLock()
+		a.updateMail()
+		a.AsyncUnlock()
+	}, core.Locked(b, func() {
+		found := a.readMessage
+		require.NotNil(t, found, "still read after the sync")
+		a.SearchMessages("")
+		assert.Equal(t, other, a.currentEmail, "in its account")
+		assert.Equal(t, sent, a.showLabel, "in its Sent, as it is not in the inbox shown")
+		assert.Equal(t, found, a.readMessage, "selected")
+		assert.Empty(t, a.searchEmail)
+
+		// a message in the mailbox shown is selected there
+		a.showMailbox(you, "INBOX")
+		Settings.SearchScope = ScopeMailbox
+		require.Greater(t, len(a.listRows), 3)
+		a.SearchMessages("from:carol")
+		require.Greater(t, len(a.listRows), 1)
+		a.list.SelectIndexEvent(1, events.SelectOne)
+		found = a.readMessage
+		require.NotNil(t, found)
+		a.SearchMessages("")
+		assert.Equal(t, you, a.currentEmail)
+		assert.Equal(t, "INBOX", a.showLabel)
+		require.Len(t, a.selectedRows, 1)
+		assert.Contains(t, rowMessages(a.selectedRows[0]), found, "its row, or that of its conversation")
+		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex))
+	}))
+}

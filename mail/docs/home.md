@@ -90,7 +90,7 @@ While searching, the switches below the search field choose where to search, whi
 - **Account**: all of the mailboxes of the account, except its Trash, Spam, Drafts, and Outbox.
 - **Everywhere**: all of the mailboxes of all of your accounts, except their Trash, Spam, Drafts, and Outbox.
 
-The `in:` and `account:` terms of a search override the switches. Press `Escape`, or click the clear button, to show the mailbox again.
+The `in:` and `account:` terms of a search override the switches. Press `Escape`, or click the clear button, to show the mailbox again, with the message that you were reading selected; if it is not in that mailbox, one of its own is shown, as the Sent.
 
 ## Writing messages
 

@@ -94,11 +94,14 @@ func (a *App) newSearchScope(search string) (*searchScope, string) {
 		sc.accounts = Settings.Emails()
 	default:
 		sc.accounts = a.listAccounts()
+		if !a.allInboxes && a.searchEmail != "" { // not that of a message read
+			sc.accounts = []string{a.searchEmail}
+		}
 	}
 	if scope == ScopeMailbox && sc.account == "" {
 		sc.label = a.showLabel
 	} else if scope == ScopeMailbox && sc.in == "" { // that mailbox of the accounts
-		sc.in = a.mailboxName(a.currentEmail, a.showLabel)
+		sc.in = a.mailboxName(a.shownEmail(), a.showLabel)
 	}
 	return sc, strings.Join(rest, " ")
 }
@@ -191,7 +194,7 @@ func (sc *searchScope) title(a *App) string {
 	case sc.label != "" && a.allInboxes:
 		where = "Inboxes"
 	case sc.label != "":
-		where = a.mailboxName(a.currentEmail, sc.label)
+		where = a.mailboxName(a.shownEmail(), sc.label)
 	case strings.EqualFold(sc.in, anywhere):
 		where = "anywhere"
 	case sc.in != "":

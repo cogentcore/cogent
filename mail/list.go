@@ -657,8 +657,16 @@ func (a *App) initList(w *core.TreeTable) {
 // one selected.
 func (a *App) readRow(mr *messageRow, markRead bool) {
 	a.readMessage = mr.message
-	if a.allInboxes { // the actions on it are in its account
-		a.currentEmail = a.accountOf(mr.message)
+	if email := a.accountOf(mr.message); email != a.currentEmail {
+		// the actions on it are in its account, as for all of the inboxes,
+		// and a search of all of the accounts, after which the account
+		// that was shown is shown again (see [App.searchEmail])
+		if a.searchResults != nil && !a.allInboxes && a.searchEmail == "" {
+			a.searchEmail = a.currentEmail
+		}
+		if a.allInboxes || a.searchResults != nil {
+			a.currentEmail = email
+		}
 	}
 	// a message row is shown on its own, a conversation with all of its messages
 	a.readSingle = !mr.conversation
@@ -895,8 +903,18 @@ func (a *App) SearchMessages(search string) { //types:add
 	a.searchText = search
 	a.selectedRows = nil
 	if search == "" {
+		found := a.readMessage
+		if a.searchResults == nil || len(a.readMessages()) != 1 { // only one being read
+			found = nil
+		}
 		a.searchResults, a.searchScope = nil, nil
+		if a.searchEmail != "" { // the account shown again
+			a.currentEmail, a.searchEmail = a.searchEmail, ""
+		}
 		a.Update()
+		if found != nil {
+			a.showFound(found)
+		}
 		return
 	}
 	sc, text := a.newSearchScope(search)
@@ -922,6 +940,99 @@ func (a *App) SearchMessages(search string) { //types:add
 	}
 	a.searchResults, a.searchScope = results, sc
 	a.Update()
+}
+
+// shownEmail returns the account being shown: [App.searchEmail] while a
+// message of another account found by a search is read, or else
+// [App.currentEmail].
+func (a *App) shownEmail() string {
+	if a.searchEmail != "" {
+		return a.searchEmail
+	}
+	return a.currentEmail
+}
+
+// showFound shows the given message, which was being read when a search
+// ended, so that it is where it was found: selected in the mailbox being
+// shown, if it is there, or else in a mailbox of its account that it is in
+// (see [App.mailboxOf]).
+func (a *App) showFound(cm *CacheMessage) {
+	if a.selectMessage(cm) {
+		return
+	}
+	email := a.accountOf(cm)
+	label := a.mailboxOf(email, cm)
+	if label == "" {
+		return
+	}
+	a.showMailbox(email, label)
+	a.selectMessage(cm)
+}
+
+// mailboxOf returns the mailbox of the given account in which to show the
+// given message of it: the one it is only shown in (as the Trash, see
+// [App.onlyIn]), the inbox, or else the first of the others of its labels
+// in the order of the mailboxes, its Starred, or the messages without labels
+// (on Gmail), or "" if there is none.
+func (a *App) mailboxOf(email string, cm *CacheMessage) string {
+	if only := a.onlyIn(email, cm); only != "" {
+		return only
+	}
+	var labels []string
+	if names, ok := a.pendingLabels[cm]; ok {
+		labels = slices.Clone(names)
+	} else {
+		for _, l := range cm.Labels {
+			labels = append(labels, l.Name)
+		}
+	}
+	starred := a.starredLabel(email)
+	labels = slices.DeleteFunc(labels, func(l string) bool { return skipLabels[l] || l == starred })
+	switch {
+	case slices.Contains(labels, "INBOX"):
+		return "INBOX"
+	case len(labels) > 0:
+		return a.sortedMailboxes(email, labels)[0]
+	case cm.isStarred():
+		return starred
+	case a.isUntagged(email, cm):
+		return untaggedLabel
+	}
+	return ""
+}
+
+// selectMessage selects and reads the row of the given message in the list
+// of messages, or that of its conversation, scrolled to, returning whether
+// it is in the list.
+func (a *App) selectMessage(cm *CacheMessage) bool {
+	if a.list == nil {
+		return false
+	}
+	idx := -1
+	for i := 0; ; i++ {
+		mr := a.rowAt(i)
+		if mr == nil {
+			break
+		}
+		if mr.message == cm && !mr.conversation { // the message itself, as in an open conversation
+			idx = i
+			break
+		}
+		if idx < 0 && slices.Contains(rowMessages(mr), cm) {
+			idx = i
+		}
+	}
+	if idx < 0 {
+		return false
+	}
+	mr := a.rowAt(idx)
+	a.list.ResetSelectedIndexes()
+	a.list.SelectedIndex = idx
+	a.list.SelectIndex(idx)
+	a.list.ScrollToIndex(idx)
+	a.selectedRows = []*messageRow{mr}
+	a.readRow(mr, false)
+	return true
 }
 
 // searchAgain runs the current search again, if any, as in another

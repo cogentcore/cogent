@@ -20,6 +20,7 @@ func (a *App) ShowAllInboxes() {
 		a.selectedRows = nil
 	}
 	a.allInboxes = true
+	a.searchEmail = "" // chosen to be shown
 	a.showLabel = "INBOX"
 	if a.currentEmail == "" && len(Settings.Accounts) > 0 {
 		a.currentEmail = Settings.Accounts[0].Email
