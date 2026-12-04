@@ -210,7 +210,7 @@ func (a *App) initInboxes(w *MailboxTree) {
 				w.OnSelect(func(e events.Event) { a.mailboxSelected(w) })
 				w.Updater(func() {
 					w.SetText(withCount(email, a.unread[email]["INBOX"]))
-					if !a.allInboxes && email == a.currentEmail && a.showLabel == "INBOX" {
+					if !a.allInboxes && email == a.shownEmail() && a.showLabel == "INBOX" {
 						w.selectOnly()
 					} else if w.StateIs(states.Selected) {
 						w.Unselect()
@@ -228,7 +228,7 @@ func (a *App) mailboxSelected(mt *MailboxTree) {
 		return
 	}
 	mb := mt.mailbox
-	if !a.allInboxes && mb.email == a.currentEmail && mb.label == a.showLabel {
+	if !a.allInboxes && mb.email == a.shownEmail() && mb.label == a.showLabel {
 		a.mailboxes.Update() // to keep the selection on the mailbox being shown
 		return
 	}
@@ -256,13 +256,12 @@ func (a *App) countUnread() {
 	for email, mp := range a.cache {
 		counts := map[string]int{}
 		starred := a.starredLabel(email)
-		trash := a.trash[email]
 		for _, cm := range mp {
 			if slices.Contains(cm.Flags, imap.FlagSeen) {
 				continue
 			}
-			if a.isTrashed(email, cm) { // only in the Trash
-				counts[trash]++
+			if only := a.onlyIn(email, cm); only != "" { // only in the Trash or the Drafts
+				counts[only]++
 				continue
 			}
 			for _, l := range cm.Labels {
@@ -433,7 +432,7 @@ func (a *App) makeLabelTree(w *MailboxTree, email, parentLabel string) {
 					}
 					w.SetText(withCount(name, n))
 					// The mailbox being shown is always selected.
-					current := !a.allInboxes && email == a.currentEmail && label == a.showLabel
+					current := !a.allInboxes && email == a.shownEmail() && label == a.showLabel
 					if current {
 						w.selectOnly()
 					} else if w.StateIs(states.Selected) {

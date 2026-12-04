@@ -230,38 +230,3 @@ func (lib *Library) DeleteGroup(group string) error {
 	parent, _ := splitTag(group)
 	return lib.RenameGroup(group, parent)
 }
-
-// tagFormatKey is the key of the format of the tags in the meta of the
-// store: tags were years and names with an underscore, as 2017_Kyoto,
-// before they were paths of groups.
-const tagFormatKey = "tagFormat"
-
-// migrateTags changes the tags of years with an underscore or a space, as
-// 2017_Kyoto, into tags in the groups of their years, as 2017/Kyoto, once.
-func (lib *Library) migrateTags() error {
-	if lib.store.meta(tagFormatKey) == "groups" {
-		return nil
-	}
-	var changed []*Photo
-	lib.mu.Lock()
-	for _, ph := range lib.photos {
-		ch := false
-		for i, t := range ph.Tags {
-			if strings.Contains(t, tagSep) {
-				continue
-			}
-			if year, name, ok := yearPrefix(t); ok {
-				ph.Tags[i] = year + tagSep + name
-				ch = true
-			}
-		}
-		if ch {
-			changed = append(changed, ph)
-		}
-	}
-	lib.mu.Unlock()
-	if err := lib.Save(changed...); err != nil {
-		return err
-	}
-	return lib.store.setMeta(tagFormatKey, "groups")
-}

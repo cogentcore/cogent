@@ -70,7 +70,7 @@ func (a *App) updateMail() {
 	if a.toolbar != nil {
 		a.toolbar.Update()
 	}
-	if cm := a.readMessage; cm != nil && a.cache[a.currentEmail][cm.key] != cm {
+	if cm := a.readMessage; cm != nil && a.cache[a.accountOf(cm)][cm.key] != cm {
 		a.readMessage = nil // gone, as deleted on the server
 		a.readPanel.Update()
 	}

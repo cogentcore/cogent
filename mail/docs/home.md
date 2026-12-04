@@ -36,7 +36,7 @@ When you show another mailbox, its first message is selected and shown (it is ma
 
 ### The list of messages
 
-By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Messages in the Trash are only shown there: not in the conversations of other mailboxes (a conversation with only one other message is shown as that message on its own), nor in the mailboxes of the labels they keep. Click the column headers to sort the list.
+By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Messages in the Trash, the Drafts, and the Outbox are only shown there: not in the conversations of other mailboxes (as the draft of a reply in a conversation in the Inbox; a conversation with only one other message is shown as that message on its own), nor in the mailboxes of the labels they keep. Click the column headers to sort the list.
 
 The view button (the tune icon) above the list sets what it shows:
 
@@ -76,19 +76,28 @@ The context menu of a mailbox has **Mark all as read**, and for your own mailbox
 
 ## Search
 
-Type in the search field above the list (`Command+Alt+F`) to search all of the messages of the account, in all of its mailboxes, or of all of your accounts when Inboxes is shown. The messages found are listed on their own, the newest first. A search finds the messages with all of its words. You can also use:
+Type in the search field above the list (`Command+Alt+F`) to search the messages. The messages found are listed on their own, the newest first. A search finds the messages with all of its words. You can also use:
 
 - `"a phrase"`: the words together, in that order.
 - `from:`, `to:`, `cc:`, `subject:`, `body:`, and `attachment:`: a word or phrase in that part of the message, as `from:alice` or `subject:"project plan"`.
 - `-word`: messages without the word.
+- `in:`: the messages of a mailbox, by its name, as `in:sent`, `in:trash`, or `in:"Project X"`, or `in:anywhere` for all of them, with the Trash, Spam, Drafts, and Outbox. `in:trash` on its own lists the whole Trash.
+- `account:`: the accounts with that in their email addresses, as `account:work`.
 
-Press `Escape`, or click the clear button, to show the mailbox again.
+While searching, the switches below the search field choose where to search, which is kept for the next searches:
+
+- **Mailbox**: the mailbox shown (the inboxes of all of your accounts when Inboxes is shown). Click another mailbox to search it instead. Messages in the Trash, the Drafts, and the Outbox are found only there, as they are shown only there.
+- **Account**: all of the mailboxes of the account, except its Trash, Spam, Drafts, and Outbox.
+- **Everywhere**: all of the mailboxes of all of your accounts, except their Trash, Spam, Drafts, and Outbox.
+
+The `in:` and `account:` terms of a search override the switches. Press `Escape`, or click the clear button, to show the mailbox again, with the message that you were reading selected; if it is not in that mailbox, one of its own is shown, as the Sent.
 
 ## Writing messages
 
 Click **Compose** in the toolbar (`Command+N`) to write a new message. The window has the recipients (**To**, **Cc**, and **Bcc**, with **+** buttons for more), the **Subject**, the **Attachments**, and the **From** line, with the account the message is sent from and its **Signature**.
 
 - **Addresses** are completed as you type, from your contacts first and then from the people in your mail. You can paste `mailto:` links and lists of addresses.
+- **Spelling**: misspelled words are underlined with dots, in the whole message, including text that is pasted or quoted; the word being typed is checked once it is ended. Press `Control+.` on a word for corrections.
 - **Formatting**: the message is markdown, so `*italic*`, `**bold**`, lists, and links are formatted when it is sent. Lines starting with `>` are quoted. The buttons at the end of the From line quote the selected lines one more level (`Command+'`) or one less (`Command+Alt+'`).
 - **Replies** quote the message replied to, below the signature. In a reply to a `mailto:` link, **Reply all** adds everyone in the message. The **Attachments** switch includes the attachments of the message replied to.
 - **Attachments**: drop files on the window, from the Finder or from other messages, to attach them.

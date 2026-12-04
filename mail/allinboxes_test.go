@@ -121,7 +121,7 @@ func TestAllInboxes(t *testing.T) {
 		assert.True(t, accounts[you] && accounts[alice], "found in all of the accounts: %v", accounts)
 		a.showMailbox(alice, "INBOX")
 		assert.False(t, a.allInboxes, "an inbox of one account")
-		assert.Nil(t, a.searchResults)
+		require.NotNil(t, a.searchResults, "the search goes on in that inbox")
 		for _, cm := range a.listCache {
 			assert.Equal(t, alice, cm.account)
 		}

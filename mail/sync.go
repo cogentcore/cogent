@@ -272,10 +272,9 @@ func (a *App) countMessages(email string) {
 	a.AsyncLock()
 	defer a.AsyncUnlock()
 	counts := map[string]int{}
-	trash := a.trash[email]
 	for _, cm := range a.cache[email] {
-		if a.isTrashed(email, cm) { // only in the Trash
-			counts[trash]++
+		if only := a.onlyIn(email, cm); only != "" { // only in the Trash or the Drafts
+			counts[only]++
 			continue
 		}
 		for _, l := range cm.Labels {

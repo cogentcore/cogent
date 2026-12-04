@@ -119,15 +119,42 @@ func (si *searchIndex) has(key string) bool {
 	return err == nil && d != nil
 }
 
+// docFilter limits a search to the messages with the given keys, or to
+// those without them if exclude.
+type docFilter struct {
+	keys    []string
+	exclude bool
+}
+
 // search returns the keys of the messages that match the given query (see
 // [searchIndex.query]), the best matches first, up to the given maximum
-// number.
-func (si *searchIndex) search(query string, max int) ([]string, error) {
-	q := si.query(query)
-	if q == nil {
+// number, of those of the given filter, if any. An empty query matches all
+// of the messages, the newest first, as for a search of only in: terms.
+func (si *searchIndex) search(search string, max int, f *docFilter) ([]string, error) {
+	var q query.Query
+	all := strings.TrimSpace(search) == ""
+	if all {
+		q = bleve.NewMatchAllQuery()
+	} else if q = si.query(search); q == nil {
 		return nil, nil
 	}
+	if f != nil {
+		if !f.exclude && len(f.keys) == 0 {
+			return nil, nil
+		}
+		bq := bleve.NewBooleanQuery()
+		bq.AddMust(q)
+		if f.exclude {
+			bq.AddMustNot(bleve.NewDocIDQuery(f.keys))
+		} else {
+			bq.AddMust(bleve.NewDocIDQuery(f.keys))
+		}
+		q = bq
+	}
 	req := bleve.NewSearchRequestOptions(q, max, 0, false)
+	if all {
+		req.SortBy([]string{"-Date"})
+	}
 	res, err := si.idx.Search(req)
 	if err != nil {
 		return nil, err

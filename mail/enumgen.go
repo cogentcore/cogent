@@ -92,6 +92,49 @@ func (i *KeyFunctions) UnmarshalText(text []byte) error {
 	return enums.UnmarshalText(i, text, "KeyFunctions")
 }
 
+var _SearchScopesValues = []SearchScopes{0, 1, 2}
+
+// SearchScopesN is the highest valid value for type SearchScopes, plus one.
+const SearchScopesN SearchScopes = 3
+
+var _SearchScopesValueMap = map[string]SearchScopes{`Mailbox`: 0, `Account`: 1, `Everywhere`: 2}
+
+var _SearchScopesDescMap = map[SearchScopes]string{0: `ScopeMailbox searches the mailbox being shown: the Trash only in the Trash, and the inboxes of all of the accounts when Inboxes is shown.`, 1: `ScopeAccount searches all of the mailboxes of the account being shown (of all of the accounts when Inboxes is shown), except its Trash and Spam.`, 2: `ScopeEverywhere searches all of the mailboxes of all of the accounts, except their Trash and Spam.`}
+
+var _SearchScopesMap = map[SearchScopes]string{0: `Mailbox`, 1: `Account`, 2: `Everywhere`}
+
+// String returns the string representation of this SearchScopes value.
+func (i SearchScopes) String() string { return enums.String(i, _SearchScopesMap) }
+
+// SetString sets the SearchScopes value from its string representation,
+// and returns an error if the string is invalid.
+func (i *SearchScopes) SetString(s string) error {
+	return enums.SetString(i, s, _SearchScopesValueMap, "SearchScopes")
+}
+
+// Int64 returns the SearchScopes value as an int64.
+func (i SearchScopes) Int64() int64 { return int64(i) }
+
+// SetInt64 sets the SearchScopes value from an int64.
+func (i *SearchScopes) SetInt64(in int64) { *i = SearchScopes(in) }
+
+// Desc returns the description of the SearchScopes value.
+func (i SearchScopes) Desc() string { return enums.Desc(i, _SearchScopesDescMap) }
+
+// SearchScopesValues returns all possible values for the type SearchScopes.
+func SearchScopesValues() []SearchScopes { return _SearchScopesValues }
+
+// Values returns all possible values for the type SearchScopes.
+func (i SearchScopes) Values() []enums.Enum { return enums.Values(_SearchScopesValues) }
+
+// MarshalText implements the [encoding.TextMarshaler] interface.
+func (i SearchScopes) MarshalText() ([]byte, error) { return []byte(i.String()), nil }
+
+// UnmarshalText implements the [encoding.TextUnmarshaler] interface.
+func (i *SearchScopes) UnmarshalText(text []byte) error {
+	return enums.UnmarshalText(i, text, "SearchScopes")
+}
+
 var _ListViewsValues = []ListViews{0, 1, 2, 3, 4}
 
 // ListViewsN is the highest valid value for type ListViews, plus one.
