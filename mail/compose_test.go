@@ -5,6 +5,7 @@
 package mail
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"cogentcore.org/cogent/mail/contacts"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/textcore"
 	gomail "github.com/emersion/go-message/mail"
@@ -63,6 +65,51 @@ func TestComposeTabAndSender(t *testing.T) {
 			cb.Scene.Close()
 		})()
 	}))
+}
+
+// TestComposeAddRecipient tests that clicking the + button of the To
+// field, or the InsertAfter key in an address field, adds an address field,
+// which is focused, to type the address.
+func TestComposeAddRecipient(t *testing.T) {
+	b, a := newTestApp(t, nil)
+	var cb *core.Body
+	var to *core.InlineList
+	core.RenderImage(b, core.Locked(b, func() {
+		a.composeMessage = &SendMessage{To: []*gomail.Address{{Address: "a@example.com"}}}
+		cb = a.compose("Compose")
+	}), core.Locked(b, func() {
+		core.Locked(cb, func() {
+			for w := range cb.AllWidgets() {
+				if il, ok := w.(*core.InlineList); ok && strings.HasPrefix(w.AsTree().Name, "value-To-") {
+					to = il
+				}
+			}
+			require.NotNil(t, to)
+			to.ChildByName("add-button").(*core.Button).Send(events.Click)
+		})()
+	}))
+	focused := func(idx, n int) bool { // the address field of the element
+		cb.AsyncLock()
+		defer cb.AsyncUnlock()
+		w, _ := to.ChildByName("value-" + strconv.Itoa(idx)).(core.Widget)
+		if w == nil || len(a.composeMessage.To) != n {
+			return false
+		}
+		for cw := range w.AsWidget().AllWidgets() {
+			if _, ok := cw.(*AddressTextField); ok {
+				return cw.AsWidget().StateIs(states.Focused)
+			}
+		}
+		return false
+	}
+	require.Eventually(t, func() bool { return focused(1, 2) }, 5*time.Second, 10*time.Millisecond, "the new address field is focused")
+
+	// InsertAfter (Control+O) in it adds another after it, focused
+	rn, code, mods, err := keymap.InsertAfter.Chord().Decode()
+	require.NoError(t, err)
+	cb.Scene.RenderWindow().SystemWindow.Events().KeyChord(rn, code, mods)
+	require.Eventually(t, func() bool { return focused(2, 3) }, 5*time.Second, 10*time.Millisecond, "the address field added by the key is focused")
+	core.Locked(cb, func() { cb.Scene.Close() })()
 }
 
 // TestSwitchSender tests changing the sender of a message being written,
