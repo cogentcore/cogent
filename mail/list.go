@@ -242,6 +242,54 @@ func senderName(cm *CacheMessage, email string) string {
 	return f.Addr()
 }
 
+// fromMe returns whether the given message was sent by the user, from its
+// account or another of their addresses (see [App.isMe]).
+func (a *App) fromMe(cm *CacheMessage) bool {
+	if len(cm.From) == 0 {
+		return false
+	}
+	f := cm.From[0].Addr()
+	return strings.EqualFold(f, cm.account) || a.isMe(f)
+}
+
+// recipientNames returns the names of the recipients of the given messages
+// (To, then Cc), or their addresses if they have none, each once, without
+// the user, unless the user is the only one.
+func (a *App) recipientNames(msgs ...*CacheMessage) []string {
+	var names, mine []string
+	for _, cm := range msgs {
+		for _, ad := range slices.Concat(cm.To, cm.Cc) {
+			name := ad.Name
+			if name == "" {
+				name = ad.Addr()
+			}
+			if a.isMe(ad.Addr()) {
+				name = "You"
+				if !slices.Contains(mine, name) {
+					mine = append(mine, name)
+				}
+				continue
+			}
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return mine
+	}
+	return names
+}
+
+// fromText returns the text of the From column of the given message: its
+// sender, or "To: " and its recipients if the user sent it.
+func (a *App) fromText(cm *CacheMessage) string {
+	if a.fromMe(cm) {
+		return "To: " + strings.Join(a.recipientNames(cm), ", ")
+	}
+	return senderName(cm, cm.account)
+}
+
 // updateConversations sets the replies of the messages of the accounts
 // shown (see [App.listAccounts]), and returns the starts of the
 // conversations, and the number of messages with the label being shown
@@ -423,7 +471,7 @@ func (a *App) updateList() {
 			mr = &messageRow{message: cm}
 		}
 		mr.elsewhere = false
-		mr.From = senderName(cm, cm.account)
+		mr.From = a.fromText(cm)
 		mr.Subject = cm.Subject
 		mr.Date = cm.Date.Local().Format(listDateFormat)
 		mr.Labels = friendlyLabels(otherLabels(cm))
@@ -496,7 +544,11 @@ func (a *App) updateList() {
 				senders = append(senders, s)
 			}
 		}
-		cr.From = fmt.Sprintf("%s (%d)", strings.Join(senders, ", "), len(msgs))
+		from := strings.Join(senders, ", ")
+		if !slices.ContainsFunc(msgs, func(cm *CacheMessage) bool { return !a.fromMe(cm) }) {
+			from = "To: " + strings.Join(a.recipientNames(msgs...), ", ") // all sent by the user
+		}
+		cr.From = fmt.Sprintf("%s (%d)", from, len(msgs))
 		cr.Subject = start.Subject
 		cr.Date = start.latestDate().Local().Format(listDateFormat)
 		// the other labels of its messages, but for those of the sent

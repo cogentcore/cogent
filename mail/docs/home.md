@@ -5,7 +5,7 @@ Title = "Cogent Mail"
 
 <img src="icon.svg" alt="Cogent Mail icon" width="128">
 
-**Cogent Mail** is an email app for macOS, Windows, and Linux, built with Cogent Core. It reads and sends the mail of several accounts at once: Gmail, Microsoft 365 and Outlook.com, iCloud, and any other IMAP account. Your mail is kept on your computer as well as on the servers, so you can read, search, and write messages while you are offline; what you do offline is done on the servers once you are connected again. Messages are written in [markdown](https://www.markdownguide.org/basic-syntax/), and are sent as both plain text and formatted HTML.
+**Cogent Mail** is an email app for macOS, Windows, and Linux, built with Cogent Core. It reads and sends the mail of several accounts at once: Gmail, Microsoft 365 and Outlook.com, iCloud, and any other IMAP account. Your mail is kept on your computer as well as on the servers, so you can read, search, and write messages while you are offline; what you do offline is done on the servers once you are connected again. Messages are written in [markdown](https://www.markdownguide.org/basic-syntax/), and are sent as both plain text and formatted HTML, or only as plain text if they have no formatting.
 
 ## Getting started
 
@@ -36,7 +36,7 @@ When you show another mailbox, its first message is selected and shown (it is ma
 
 ### The list of messages
 
-By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Messages in the Trash, the Drafts, and the Outbox are only shown there: not in the conversations of other mailboxes (as the draft of a reply in a conversation in the Inbox; a conversation with only one other message is shown as that message on its own), nor in the mailboxes of the labels they keep. Click the column headers to sort the list.
+By default, the messages are grouped into *conversations*: a message and its replies, which you can open to see each of them. The Sent, Drafts, Outbox, and Trash mailboxes always show each message on its own. Messages in the Trash, the Drafts, and the Outbox are only shown there: not in the conversations of other mailboxes (as the draft of a reply in a conversation in the Inbox; a conversation with only one other message is shown as that message on its own), nor in the mailboxes of the labels they keep. The From column shows `To:` and the recipients of the messages that you sent (and of conversations of only yours). Click the column headers to sort the list.
 
 The view button (the tune icon) above the list sets what it shows:
 
@@ -98,8 +98,8 @@ Click **Compose** in the toolbar (`Command+N`) to write a new message. The windo
 
 - **Addresses** are completed as you type, from your contacts first and then from the people in your mail. You can paste `mailto:` links and lists of addresses.
 - **Spelling**: misspelled words are underlined with dots, in the whole message, including text that is pasted or quoted; the word being typed is checked once it is ended. Press `Control+.` on a word for corrections.
-- **Formatting**: the message is markdown, so `*italic*`, `**bold**`, lists, and links are formatted when it is sent. Lines starting with `>` are quoted. The buttons at the end of the From line quote the selected lines one more level (`Command+'`) or one less (`Command+Alt+'`).
-- **Replies** quote the message replied to, below the signature. In a reply to a `mailto:` link, **Reply all** adds everyone in the message. The **Attachments** switch includes the attachments of the message replied to.
+- **Formatting**: the message is markdown, so `*italic*`, `**bold**`, lists, and links are formatted when it is sent; a message without any formatting (but quotes) is sent only as plain text. Lines starting with `>` are quoted. The buttons at the end of the From line quote the selected lines one more level (`Command+'`) or one less (`Command+Alt+'`).
+- **Replies** quote the message replied to, below the signature, with the messages that it quotes; one sent only as HTML (as from an iPhone) is quoted as text. In a reply to a `mailto:` link, **Reply all** adds everyone in the message. The **Attachments** switch includes the attachments of the message replied to.
 - **Attachments**: drop files on the window, from the Finder or from other messages, to attach them.
 - **Drafts**: the message is saved in Drafts as you write. **Save draft** closes the window and keeps it there; **Discard** deletes it. To keep writing a draft, double-click it in Drafts, or select it and choose **Edit draft**. This also works for drafts written elsewhere, as in Gmail on the web or on your phone: once you save, send, or discard it here, the draft on the server is moved to the trash, as the one here replaces it. Closing a new message asks whether to save it.
 - **Send** (`Command+Return`): the message goes to the **Outbox** first, and is sent from there. If it cannot be sent, as when you are offline, it waits there and is sent once you are connected; if the server refuses it, it stays there with the reason, and you can **Edit draft** or **Send again**.

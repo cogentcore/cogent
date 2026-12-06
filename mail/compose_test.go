@@ -251,12 +251,23 @@ func TestSignatureDash(t *testing.T) {
 		sig  SignatureName
 		body string
 	}{
-		{"Thanks", "Hi\n\n" + signatureNamed("Thanks")},
-		{"Short", "Hi\n\nThanks,\n" + sig},
+		{"Thanks", "**Hi**\n\n" + signatureNamed("Thanks")}, // formatted, so in HTML
+		{"Short", "**Hi**\n\nThanks,\n" + sig},
 	} {
 		msg = html(c.sig, c.body)
 		assert.Contains(t, msg, "Thanks,<br>\r\n- Randy", "on a line of its own: %s", c.sig)
 		assert.NotContains(t, msg, "Thanks, - Randy")
+	}
+
+	// without formatting, only as plain text, as written, with quotes
+	for _, body := range []string{"Hi\n\nThanks,\n" + sig, "Hi\n\n> On Monday, Al wrote:\n>\n> Hello\n> > there"} {
+		msg = html("Short", body)
+		assert.NotContains(t, msg, "text/html", body)
+		assert.Contains(t, msg, "Content-Type: text/plain; charset=utf-8", body)
+		assert.Contains(t, msg, strings.ReplaceAll(body, "\n", "\r\n"), body)
+	}
+	for _, body := range []string{"Hi *there*", "Hi\n\n# Title", "a \\* b", "[link](https://x.org)", "Hi `code`"} {
+		assert.Contains(t, html("Short", body), "text/html", "formatted: %s", body)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,8 @@ import (
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-smtp"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 // SendMessage represents the data necessary for the user to send a message.
@@ -572,33 +575,20 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	iw, err := mw.CreateInline()
-	if err != nil {
-		return nil, err
-	}
-	var ph mail.InlineHeader
-	ph.SetContentType("text/plain", nil)
-	pw, err := iw.CreatePart(ph)
-	if err != nil {
-		return nil, err
-	}
-	pw.Write([]byte(d.Body))
-	if err := pw.Close(); err != nil {
-		return nil, err
-	}
-	var hh mail.InlineHeader
-	hh.SetContentType("text/html", nil)
-	hw, err := iw.CreatePart(hh)
-	if err != nil {
-		return nil, err
-	}
-	if err := goldmark.Convert([]byte(htmlMarkdown(d)), hw); err != nil {
-		return nil, err
-	}
-	if err := hw.Close(); err != nil {
-		return nil, err
-	}
-	if err := iw.Close(); err != nil {
+	utf8 := map[string]string{"charset": "utf-8"}
+	md := htmlMarkdown(d)
+	if plainMarkdown(md) && !markdownEscape.MatchString(d.Body) { // only plain text, as written
+		var ph mail.InlineHeader
+		ph.SetContentType("text/plain", utf8)
+		pw, err := mw.CreateSingleInline(ph)
+		if err != nil {
+			return nil, err
+		}
+		pw.Write([]byte(d.Body))
+		if err := pw.Close(); err != nil {
+			return nil, err
+		}
+	} else if err := writeAlternatives(mw, d.Body, md); err != nil {
 		return nil, err
 	}
 
@@ -639,6 +629,66 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 	}
 	return b.Bytes(), nil
 }
+
+// writeAlternatives writes the given plain text of a message, and the HTML
+// of the given markdown of it, as alternatives, to the given writer.
+func writeAlternatives(mw *mail.Writer, plain, md string) error {
+	utf8 := map[string]string{"charset": "utf-8"}
+	iw, err := mw.CreateInline()
+	if err != nil {
+		return err
+	}
+	var ph mail.InlineHeader
+	ph.SetContentType("text/plain", utf8)
+	pw, err := iw.CreatePart(ph)
+	if err != nil {
+		return err
+	}
+	pw.Write([]byte(plain))
+	if err := pw.Close(); err != nil {
+		return err
+	}
+	var hh mail.InlineHeader
+	hh.SetContentType("text/html", utf8)
+	hw, err := iw.CreatePart(hh)
+	if err != nil {
+		return err
+	}
+	if err := goldmark.Convert([]byte(md), hw); err != nil {
+		return err
+	}
+	if err := hw.Close(); err != nil {
+		return err
+	}
+	return iw.Close()
+}
+
+// plainMarkdown returns whether the given markdown of the text of a
+// message has no formatting, so that it is sent as plain text, without
+// HTML: only paragraphs of text, with line breaks, and quotes of them, as
+// of the message that it replies to, with "> " in front of their lines,
+// as in plain text.
+func plainMarkdown(md string) bool {
+	src := []byte(md)
+	doc := goldmark.DefaultParser().Parse(text.NewReader(src))
+	plain := true
+	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		switch n.(type) {
+		case *ast.Document, *ast.Paragraph, *ast.Blockquote, *ast.TextBlock, *ast.Text:
+		default:
+			plain = false
+		}
+		if !plain {
+			return ast.WalkStop, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	return plain
+}
+
+// markdownEscape matches a backslash escape of markdown, as `\*`, which is
+// formatting, as the backslash is not shown.
+var markdownEscape = regexp.MustCompile(`\\[!-/:-@[-` + "`" + `{-~]`)
 
 // nonEmpty returns the given addresses without the empty ones,
 // as of new fields that are not filled in.

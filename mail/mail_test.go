@@ -225,6 +225,8 @@ func TestApp(t *testing.T) {
 		assert.Equal(t, "Alice, You (2)", row.From)
 		require.Len(t, row.Children, 2)
 		assert.Equal(t, "Re: Hello", row.Children[0].Subject, "the newest first")
+		assert.Equal(t, "To: Alice, Bob", row.Children[0].From, "sent by the user: its recipients")
+		assert.Equal(t, "Alice", row.Children[1].From)
 		assert.Equal(t, a.rowAt(0), row)
 		assert.Nil(t, a.rowAt(1), "closed")
 

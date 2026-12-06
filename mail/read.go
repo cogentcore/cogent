@@ -403,6 +403,11 @@ func parseMessage(cm *CacheMessage) (htmls []string, images map[string]*partImag
 		}
 	}
 
+	// the text of the HTML, if there is no plain text, to quote it in a reply
+	if strings.TrimSpace(cm.parsed.plain) == "" && len(htmls) > 0 {
+		cm.parsed.plain = htmlPlainText(strings.Join(htmls, "\n"))
+	}
+
 	// the images that the HTML does not show are attachments, shown after
 	// the body, as photos sent from phones
 	all := strings.Join(htmls, "")
