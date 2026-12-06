@@ -6,17 +6,13 @@ package photos
 
 import (
 	"bufio"
-	"fmt"
+	"cogentcore.org/core/base/imagex/heic"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -37,12 +33,6 @@ import (
 // ThumbSize is the maximum width and height of the thumbnails of the photos.
 const ThumbSize = 256
 
-// isHEIC returns whether the given file is a HEIC (HEIF) file.
-func isHEIC(filename string) bool {
-	ext := strings.ToLower(filepath.Ext(filename))
-	return ext == ".heic" || ext == ".heif"
-}
-
 // openImage opens the image in the given file, as stored (before its
 // orientation): png, jpeg, gif, tiff, bmp, webp, or heic.
 func openImage(filename string) (image.Image, error) {
@@ -53,11 +43,8 @@ func openImage(filename string) (image.Image, error) {
 // orientation), scaled down to fit in the given maximum size if it is
 // larger and that is faster, as for HEIC on the Mac, or its full size for 0.
 func openImageMax(filename string, maxSize int) (image.Image, error) {
-	if isHEIC(filename) {
-		if runtime.GOOS == "darwin" {
-			return openSips(filename, maxSize)
-		}
-		return decodeHEIC(filename)
+	if heic.IsFile(filename) {
+		return heic.Open(filename, maxSize)
 	}
 	f, err := os.Open(filename)
 	if err != nil {
@@ -68,32 +55,11 @@ func openImageMax(filename string, maxSize int) (image.Image, error) {
 	return img, err
 }
 
-// openSips opens the given image with the sips command of the Mac, which
-// uses the hardware decoder for HEIC, much faster than goheif, scaled
-// down to fit in the given maximum size, unless 0.
-func openSips(filename string, maxSize int) (image.Image, error) {
-	tmp, err := os.CreateTemp("", "cogentphotos-*.jpg")
-	if err != nil {
-		return nil, err
-	}
-	tmp.Close()
-	defer os.Remove(tmp.Name())
-	args := []string{"-s", "format", "jpeg", "-s", "formatOptions", "90"}
-	if maxSize > 0 {
-		args = append(args, "-Z", strconv.Itoa(maxSize))
-	}
-	args = append(args, filename, "--out", tmp.Name())
-	if out, err := exec.Command("sips", args...).CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("sips: %w: %s", err, out)
-	}
-	return openThumb(tmp.Name())
-}
-
 // imageSize returns the size of the image in the given file, from its
 // header, or zero if it cannot be read.
 func imageSize(filename string) image.Point {
-	if isHEIC(filename) {
-		sz, _ := heicSize(filename)
+	if heic.IsFile(filename) {
+		sz, _ := heic.Size(filename)
 		return sz
 	}
 	f, err := os.Open(filename)

@@ -7,7 +7,7 @@ package main
 
 import (
 	"cogentcore.org/core/base/errors"
-	_ "cogentcore.org/core/base/iox/imagex"
+	_ "cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/icons"

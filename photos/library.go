@@ -7,6 +7,7 @@ package photos
 import (
 	"bytes"
 	"cmp"
+	"cogentcore.org/core/base/imagex/heic"
 	"errors"
 	"fmt"
 	"image"
@@ -444,7 +445,7 @@ func (lib *Library) SetDate(ph *Photo, date time.Time) error {
 	err := lib.renameByDate(ph, nil)
 	if err == nil && canWriteExif(ph.Filename()) {
 		err = lib.writeExif(ph)
-		if err != nil && isHEIC(ph.Filename()) { // as one without a date
+		if err != nil && heic.IsFile(ph.Filename()) { // as one without a date
 			slog.Info("photos: the date could not be written", "err", err)
 			err = nil
 		}
@@ -485,7 +486,7 @@ func (lib *Library) Rotate(ph *Photo, degrees int) error {
 	var err error
 	if canWriteExif(ph.Filename()) { // into its orientation
 		err = writeExif(ph, lib.PhotoFile(ph))
-		if err != nil && isHEIC(ph.Filename()) { // rotated here only
+		if err != nil && heic.IsFile(ph.Filename()) { // rotated here only
 			slog.Info("photos: the orientation could not be written", "err", err)
 			err = nil
 		}
@@ -527,12 +528,12 @@ func (lib *Library) WriteMetadata(phs []*Photo, convert bool, progress ScanProgr
 		case canWriteExif(file):
 			ph.Ext = strings.ToLower(ph.Ext)
 			werr = lib.writeExif(ph)
-			if werr != nil && isHEIC(file) { // without the tags to change
+			if werr != nil && heic.IsFile(file) { // without the tags to change
 				skipped++
 				lib.mu.Unlock()
 				continue
 			}
-		case convert && !isHEIC(file):
+		case convert && !heic.IsFile(file):
 			werr = lib.convertToJPEG(ph)
 		default:
 			skipped++

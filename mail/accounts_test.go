@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"cogentcore.org/core/base/auth"
-	"cogentcore.org/core/base/iox/imagex"
+	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/base/iox/tomlx"
 	"cogentcore.org/core/core"
 	"github.com/cogentcore/go-imap/v2"

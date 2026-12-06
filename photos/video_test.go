@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cogentcore.org/core/base/iox/imagex"
+	"cogentcore.org/core/base/imagex"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
