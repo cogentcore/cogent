@@ -7,7 +7,7 @@ require (
 	cogentcore.org/lab v0.2.29
 	github.com/Knetic/govaluate v3.0.0+incompatible
 	github.com/aandrew-me/tgpt/v2 v2.7.2
-	github.com/alecthomas/chroma/v3 v3.0.0-alpha.5.0.20261015230651-e17ffc9bfce4
+	github.com/alecthomas/chroma/v3 v3.1.0
 	github.com/andybalholm/cascadia v1.3.3
 	github.com/blevesearch/bleve/v2 v2.6.4
 	github.com/bogdanfinn/fhttp v0.5.27
