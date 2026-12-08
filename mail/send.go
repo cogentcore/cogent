@@ -10,6 +10,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"os"
@@ -166,7 +167,8 @@ func (sa SenderAccount) Widget() core.Value {
 		if theApp != nil { // with its name, as Name <address>
 			text = addressText(&mail.Address{Name: theApp.senderName(account), Address: account})
 		}
-		ch.Items = append(ch.Items, core.ChooserItem{Value: SenderAccount(account), Text: text})
+		// the text is markup: escaped, so that <address> is not taken as a tag
+		ch.Items = append(ch.Items, core.ChooserItem{Value: SenderAccount(account), Text: html.EscapeString(text)})
 	}
 	return ch
 }

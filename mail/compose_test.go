@@ -153,7 +153,7 @@ func TestSenderName(t *testing.T) {
 		assert.Equal(t, "Me", a.senderName(testEmail), "in the messages sent from it")
 		ch := SenderAccount("").Widget().(*core.Chooser)
 		require.Len(t, ch.Items, 1)
-		assert.Equal(t, "Me <me@example.com>", ch.Items[0].Text, "in the chooser")
+		assert.Equal(t, "Me &lt;me@example.com&gt;", ch.Items[0].Text, "in the chooser, escaped as markup, which would drop <address> as a tag")
 
 		sm := &SendMessage{Sender: MessageSender{From: SenderAccount(testEmail)}, To: []*gomail.Address{{Address: "zed@example.com"}}, Subject: "Hi"}
 		require.NoError(t, a.saveDraft(sm))
