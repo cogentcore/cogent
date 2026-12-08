@@ -127,13 +127,12 @@ type docFilter struct {
 }
 
 // search returns the keys of the messages that match the given query (see
-// [searchIndex.query]), the best matches first, up to the given maximum
-// number, of those of the given filter, if any. An empty query matches all
-// of the messages, the newest first, as for a search of only in: terms.
+// [searchIndex.query]), of those of the given filter, if any, the newest
+// first, up to the given maximum number, or all of them for 0. An empty
+// query matches all of the messages, as for a search of only in: terms.
 func (si *searchIndex) search(search string, max int, f *docFilter) ([]string, error) {
 	var q query.Query
-	all := strings.TrimSpace(search) == ""
-	if all {
+	if strings.TrimSpace(search) == "" {
 		q = bleve.NewMatchAllQuery()
 	} else if q = si.query(search); q == nil {
 		return nil, nil
@@ -151,10 +150,15 @@ func (si *searchIndex) search(search string, max int, f *docFilter) ([]string, e
 		}
 		q = bq
 	}
-	req := bleve.NewSearchRequestOptions(q, max, 0, false)
-	if all {
-		req.SortBy([]string{"-Date"})
+	if max <= 0 {
+		n, err := si.idx.DocCount()
+		if err != nil {
+			return nil, err
+		}
+		max = int(n) + 1 // at least 1
 	}
+	req := bleve.NewSearchRequestOptions(q, max, 0, false)
+	req.SortBy([]string{"-Date"})
 	res, err := si.idx.Search(req)
 	if err != nil {
 		return nil, err

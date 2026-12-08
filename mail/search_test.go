@@ -7,7 +7,9 @@ package mail
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,6 +66,39 @@ func TestSearchIndex(t *testing.T) {
 	require.NoError(t, err)
 	defer idx.Close()
 	assert.Equal(t, []string{"2"}, search("budget"), "reopened")
+}
+
+// TestSearchAll tests that a search finds all of the matching messages,
+// however many, the newest first.
+func TestSearchAll(t *testing.T) {
+	idx, err := openSearch(filepath.Join(t.TempDir(), "index.bleve"))
+	require.NoError(t, err)
+	defer idx.Close()
+	docs := map[string]*searchDoc{}
+	start := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	n := 1500 // more than the old limit of 1000
+	for i := range n {
+		doc := &searchDoc{From: "Other other@example.com", To: "me@example.com", Subject: "Notes", Date: start.Add(time.Duration(i) * time.Hour)}
+		if i%2 == 0 { // the address in the From, To, or Cc
+			doc.From = "Yuko yuko@example.edu"
+		} else if i%3 == 0 {
+			doc.Cc = "yuko@example.edu"
+		}
+		docs[strconv.Itoa(i)] = doc
+	}
+	require.NoError(t, idx.add(docs))
+	keys, err := idx.search("yuko@example.edu", 0, nil)
+	require.NoError(t, err)
+	var want []string
+	for i := n - 1; i >= 0; i-- {
+		if i%2 == 0 || i%3 == 0 {
+			want = append(want, strconv.Itoa(i))
+		}
+	}
+	assert.Equal(t, want, keys, "all of them, the newest first")
+	keys, err = idx.search("yuko@example.edu", 10, nil)
+	require.NoError(t, err)
+	assert.Len(t, keys, 10, "a maximum")
 }
 
 func TestSearchTerms(t *testing.T) {

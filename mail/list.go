@@ -942,8 +942,10 @@ func (a *App) viewMenu(m *core.Scene, pos image.Point) {
 	})
 }
 
-// searchLimit is the maximum number of messages found by a search.
-var searchLimit = 1000
+// searchLimit is the maximum number of messages found by a search in each
+// account, or 0 for all of them: all, as a search for an address should
+// find all of the messages with it, which can be many thousands.
+var searchLimit = 0
 
 // SearchMessages shows the messages that match the given search (see
 // [searchIndex.query]), in its scope: the mailbox being shown, the account,
