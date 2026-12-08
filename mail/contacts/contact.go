@@ -212,26 +212,64 @@ func labelField(lbl string) *vcard.Field {
 }
 
 // labeledValues returns the values of the given field of the given card,
-// with their labels.
+// with their labels, the preferred one first (see [preferred]), as the
+// first one is the default, and the others in their order.
 func labeledValues(card vcard.Card, k string) []Labeled {
 	var res []Labeled
+	first := -1
 	for _, f := range card[k] {
 		if v := strings.TrimSpace(f.Value); v != "" {
+			if first < 0 && preferred(f) {
+				first = len(res)
+			}
 			res = append(res, Labeled{Label: Label(label(f)), Value: v})
 		}
+	}
+	if first > 0 {
+		pref := res[first]
+		copy(res[1:first+1], res[:first])
+		res[0] = pref
 	}
 	return res
 }
 
-// setLabeled sets the given field of the given card to the given values.
+// preferred returns whether the given vCard field is marked as the
+// preferred one of its values: TYPE=pref in vCard 3.0, or PREF=1 in 4.0.
+func preferred(f *vcard.Field) bool {
+	if f.Params.Get(vcard.ParamPreferred) == "1" {
+		return true
+	}
+	return slices.ContainsFunc(f.Params.Types(), func(t string) bool { return strings.EqualFold(t, "pref") })
+}
+
+// setLabeled sets the given field of the given card to the given values,
+// with the first one marked as the preferred one, if there are more, as
+// the servers keep their own primary one, which they list first, unless
+// another is marked (as Google Contacts).
 func setLabeled(card vcard.Card, k string, vals []Labeled) {
 	delete(card, k)
+	v4 := strings.HasPrefix(card.Value(vcard.FieldVersion), "4")
+	n := 0
+	for _, v := range vals {
+		if strings.TrimSpace(v.Value) != "" {
+			n++
+		}
+	}
+	first := true
 	for _, v := range vals {
 		if strings.TrimSpace(v.Value) == "" {
 			continue
 		}
 		f := labelField(string(v.Label))
 		f.Value = strings.TrimSpace(v.Value)
+		if first && n > 1 {
+			if v4 {
+				f.Params.Set(vcard.ParamPreferred, "1")
+			} else {
+				f.Params.Add(vcard.ParamType, "pref")
+			}
+		}
+		first = false
 		card.Add(k, f)
 	}
 }

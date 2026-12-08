@@ -6,6 +6,7 @@ package contacts
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -182,6 +183,26 @@ func (r SyncResult) String() string {
 		r.Added, r.Changed, r.Deleted, r.Uploaded, r.Removed)
 }
 
+// sameButOrder returns whether the given contacts have the same fields,
+// except for the order of their email addresses, phone numbers, and
+// postal addresses.
+func sameButOrder(a, b *Contact) bool {
+	sorted := func(c *Contact) *Contact {
+		x := *c
+		x.Emails = slices.SortedFunc(slices.Values(c.Emails), func(a, b Labeled) int {
+			return cmp.Or(cmp.Compare(a.Value, b.Value), cmp.Compare(a.Label, b.Label))
+		})
+		x.Phones = slices.SortedFunc(slices.Values(c.Phones), func(a, b Labeled) int {
+			return cmp.Or(cmp.Compare(a.Value, b.Value), cmp.Compare(a.Label, b.Label))
+		})
+		x.Addresses = slices.SortedFunc(slices.Values(c.Addresses), func(a, b PostalAddress) int {
+			return cmp.Compare(fmt.Sprint(a), fmt.Sprint(b))
+		})
+		return &x
+	}
+	return sorted(a).hash() == sorted(b).hash()
+}
+
 // hash returns a hash of the edited fields of the contact, for whether
 // it changed since the last sync.
 func (c *Contact) hash() string {
@@ -341,6 +362,15 @@ func (s *Store) Sync(ctx context.Context, acct *Account) (res SyncResult, err er
 			}
 			delete(st.Cards, ao.Path)
 			res.Removed++
+		case local != nil && ao.ETag != sc.ETag && local.hash() == sc.Hash && sameButOrder(local, fromCard(ao.Card)):
+			// only reordered on the server, as Google Contacts lists its
+			// primary address first: the order here is kept, with the rest
+			// of the card of the server
+			local.card = ao.Card
+			if err := s.Save(local); err != nil {
+				return res, err
+			}
+			sc.ETag = ao.ETag
 		case local == nil || ao.ETag != sc.ETag: // changed on the server, which wins
 			if local != nil && local.hash() != sc.Hash {
 				slog.Info("contacts: changed both here and on the server, which wins", "name", local.Name, "account", acct.Name)
