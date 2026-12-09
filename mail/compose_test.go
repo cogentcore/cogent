@@ -5,14 +5,19 @@
 package mail
 
 import (
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"cogentcore.org/cogent/mail/contacts"
+	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/textcore"
@@ -311,6 +316,60 @@ func TestComposeQuoteButtons(t *testing.T) {
 			assert.True(t, strings.HasPrefix(ed.Lines.String(), "> Hello"), ed.Lines.String())
 			dec.Send(events.Click)
 			assert.True(t, strings.HasPrefix(ed.Lines.String(), "Hello"), ed.Lines.String())
+			cb.Scene.Close()
+		})()
+	}))
+}
+
+// TestPasteAttachments tests that pasting an image (as a screenshot) or
+// files (as copied in the Finder) in the editor of a message attaches them,
+// each image as a PNG file of a name of its own, and that text is pasted
+// as text.
+func TestPasteAttachments(t *testing.T) {
+	b, a := newTestApp(t, nil)
+	Settings.Accounts = gmailAccounts(testEmail)
+	file := filepath.Join(t.TempDir(), "notes.txt")
+	require.NoError(t, os.WriteFile(file, []byte("notes"), 0o600))
+	png := []byte("\x89PNG\r\n\x1a\nnot really")
+	var cb *core.Body
+	core.RenderImage(b, core.Locked(b, func() {
+		a.composeMessage = &SendMessage{To: []*gomail.Address{{}}}
+		cb = a.compose("Compose")
+	}), core.Locked(b, func() {
+		core.Locked(cb, func() {
+			var ed *textcore.Editor
+			for w := range cb.AllWidgets() {
+				if e, ok := w.(*textcore.Editor); ok {
+					ed = e
+				}
+			}
+			require.NotNil(t, ed)
+			sm := a.composeMessage
+			paste := func() {
+				ed.HandleEvent(events.NewKey(events.KeyChord, 0, key.CodeV, key.Meta))
+			}
+			clip := ed.Clipboard()
+			clip.Write(mimedata.NewMime("image/png", png))
+			paste()
+			clip.Write(mimedata.NewMime("image/png", png))
+			paste()
+			require.Len(t, sm.Attachments, 2, "the images")
+			assert.Equal(t, "image.png", filepath.Base(string(sm.Attachments[0])))
+			assert.Equal(t, "image-2.png", filepath.Base(string(sm.Attachments[1])), "a name of its own")
+			assert.True(t, a.isForwarded(sm.Attachments[0]), "removed with the message")
+			data, err := os.ReadFile(string(sm.Attachments[0]))
+			require.NoError(t, err)
+			assert.Equal(t, png, data)
+
+			clip.Write(mimedata.NewMime(fileinfo.TextURIList, []byte("file://"+file+"\r\n")))
+			paste()
+			require.Len(t, sm.Attachments, 3, "the file")
+			assert.Equal(t, file, string(sm.Attachments[2]), "as it is")
+
+			clip.Write(mimedata.NewText("hello"))
+			paste()
+			assert.Len(t, sm.Attachments, 3, "not text")
+			assert.Contains(t, ed.Lines.String(), "hello", "pasted as text")
 			cb.Scene.Close()
 		})()
 	}))
