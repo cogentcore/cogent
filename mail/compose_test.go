@@ -322,7 +322,8 @@ func TestComposeQuoteButtons(t *testing.T) {
 }
 
 // TestPasteAttachments tests that pasting an image (as a screenshot) or
-// files (as copied in the Finder) in the editor of a message attaches them,
+// files (as copied in the Finder) in the editor of a message, with the key
+// or the context menu, attaches them,
 // each image as a PNG file of a name of its own, and that text is pasted
 // as text.
 func TestPasteAttachments(t *testing.T) {
@@ -366,9 +367,17 @@ func TestPasteAttachments(t *testing.T) {
 			require.Len(t, sm.Attachments, 3, "the file")
 			assert.Equal(t, file, string(sm.Attachments[2]), "as it is")
 
+			clip.Clear()
+			assert.False(t, ed.PasteAvailable(clip), "nothing to paste")
+			clip.Write(mimedata.NewMime("image/png", png))
+			assert.True(t, ed.PasteAvailable(clip), "an image, which enables Paste in the menu")
+			ed.Paste() // as the Paste of its context menu does
+			require.Len(t, sm.Attachments, 4, "from the menu")
+			assert.Equal(t, "image-3.png", filepath.Base(string(sm.Attachments[3])))
+
 			clip.Write(mimedata.NewText("hello"))
 			paste()
-			assert.Len(t, sm.Attachments, 3, "not text")
+			assert.Len(t, sm.Attachments, 4, "not text")
 			assert.Contains(t, ed.Lines.String(), "hello", "pasted as text")
 			cb.Scene.Close()
 		})()

@@ -23,10 +23,10 @@ import (
 	"time"
 
 	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
-	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
@@ -403,20 +403,19 @@ func (a *App) compose(title string) *core.Body {
 		form.Update()
 		change(e)
 	}, b, ed)
-	// files and images pasted in the editor are attached, as when dropped
-	ed.OnFirst(events.KeyChord, func(e events.Event) {
-		if keymap.Of(e.KeyChord()) != keymap.Paste {
-			return
-		}
-		ok, err := a.pasteAttachments(sm, ed.Clipboard())
+	// files and images pasted in the editor (with the key or its menu)
+	// are attached, as when dropped
+	ed.PasteHandler = func(cb system.Clipboard) bool {
+		ok, err := a.pasteAttachments(sm, cb)
 		if !ok {
-			return
+			return false
 		}
-		e.SetHandled()
 		core.ErrorSnackbar(b, err, "Error attaching pasted files")
 		form.Update()
-		change(e)
-	})
+		change(nil)
+		return true
+	}
+	ed.PasteAvailable = pasteAvailable // as the Paste of its menu
 
 	b.AddBottomBar(func(bar *core.Frame) {
 		// including the attachments of the message replied to or forwarded
@@ -852,14 +851,11 @@ func (a *App) dropAttachments(sm *SendMessage, de *events.DragDrop) (bool, error
 	return true, a.attachFiles(sm, files)
 }
 
-// pasteAttachments attaches the files on the given clipboard (as copied
-// in the Finder) to the given message, as [App.dropAttachments] does, or
-// else an image on it (as a screenshot or an image copied from a web
-// page), as a PNG file (see [App.forwardedDir]), which is removed with the
-// message, returning whether it did. Text on the clipboard is not attached.
-func (a *App) pasteAttachments(sm *SendMessage, cb system.Clipboard) (bool, error) {
+// clipboardAttachments returns the files on the given clipboard (as
+// copied in the Finder), if any, or else an image on it (as a screenshot
+// or an image copied from a web page), which can be attached to a message.
+func clipboardAttachments(cb system.Clipboard) (files []string, img *mimedata.Data) {
 	if md := cb.Read([]string{fileinfo.TextURIList}); len(md) > 0 {
-		var files []string
 		for _, ln := range strings.Split(string(md[0].Data), "\n") {
 			ln = strings.TrimSpace(ln)
 			if ln == "" || strings.HasPrefix(ln, "#") {
@@ -872,15 +868,42 @@ func (a *App) pasteAttachments(sm *SendMessage, cb system.Clipboard) (bool, erro
 			files = append(files, u.Path)
 		}
 		if len(files) > 0 {
-			return true, a.attachFiles(sm, files)
+			return files, nil
 		}
 	}
 	md := cb.Read([]string{"image/png"})
 	if len(md) == 0 || len(md[0].Data) == 0 || !strings.HasPrefix(md[0].Type, "image/") {
+		return nil, nil
+	}
+	return nil, md[0]
+}
+
+// pasteAvailable returns whether there is something on the given clipboard
+// to paste in a message: text, or files or an image, which are attached
+// (see [App.pasteAttachments]).
+func pasteAvailable(cb system.Clipboard) bool {
+	if !cb.IsEmpty() {
+		return true
+	}
+	files, img := clipboardAttachments(cb)
+	return len(files) > 0 || img != nil
+}
+
+// pasteAttachments attaches the files on the given clipboard (as copied
+// in the Finder) to the given message, as [App.dropAttachments] does, or
+// else an image on it (as a screenshot or an image copied from a web
+// page), as a PNG file (see [App.forwardedDir]), which is removed with the
+// message, returning whether it did. Text on the clipboard is not attached.
+func (a *App) pasteAttachments(sm *SendMessage, cb system.Clipboard) (bool, error) {
+	files, img := clipboardAttachments(cb)
+	if len(files) > 0 {
+		return true, a.attachFiles(sm, files)
+	}
+	if img == nil {
 		return false, nil
 	}
 	ext := ".png"
-	if exts, _ := mime.ExtensionsByType(md[0].Type); len(exts) > 0 {
+	if exts, _ := mime.ExtensionsByType(img.Type); len(exts) > 0 {
 		ext = exts[0]
 	}
 	if err := os.MkdirAll(a.forwardedDir(), 0o700); err != nil {
@@ -896,7 +919,7 @@ func (a *App) pasteAttachments(sm *SendMessage, cb system.Clipboard) (bool, erro
 		name = fmt.Sprintf("image-%d%s", i, ext)
 	}
 	fname := filepath.Join(dir, name)
-	if err := os.WriteFile(fname, md[0].Data, 0o600); err != nil {
+	if err := os.WriteFile(fname, img.Data, 0o600); err != nil {
 		return true, err
 	}
 	sm.Attachments = slices.DeleteFunc(sm.Attachments, func(f core.Filename) bool { return f == "" })
