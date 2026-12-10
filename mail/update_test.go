@@ -131,3 +131,26 @@ func TestReadScrollTop(t *testing.T) {
 		assert.True(t, atStart(), "another message: from its top")
 	}))
 }
+
+// TestReadLongLink tests that a message with a long link (as in the footer
+// of a mailing list) is shown within the reading panel, with the link
+// broken to fit, as in other mail programs, rather than widening the
+// message, which then scrolled sideways.
+func TestReadLongLink(t *testing.T) {
+	b, a := newTestApp(t, nil)
+	require.NoError(t, os.MkdirAll(a.messagesDir(testEmail), 0o700))
+	link := "https://groups.example.com/d/msgid/list/" + strings.Repeat("CAA0abcdefghijKLMNOP", 6) + "%40mail.example.com"
+	msg := "From: a@example.com\r\nSubject: link\r\nContent-Type: text/html\r\n\r\n" +
+		`<div dir="ltr">The announcement.</div><p>To view this discussion visit <a href="` + link + `">` + link + `</a>.</p>`
+	require.NoError(t, os.WriteFile(filepath.Join(a.messagesDir(testEmail), "link"), []byte(msg), 0o600))
+	cm := &CacheMessage{key: "link", Filename: "link", Envelope: imap.Envelope{Subject: "link", Date: time.Now()},
+		Labels: []Label{{Name: "INBOX", UID: 1}}, Flags: []imap.Flag{imap.FlagSeen}}
+	a.cache[testEmail] = map[string]*CacheMessage{"link": cm}
+	core.RenderImage(b, core.Locked(b, func() {
+		a.readMessage, a.readSingle = cm, true
+		a.updateReading()
+	}), core.Locked(b, func() {
+		assert.False(t, a.readPanel.HasScroll[math32.X], "not scrolling sideways")
+		assert.LessOrEqual(t, a.readPanel.Geom.Size.Internal.X, a.readPanel.Geom.Size.Actual.Content.X+1, "within the panel")
+	}))
+}
