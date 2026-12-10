@@ -202,8 +202,12 @@ func parseCSVTime(s string) (t time.Time, hasTime bool, err error) {
 // has one (an empty cell or a value that is not of the type has none, so
 // that the field has its default value).
 func (ft FieldTypes) csvValue(col tensor.Tensor, row int) (any, bool) {
-	if !col.IsString() && math.IsNaN(col.Float1D(row)) { // an empty cell
-		return nil, false
+	if !col.IsString() {
+		// an empty cell is read as NaN, which is MinInt64 in an int column
+		// on amd64 (and 0 on arm64)
+		if f := col.Float1D(row); math.IsNaN(f) || (col.DataType() == reflect.Int && col.Int1D(row) == math.MinInt64) {
+			return nil, false
+		}
 	}
 	s := strings.TrimSpace(col.String1D(row))
 	if s == "" {

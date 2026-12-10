@@ -323,6 +323,9 @@ func TestPageVideoMSE(t *testing.T) {
 // rendered while a dialog of the page covers it (as the dialog of a video
 // of pexels.com over the playing videos of its search page), which they
 // would paint over, while it plays, and that they are once it is gone.
+// The dialog is opaque, which covers the video whether or not the scene
+// renders it into its layer: a translucent one in the layer does not
+// (the video is rendered under the layer, see core.WidgetBase.IsInvisible).
 func TestPageVideoCovered(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -330,7 +333,7 @@ func TestPageVideoCovered(t *testing.T) {
 			http.ServeFile(w, r, "testdata/short.mp4")
 		default:
 			io.WriteString(w, `<html><body><video id="v" autoplay muted loop width="320" src="/short.mp4"></video>
-				<div id="dialog" style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5)"><p>dialog</p></div></body></html>`)
+				<div id="dialog" style="position: fixed; inset: 0; background: rgb(0, 0, 0)"><p>dialog</p></div></body></html>`)
 		}
 	}))
 	defer srv.Close()
