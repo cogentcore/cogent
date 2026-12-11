@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"cogentcore.org/cogent/photos"
+	"cogentcore.org/core/content"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 )
@@ -22,6 +23,7 @@ var appIcon string
 
 func main() {
 	core.AppIcon = appIcon
+	content.SetAppHelp(photos.Docs) // the Help of the app menu
 	b := core.NewBody("Cogent Photos")
 	a := photos.NewApp(b)
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {

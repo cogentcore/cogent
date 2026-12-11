@@ -4,8 +4,7 @@
 
 // Package photos implements Cogent Photos, an app for a library of
 // photos, in one directory, named by the dates they were taken, with tags
-// as albums, which a photo can have any number of, as the successor of
-// GoPix.
+// as albums, which a photo can have any number of.
 package photos
 
 import (
@@ -13,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"log/slog"
 	"slices"
 	"strings"
@@ -72,6 +72,12 @@ type App struct {
 
 	// nearby are the tabs of photos nearby others.
 	nearby []*nearbyView
+
+	// fixed is the frame of All, Originals, and Trash, above the tags.
+	fixed *core.Frame
+
+	// tagTabs are the tabs of tags opened with View in new tab.
+	tagTabs []*tagTab
 
 	viewer  *Viewer
 	status  *core.Text
@@ -145,7 +151,6 @@ const (
 
 func (a *App) Init() {
 	a.Frame.Init()
-	Settings.migrateTags()
 	a.shown = cmp.Or(Settings.ShownTag, allKey)
 	a.Styler(func(s *styles.Style) {
 		s.Grow.Set(1, 1)
@@ -167,6 +172,7 @@ func (a *App) Init() {
 				s.Direction = styles.Column
 			})
 			tree.AddChild(w, func(w *core.Frame) { // All and Trash, always there
+				a.fixed = w
 				w.Styler(func(s *styles.Style) {
 					s.Direction = styles.Column
 					s.Gap.Zero()
@@ -202,6 +208,7 @@ func (a *App) Init() {
 				tree.AddChild(w, func(w *core.TextField) {
 					a.search = w
 					w.SetPlaceholder("Search, as kyoto 2017").SetLeadingIcon(icons.Search)
+					w.AddClearButton()
 					w.SetType(core.TextFieldOutlined)
 					w.Styler(func(s *styles.Style) {
 						s.Min.X.Em(10)
@@ -264,6 +271,7 @@ func (a *App) Init() {
 				g := a.newGridIn(fr)
 				a.main, a.grid = g, g
 				a.dropFiles(g, a.shownTag)
+				fr.OnShow(func(e events.Event) { a.tabShown(a.shown) })
 			})
 		})
 		tree.AddChild(w, func(w *Viewer) {
@@ -281,43 +289,20 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 		w.SetFunc(core.SettingsWindow).SetText("").SetIcon(icons.Settings)
 		w.SetTooltip("Settings")
 	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.Rescan).SetIcon(icons.Refresh)
-		withShortcut(w, a.Rescan)
+	tree.Add(p, func(w *core.Button) {
+		w.SetText("File").SetIcon(icons.Folder).SetMenu(a.fileMenu)
+		w.SetTooltip("Import, sync, and back up the photos")
 	})
-	if a.importCancel != nil {
+	if a.importCancel != nil { // on the toolbar while it runs
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.CancelImport).SetIcon(icons.Cancel)
 			withShortcut(w, a.CancelImport)
 		})
-	} else {
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.ImportFromCamera).SetText("Camera").SetIcon(icons.PhotoCamera)
-			withShortcut(w, a.ImportFromCamera)
-		})
 	}
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.ImportTakeout).SetText("Takeout").SetIcon(icons.Inventory)
-		w.SetTooltip("Compare with Google Photos, with an export from Google Takeout, and import the photos not here")
-		withShortcut(w, a.ImportTakeout)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(a.ImportFolder).SetIcon(icons.Download)
-		withShortcut(w, a.ImportFolder)
-	})
 	if a.syncCancel != nil {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.CancelSync).SetIcon(icons.Cancel)
 			withShortcut(w, a.CancelSync)
-		})
-	} else {
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.SyncGoogle).SetText("Sync").SetIcon(icons.Sync).SetTooltip("Add photos from Google Photos, picked there")
-			withShortcut(w, a.SyncGoogle)
-		})
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(a.Backup).SetText("Backup").SetIcon(icons.CloudUpload).SetTooltip("Back up the photos to Google Photos, with an album for each tag")
-			withShortcut(w, a.Backup)
 		})
 	}
 	tree.Add(p, func(w *core.Separator) {})
@@ -333,7 +318,7 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 		w.SetFunc(a.Tag).SetIcon(icons.Label)
 		withShortcut(w, a.Tag)
 	})
-	if strings.HasPrefix(a.shown, "tag:") {
+	if strings.HasPrefix(a.shownKey(), "tag:") {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Untag).SetIcon(icons.LabelOff)
 			withShortcut(w, a.Untag)
@@ -348,7 +333,7 @@ func (a *App) MakeToolbar(p *tree.Plan) {
 		withShortcut(w, a.SaveMetadata)
 	})
 	tree.Add(p, func(w *core.Separator) {})
-	if a.shown == trashKey {
+	if a.shownKey() == trashKey {
 		tree.Add(p, func(w *core.FuncButton) {
 			w.SetFunc(a.Restore).SetIcon(icons.RestoreFromTrash)
 			withShortcut(w, a.Restore)
@@ -386,7 +371,7 @@ func (a *App) updateToolbar() {
 }
 
 // Start opens the library and shows its photos, scanning it for changes
-// in the background, and first importing GoPix if the library is new.
+// in the background.
 func (a *App) Start() {
 	go func() {
 		a.busy.Lock()
@@ -399,11 +384,11 @@ func (a *App) Start() {
 			a.AsyncUnlock()
 			return
 		}
-		if err := lib.removeGoPixThumbs(); err != nil { // before they are shown
-			slog.Error("photos: removing the thumbnails of GoPix", "err", err)
-		}
 		imagecapture.Start() // finding devices takes a moment
+		watchDone := make(chan struct{})
+		go a.watchShown(watchDone)
 		core.TheApp.AddQuitCleanFunc(func() {
+			close(watchDone)
 			a.saveView() // for the next start
 			core.SaveSettings(Settings)
 			lib.Close()
@@ -417,15 +402,7 @@ func (a *App) Start() {
 
 		a.setStatus("Scanning the photos…")
 		progress := a.progress("Scanning")
-		if lib.Len() == 0 && GoPixDir() != "" && !lib.GoPixImported() {
-			a.setStatus("Importing the photos of GoPix…")
-			err = lib.ScanGoPix(GoPixDir(), progress)
-		} else {
-			err = lib.Scan(nil, progress)
-			if err == nil && GoPixDir() != "" {
-				err = lib.ImportGoPixVideos(GoPixDir())
-			}
-		}
+		err = lib.Scan(progress)
 		a.AsyncLock()
 		if err != nil {
 			core.ErrorSnackbar(a, err, "Error scanning the photos")
@@ -434,9 +411,6 @@ func (a *App) Start() {
 		a.refresh()
 		a.AsyncUnlock()
 
-		if err := lib.updateVideoThumbs(); err != nil {
-			slog.Error("photos: updating the thumbnails of videos", "err", err)
-		}
 		lib.MakeThumbs(a.progress("Thumbnails"))
 		a.setStatus("")
 	}()
@@ -479,6 +453,9 @@ func (a *App) refresh() {
 	for _, nv := range a.nearby {
 		nv.update()
 	}
+	for _, tt := range a.tagTabs {
+		tt.update()
+	}
 	a.viewer.SetPhoto(a.grid.CurrentPhoto())
 	a.updateToolbar()
 	a.Update()
@@ -510,15 +487,21 @@ func setGridPhotos(g *Grid, phs []*Photo) {
 
 // shownName returns the name of the tag shown, for its tab.
 func (a *App) shownName() string {
+	return keyName(a.shown)
+}
+
+// keyName returns the name of the tag (or All, Trash, Originals, or a
+// group) with the given key, as for its tab.
+func keyName(key string) string {
 	switch {
-	case a.shown == trashKey:
+	case key == trashKey:
 		return "Trash"
-	case a.shown == originalsKey:
+	case key == originalsKey:
 		return "Originals"
-	case strings.HasPrefix(a.shown, "tag:"):
-		return tagLabel(strings.TrimPrefix(a.shown, "tag:"))
-	case strings.HasPrefix(a.shown, "group:"):
-		return tagLabel(strings.TrimPrefix(a.shown, "group:"))
+	case strings.HasPrefix(key, "tag:"):
+		return tagLabel(strings.TrimPrefix(key, "tag:"))
+	case strings.HasPrefix(key, "group:"):
+		return tagLabel(strings.TrimPrefix(key, "group:"))
 	}
 	return "All"
 }
@@ -565,7 +548,12 @@ func (a *App) newGridIn(tab *core.Frame) *Grid {
 
 // shownPhotos returns the photos of the tag shown, that match the search.
 func (a *App) shownPhotos() []*Photo {
-	key := a.shown
+	return a.photosOf(a.shown)
+}
+
+// photosOf returns the photos of the tag (or All, Trash, Originals, or a
+// group) with the given key, that match the search, in the order shown.
+func (a *App) photosOf(key string) []*Photo {
 	var fun func(ph *Photo) bool
 	switch {
 	case key == trashKey:
@@ -615,6 +603,11 @@ func (a *App) SearchPhotos(search string) {
 
 // showTag shows the photos of the tag row with the given key.
 func (a *App) showTag(key string) {
+	if tt := a.tagTabOf(key); tt != nil { // its own tab
+		a.selectTab(tt.tab)
+		return
+	}
+	a.selectTab(a.mainTab)
 	if key == a.shown {
 		return
 	}
@@ -710,9 +703,15 @@ func (a *App) initTags(w *core.TreeTable) {
 		}
 	}
 	w.OnSelect(func(e events.Event) {
-		if r := a.tagRowAt(w.SelectedIndex); r != nil {
-			a.showTag(r.Key)
+		r := a.tagRowAt(w.SelectedIndex)
+		if r == nil {
+			return
 		}
+		if a.commandHeld() { // Command+click, as in a browser
+			a.ViewInNewTab(r.Key)
+			return
+		}
+		a.showTag(r.Key)
 	})
 	w.Styler(func(s *styles.Style) { // (not as a read-only tree table)
 		s.SetAbilities(true, abilities.Droppable)
@@ -843,10 +842,20 @@ func walkTagRows(rows []*tagRow, fun func(r *tagRow)) {
 // selectShownTag selects the row of the tag shown in the tree of tags,
 // opening the groups it is in if needed.
 func (a *App) selectShownTag() {
+	a.selectTagRow(a.shown)
+}
+
+// selectTagRow selects the row of the tag with the given key in the tree
+// of tags, opening the groups it is in if needed, or none for All, Trash,
+// and Originals, without a Select event.
+func (a *App) selectTagRow(key string) {
+	if a.tags == nil {
+		return
+	}
 	var in []string
-	if tag, ok := strings.CutPrefix(a.shown, "tag:"); ok {
+	if tag, ok := strings.CutPrefix(key, "tag:"); ok {
 		in = tagGroups(tag)
-	} else if group, ok := strings.CutPrefix(a.shown, "group:"); ok {
+	} else if group, ok := strings.CutPrefix(key, "group:"); ok {
 		in = tagGroups(group)
 	}
 	opened := false
@@ -867,7 +876,7 @@ func (a *App) selectShownTag() {
 	a.tags.SelectedIndex = -1
 	a.tags.NeedsRender()
 	for i, r := range *rows {
-		if r.Key == a.shown {
+		if r.Key == key {
 			a.tags.SelectedIndex = i
 			a.tags.ResetSelectedIndexes()
 			a.tags.SelectedIndexes[i] = struct{}{}
@@ -1008,7 +1017,7 @@ func (a *App) fixedButton(p *tree.Plan, key, name string, icon icons.Icon, count
 			s.Min.X.Pw(100) // the width of the sidebar
 			s.Justify.Content = styles.Start
 			s.SetAbilities(true, abilities.Droppable)
-			if a.shown == key {
+			if a.shownKey() == key {
 				s.Background = colors.Scheme.Select.Container
 				s.Font.Weight = rich.Bold
 			}
@@ -1017,12 +1026,46 @@ func (a *App) fixedButton(p *tree.Plan, key, name string, icon icons.Icon, count
 			w.SetText(fmt.Sprintf("%s  %d", name, count()))
 		})
 		w.OnClick(func(e events.Event) {
+			if e.SelectMode() == events.ExtendOne { // Command+click
+				a.ViewInNewTab(key)
+				return
+			}
 			a.showTag(key)
+		})
+		w.AddContextMenu(func(m *core.Scene, pos image.Point) {
+			core.NewButton(m).SetText("View in new tab").SetIcon(icons.Tab).OnClick(func(e events.Event) {
+				a.ViewInNewTab(key)
+			})
 		})
 		w.On(events.Drop, func(e events.Event) {
 			a.dropOn(e, w, key, "")
 		})
 	})
+}
+
+// fileMenu is the File menu of the toolbar: rescanning, importing, and
+// syncing with and backing up to Google Photos, or canceling an import or
+// sync while it runs.
+func (a *App) fileMenu(m *core.Scene, pos image.Point) {
+	actionButton(m, a.Rescan, icons.Refresh)
+	core.NewSeparator(m)
+	if a.importCancel != nil {
+		actionButton(m, a.CancelImport, icons.Cancel)
+	} else {
+		actionButton(m, a.ImportFromCamera, icons.PhotoCamera).SetText("Import from camera")
+	}
+	actionButton(m, a.ImportFolder, icons.Download)
+	actionButton(m, a.ImportTakeout, icons.Inventory).SetText("Compare with Google Takeout").
+		SetTooltip("Compare with Google Photos, with an export from Google Takeout, and import the photos not here")
+	core.NewSeparator(m)
+	if a.syncCancel != nil {
+		actionButton(m, a.CancelSync, icons.Cancel)
+	} else {
+		actionButton(m, a.SyncGoogle, icons.Sync).SetText("Sync from Google Photos").
+			SetTooltip("Add photos from Google Photos, picked there")
+		actionButton(m, a.Backup, icons.CloudUpload).SetText("Backup to Google Photos").
+			SetTooltip("Back up the photos to Google Photos, with an album for each tag")
+	}
 }
 
 // zoomThumbs changes the size of the thumbnails by the given factor.
@@ -1045,4 +1088,61 @@ func (a *App) setThumbSize(size float32) {
 		g.NeedsLayout()
 		g.Defer(func() { g.scrollToIndex(max(g.Current, 0)) })
 	}
+}
+
+// watchShown checks the file of the photo shown every two seconds, until
+// done is closed, for when it is edited in another app, as Preview, so
+// that it and its thumbnail are shown again as edited (see
+// [App.checkChanged]). Only the photo shown is checked, with one stat of
+// its file; the others are found changed by Rescan.
+func (a *App) watchShown(done chan struct{}) {
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		a.AsyncLock()
+		var ph *Photo
+		if a.viewer != nil {
+			ph = a.viewer.Photo
+		}
+		lib := a.lib
+		a.AsyncUnlock()
+		if ph != nil && lib != nil && a.checkChanged(lib, ph) {
+			a.AsyncLock()
+			if a.viewer.Photo == ph {
+				a.viewer.SetPhoto(ph) // the edited image
+			}
+			a.AsyncUnlock()
+		}
+	}
+}
+
+// checkChanged checks whether the file of the given photo was changed
+// since its information was read (see [Library.CheckChanged]), and if so
+// forgets its thumbnails in the grids, so that they are made again. It
+// returns whether it changed. It must be called without the lock.
+func (a *App) checkChanged(lib *Library, ph *Photo) bool {
+	changed, err := lib.CheckChanged(ph)
+	if err != nil {
+		slog.Error("photos: reading a changed photo", "photo", ph.Name, "err", err)
+	}
+	if !changed {
+		return false
+	}
+	a.AsyncLock()
+	defer a.AsyncUnlock()
+	grids := []*Grid{a.main, a.grid}
+	for _, nv := range a.nearby {
+		grids = append(grids, nv.grid)
+	}
+	for _, g := range grids {
+		if g != nil {
+			g.Forget(ph)
+		}
+	}
+	return true
 }

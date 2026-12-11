@@ -6,6 +6,7 @@ package photos
 
 import (
 	"bytes"
+	"cogentcore.org/core/base/imagex/heic"
 	"errors"
 	"image"
 	"io"
@@ -30,8 +31,8 @@ func readRawExif(filename string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	if ext := strings.ToLower(filenameExt(filename)); ext == ".heic" || ext == ".heif" {
-		if raw := heicExif(f); len(raw) > 0 {
+	if heic.IsFile(filename) {
+		if raw := heic.Exif(f); len(raw) > 0 {
 			return trimExifHeader(raw), nil
 		}
 		f.Seek(0, io.SeekStart)

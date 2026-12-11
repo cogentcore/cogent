@@ -57,7 +57,7 @@ func (a *App) Rescan() { //types:add
 	go func() {
 		a.busy.Lock()
 		defer a.busy.Unlock()
-		err := a.lib.Scan(nil, a.progress("Scanning"))
+		err := a.lib.Scan(a.progress("Scanning"))
 		a.AsyncLock()
 		defer a.AsyncUnlock()
 		a.statusText = ""
@@ -153,9 +153,9 @@ func (a *App) Tag() { //types:add
 	}
 	group, name := splitTag(Settings.LastTag) // the one chosen last, at first
 	if Settings.LastTag == "" {
-		if g, ok := strings.CutPrefix(a.shown, "group:"); ok {
+		if g, ok := strings.CutPrefix(a.shownKey(), "group:"); ok {
 			group = g
-		} else if t, ok := strings.CutPrefix(a.shown, "tag:"); ok {
+		} else if t, ok := strings.CutPrefix(a.shownKey(), "tag:"); ok {
 			group, _ = splitTag(t)
 		}
 	}
@@ -277,7 +277,7 @@ func (a *App) tagFields(d *core.Body, group, name string, accept func()) func() 
 
 // Untag removes the tag shown from the selected photos.
 func (a *App) Untag() { //types:add
-	tag, ok := strings.CutPrefix(a.shown, "tag:")
+	tag, ok := strings.CutPrefix(a.shownKey(), "tag:")
 	if !ok {
 		return
 	}
@@ -303,6 +303,38 @@ func (a *App) SetDate(date time.Time, dayIncrement, minuteIncrement int) { //typ
 	}
 	core.ErrorSnackbar(a, errors.Join(errs...))
 	a.refresh()
+}
+
+// Duplicate adds copies of the selected photos to the library, each after
+// its photo, as for editing one while keeping the other, and selects them.
+func (a *App) Duplicate() { //types:add
+	phs := a.selected()
+	if len(phs) == 0 {
+		return
+	}
+	dups, err := a.lib.Duplicate(phs...)
+	core.ErrorSnackbar(a, err)
+	if len(dups) == 0 {
+		return
+	}
+	a.refresh()
+	g := a.grid
+	g.Selected = map[int]bool{}
+	g.Current = -1
+	for i, ph := range g.Photos {
+		if slices.Contains(dups, ph) {
+			g.Selected[i] = true
+			if g.Current < 0 {
+				g.Current = i
+			}
+		}
+	}
+	if g.Current < 0 { // not shown here, as from the trash
+		core.MessageSnackbar(a, fmt.Sprintf("Duplicated %d photos into All", len(dups)))
+		return
+	}
+	g.Send(events.Select)
+	g.NeedsRender()
 }
 
 // Trash moves the selected photos to the trash, where they are deleted
@@ -392,7 +424,7 @@ func (a *App) photoMenu(m *core.Scene, pos image.Point) {
 		a.grid.SelectIndex(idx)
 	}
 	actionButton(m, a.OpenWindow, icons.OpenInFull)
-	if a.shown != allKey || a.searchResults != nil || a.grid != a.main {
+	if a.shownKey() != allKey || a.searchResults != nil {
 		actionButton(m, a.ShowInAll, icons.PhotoLibrary)
 	}
 	if ph := a.grid.CurrentPhoto(); ph != nil && !ph.GPS.IsZero() {
@@ -400,7 +432,7 @@ func (a *App) photoMenu(m *core.Scene, pos image.Point) {
 	}
 	actionButton(m, a.Info, icons.Info)
 	actionButton(m, a.Tag, icons.Label)
-	if strings.HasPrefix(a.shown, "tag:") {
+	if strings.HasPrefix(a.shownKey(), "tag:") {
 		actionButton(m, a.Untag, icons.LabelOff)
 	}
 	actionButton(m, a.SetDate, icons.CalendarMonth)
@@ -409,12 +441,13 @@ func (a *App) photoMenu(m *core.Scene, pos image.Point) {
 	actionButton(m, a.RotateLeft, icons.RotateLeft)
 	actionButton(m, a.RotateRight, icons.RotateRight)
 	core.NewSeparator(m)
-	if a.shown == trashKey {
+	if a.shownKey() == trashKey {
 		actionButton(m, a.Restore, icons.RestoreFromTrash)
 	} else {
 		actionButton(m, a.Trash, icons.Delete)
 	}
 	actionButton(m, a.Open, icons.OpenInNew)
+	actionButton(m, a.Duplicate, icons.ContentCopy)
 	core.NewSeparator(m)
 	actionButton(m, a.BackupSelected, icons.CloudUpload)
 }
@@ -428,6 +461,13 @@ func (a *App) tagMenu(m *core.Scene, pos image.Point) {
 		in = r.group
 	case r != nil && r.tag != "":
 		in, _ = splitTag(r.tag)
+	}
+	if r != nil {
+		core.NewButton(m).SetText("View in new tab").SetIcon(icons.Tab).
+			SetTooltip("Command+click also views it in a new tab").OnClick(func(e events.Event) {
+			a.ViewInNewTab(r.Key)
+		})
+		core.NewSeparator(m)
 	}
 	text := "New group"
 	if in != "" {

@@ -94,6 +94,10 @@ func (dmf *DisplayMessageFrame) Init() {
 		w.Styler(func(s *styles.Style) {
 			s.Direction = styles.Column
 			s.Grow.Set(1, 0)
+			// long words (as links) are broken to fit, as in other mail
+			// programs (as overflow-wrap: anywhere), rather than widening
+			// the message, which then scrolls sideways
+			s.Text.BreakWords = true
 		})
 		w.Updater(func() {
 			if dmf.Message.Filename == "" { // not downloaded yet
@@ -401,6 +405,11 @@ func parseMessage(cm *CacheMessage) (htmls []string, images map[string]*partImag
 			}
 			cm.parsed.attachments = append(cm.parsed.attachments, at)
 		}
+	}
+
+	// the text of the HTML, if there is no plain text, to quote it in a reply
+	if strings.TrimSpace(cm.parsed.plain) == "" && len(htmls) > 0 {
+		cm.parsed.plain = htmlPlainText(strings.Join(htmls, "\n"))
 	}
 
 	// the images that the HTML does not show are attachments, shown after

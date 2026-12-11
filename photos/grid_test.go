@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"cogentcore.org/core/base/iox/imagex"
+	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
@@ -101,6 +101,8 @@ func TestGridMultiSelect(t *testing.T) {
 		a.refresh()
 		b.AsyncUnlock()
 	}, func() {
+		// laid out with the small cells, which can take another render
+		waitFor(t, b, func() bool { return a.grid.cols > 2 })
 		click(2, 0)
 		click(5, cmd)
 		b.AsyncLock()
@@ -173,4 +175,23 @@ func TestGridSelectedShot(t *testing.T) {
 		b.AsyncUnlock()
 	})
 	imagex.Save(img, fn)
+}
+
+// TestImageCache tests that the image cache keeps the images used most
+// recently when it has too many.
+func TestImageCache(t *testing.T) {
+	c := newImageCache(4)
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	for _, n := range []string{"a", "b", "c", "d"} {
+		c.put(n, img, 10, true)
+	}
+	assert.NotNil(t, c.get("a")) // used again, so kept
+	c.put("e", img, 10, false)
+	assert.Equal(t, 2, c.len(), "the newest half")
+	assert.NotNil(t, c.get("a"))
+	assert.NotNil(t, c.get("e"))
+	assert.False(t, c.get("e").sharp)
+	assert.Nil(t, c.get("b"))
+	c.delete("a")
+	assert.Nil(t, c.get("a"))
 }

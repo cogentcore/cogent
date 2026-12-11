@@ -6,6 +6,7 @@ package photos
 
 import (
 	"bytes"
+	"cogentcore.org/core/base/imagex/heic"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -95,7 +96,7 @@ func fileExif(filename string) *Photo {
 // written (see [writeExif]): JPEG files, and HEIC files with the tags in
 // their metadata already.
 func canWriteExif(filename string) bool {
-	return isJPEG(filename) || isHEIC(filename)
+	return isJPEG(filename) || heic.IsFile(filename)
 }
 
 // writeExif writes the date of the given photo, and its orientation with
@@ -117,12 +118,12 @@ func writeExif(ph *Photo, filename string) error {
 	}
 	orient := composeOrient(ph.Orient, ph.Rotation)
 	date := exifDate(ph.DateTaken)
-	heic := isHEIC(filename)
-	out, ok := patchExif(data, heic, date, uint16(orient))
-	if !ok && heic {
+	isHEIC := heic.IsFile(filename)
+	out, ok := patchExif(data, isHEIC, date, uint16(orient))
+	if !ok && isHEIC {
 		return fmt.Errorf("%s: the metadata does not have the orientation and date to change", filepath.Base(filename))
 	}
-	if heic { // and the rotation in the container, which apps use
+	if isHEIC { // and the rotation in the container, which apps use
 		if out, err = setHEIFRotation(out, orient); err != nil {
 			return fmt.Errorf("%s: %w", filepath.Base(filename), err)
 		}
@@ -149,8 +150,8 @@ func writeExif(ph *Photo, filename string) error {
 // given date and orientation in its metadata.
 func replaceChecked(filename string, data []byte, date time.Time, orient Orientations) error {
 	base := filepath.Base(filename)
-	heic := isHEIC(filename)
-	if !heic {
+	isHEIC := heic.IsFile(filename)
+	if !isHEIC {
 		cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			return fmt.Errorf("%s: the written image is not valid: %w", base, err)
@@ -163,9 +164,9 @@ func replaceChecked(filename string, data []byte, date time.Time, orient Orienta
 	if err := os.WriteFile(tmp, data, 0o644); err != nil {
 		return err
 	}
-	if heic {
-		old, _ := heicSize(filename)
-		if sz, err := heicSize(tmp); err != nil || sz != old {
+	if isHEIC {
+		old, _ := heic.Size(filename)
+		if sz, err := heic.Size(tmp); err != nil || sz != old {
 			os.Remove(tmp)
 			return fmt.Errorf("%s: the written image is not the same: %v", base, err)
 		}
@@ -239,13 +240,13 @@ func heicExifSegment(b []byte) (start, end int, ok bool) {
 }
 
 // patchExif changes the dates and the orientation in the EXIF metadata
-// of the given JPEG (or HEIC, if heic) data in place, returning a copy,
+// of the given JPEG (or HEIC, if isHEIC) data in place, returning a copy,
 // if they are all there to change: DateTimeOriginal is needed, and
 // Orientation unless it is upright. The other dates are changed if they
 // are there.
-func patchExif(data []byte, heic bool, date string, orient uint16) ([]byte, bool) {
+func patchExif(data []byte, isHEIC bool, date string, orient uint16) ([]byte, bool) {
 	segment := jpegExifSegment
-	if heic {
+	if isHEIC {
 		segment = heicExifSegment
 	}
 	start, end, ok := segment(data)

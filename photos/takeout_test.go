@@ -8,6 +8,10 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -168,4 +172,84 @@ func TestSameTime(t *testing.T) {
 	assert.False(t, sameTime(local(12, 0, 7), utc), "other seconds")
 	assert.False(t, sameTime(local(12, 7, 0), utc), "not a time zone")
 	assert.False(t, sameTime(local(10, 0, 0).AddDate(0, 0, 1), utc), "another day")
+
+	// videos, whose time there can be that of their end
+	video := &Photo{Ext: ".mp4", DateTaken: local(19, 51, 6), Duration: 28400 * time.Millisecond}
+	end := time.Date(2024, 5, 2, 1, 51, 36, 0, time.UTC) // UTC-6
+	assert.True(t, sameTakeoutTime(video, end), "at its end")
+	assert.True(t, sameTakeoutTime(video, end.Add(-30*time.Second)), "at its start")
+	assert.True(t, sameTakeoutTime(video, end.Add(-31*time.Second-30*time.Second)), "its start here is its end there")
+	assert.False(t, sameTakeoutTime(video, end.Add(6*time.Minute)), "much after it")
+	photo := &Photo{Ext: ".jpg", DateTaken: local(19, 51, 6)}
+	assert.False(t, sameTakeoutTime(photo, end), "a photo is not")
+}
+
+// TestTakeoutBurst tests that a photo of a Takeout export taken a second
+// after another photo here, with another name, as in a burst, is not taken
+// for it, and that one taken in the same second is only if it is the same
+// photo, as converted to JPEG here.
+func TestTakeoutBurst(t *testing.T) {
+	lib := smallLibrary(t, 0)
+	src := t.TempDir()
+	at := time.Date(2019, 6, 28, 13, 43, 37, 0, time.Local)
+	// here: one taken at :38, and a copy, re-encoded, of one taken at :50
+	fn := filepath.Join(src, "here.jpg")
+	writeSmoothJPEG(t, fn, 1, at.Add(time.Second))
+	here, err := lib.importFile(fn, false)
+	require.NoError(t, err)
+	same := filepath.Join(src, "same.jpg")
+	writeSmoothJPEG(t, same, 2, at.Add(13*time.Second))
+	img, err := openImageMax(same, 0)
+	require.NoError(t, err)
+	conv := filepath.Join(src, "converted.jpg")
+	f, err := os.Create(conv)
+	require.NoError(t, err)
+	require.NoError(t, jpeg.Encode(f, img, &jpeg.Options{Quality: 60}))
+	require.NoError(t, f.Close())
+	os.Chtimes(conv, at.Add(13*time.Second), at.Add(13*time.Second))
+	converted, err := lib.importFile(conv, false)
+	require.NoError(t, err)
+
+	root := t.TempDir()
+	year := filepath.Join(root, "Takeout", "Google Photos", "Photos from 2019")
+	require.NoError(t, os.MkdirAll(year, 0o755))
+	// another photo, a second before the one here
+	writeSmoothJPEG(t, filepath.Join(year, "IMG_9665.JPG"), 3, at)
+	writeTakeoutJSON(t, filepath.Join(year, "IMG_9665.JPG.supplemental-metadata.json"), "IMG_9665.JPG", at, "", 0, 0)
+	// the one converted here, with another name
+	b, _ := os.ReadFile(same)
+	require.NoError(t, os.WriteFile(filepath.Join(year, "IMG_9670.JPG"), b, 0o644))
+	writeTakeoutJSON(t, filepath.Join(year, "IMG_9670.JPG.supplemental-metadata.json"), "IMG_9670.JPG", at.Add(13*time.Second), "", 0, 0)
+
+	to, err := readTakeout(root)
+	require.NoError(t, err)
+	defer to.close()
+	res := lib.matchTakeout(to, t.TempDir(), nil)
+	require.Len(t, res.Missing, 1)
+	assert.Equal(t, "IMG_9665.JPG", res.Missing[0].title(), "not the one a second after it")
+	for _, it := range to.items {
+		if it.title() == "IMG_9670.JPG" {
+			assert.Equal(t, converted, it.ph, "the same photo, converted")
+		}
+	}
+	_ = here
+}
+
+// writeSmoothJPEG writes a JPEG file of a smooth image, as of a photo,
+// whose pattern is that of the given seed, with the given date.
+func writeSmoothJPEG(t *testing.T, fn string, seed int, date time.Time) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 320, 240))
+	fx, fy := float64(seed)*0.013+0.01, float64(seed)*0.021+0.015
+	for y := range 240 {
+		for x := range 320 {
+			v := 128 + 60*math.Sin(float64(x)*fx+float64(seed)) + 60*math.Cos(float64(y)*fy)
+			img.Set(x, y, color.RGBA{uint8(v), uint8(255 - v), uint8(v / 2), 255})
+		}
+	}
+	f, err := os.Create(fn)
+	require.NoError(t, err)
+	require.NoError(t, jpeg.Encode(f, img, &jpeg.Options{Quality: 95}))
+	require.NoError(t, f.Close())
+	require.NoError(t, os.Chtimes(fn, date, date))
 }

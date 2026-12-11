@@ -5,6 +5,7 @@
 package photos
 
 import (
+	"cogentcore.org/core/base/imagex/heic"
 	"os"
 	"path/filepath"
 	"testing"
@@ -51,7 +52,7 @@ func TestRotateHEIC(t *testing.T) {
 		require.NoError(t, copyFile(fn, filepath.Join(src, name)))
 		ph := &Photo{}
 		require.NoError(t, ph.readExif(fn))
-		size, err := heicSize(fn)
+		size, err := heic.Size(fn)
 		require.NoError(t, err)
 		start := ph.Orient
 		for i := 1; i <= 4; i++ {
@@ -65,7 +66,7 @@ func TestRotateHEIC(t *testing.T) {
 			fp := &Photo{}
 			require.NoError(t, fp.readExif(fn))
 			assert.Equal(t, ph.Orient, fp.Orient)
-			sz, err := heicSize(fn)
+			sz, err := heic.Size(fn)
 			require.NoError(t, err)
 			assert.Equal(t, size, sz)
 			img, err := openPhoto(fp, fn, 200)

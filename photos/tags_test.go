@@ -80,33 +80,6 @@ func TestGroups(t *testing.T) {
 	assert.Equal(t, []string{"2026", "Family", "Friends"}, lib.Groups(), "the made group moved up too")
 }
 
-// TestMigrateTags tests changing tags of years with an underscore into
-// tags in the groups of the years, once.
-func TestMigrateTags(t *testing.T) {
-	lib := smallLibrary(t, 3)
-	phs := lib.Photos(nil)
-	require.NoError(t, lib.store.setMeta(tagFormatKey, "")) // as before
-	phs[0].Tags = []string{"2017_Kyoto", "Donations", "2017 Not"}
-	require.NoError(t, lib.Save(phs[0]))
-	require.NoError(t, lib.migrateTags())
-	assert.Equal(t, []string{"2017/Kyoto", "Donations", "2017/Not"}, phs[0].Tags)
-	phs[0].Tags = []string{"2018_Later"}
-	require.NoError(t, lib.migrateTags())
-	assert.Equal(t, []string{"2018_Later"}, phs[0].Tags, "only once")
-
-	old := *Settings
-	t.Cleanup(func() { *Settings = old })
-	Settings.ShownTag = "tag:2017_Kyoto"
-	Settings.Views = map[string]TagView{"year:2017": {Current: "x"}, "tag:Donations": {}}
-	Settings.ClosedYears = map[string]bool{"2017": false}
-	Settings.ClosedGroups = nil
-	Settings.migrateTags()
-	assert.Equal(t, "tag:2017/Kyoto", Settings.ShownTag)
-	assert.Equal(t, map[string]TagView{"group:2017": {Current: "x"}, "tag:Donations": {}}, Settings.Views)
-	assert.Equal(t, map[string]bool{"2017": false}, Settings.ClosedGroups)
-	assert.Nil(t, Settings.ClosedYears)
-}
-
 // TestTagTree tests the tree of tags, with groups in groups, and dragging
 // a tag in it onto a group, which moves the tag into it.
 func TestTagTree(t *testing.T) {

@@ -37,6 +37,12 @@ type SettingsData struct { //types:add
 	// also set in its view menu.
 	ListViews ListViews `grow:"1"`
 
+	// SearchScope is where the messages are searched: the mailbox being
+	// shown, all of the mailboxes of the account, or those of all of the
+	// accounts, set with the switches below the search field while
+	// searching. The in: and account: terms of a search override it.
+	SearchScope SearchScopes `display:"-"`
+
 	// FilingAccount is the account whose folders are offered first for
 	// filing messages (Control+O), from any account, as for filing all of
 	// them into the folders of one account. By default it is the account

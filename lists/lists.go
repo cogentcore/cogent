@@ -739,9 +739,19 @@ func (ls *Lists) treeContextMenu(m *core.Scene, tr *core.Tree) {
 	core.NewButton(m).SetText("New group").SetIcon(icons.CreateNewFolder).OnClick(func(e events.Event) {
 		ls.NewList(l, true)
 	})
+	core.NewButton(m).SetText("Open CSV...").SetIcon(icons.Upload).
+		SetTooltip("Make a new list of the items in a CSV file, as saved from a list or a spreadsheet, in this group or after this list").OnClick(func(e events.Event) {
+		ls.promptImportCSV(tr, l)
+	})
 	core.NewButton(m).SetText("Rename").SetIcon(icons.Edit).OnClick(func(e events.Event) {
 		ls.Rename(l)
 	})
+	if !l.IsGroup() {
+		core.NewButton(m).SetText("Save as CSV...").SetIcon(icons.Download).
+			SetTooltip("Save the items of the list to a CSV file, as a table").OnClick(func(e events.Event) {
+			ls.promptExportCSV(tr, l)
+		})
+	}
 	if l == ls.Root {
 		return
 	}
@@ -807,25 +817,33 @@ func (ls *Lists) NewList(at *List, group bool) {
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Make").OnClick(func(e events.Event) {
-			if at == nil {
-				at = ls.Root
-			}
-			if at.IsGroup() {
-				at.AddChild(nl)
-			} else {
-				at.Parent.AsTree().InsertChild(nl, at.IndexInParent()+1)
-			}
-			setUniqueName(nl, name)
-			ls.tree.Resync()
-			if tr := ls.tree.FindSyncNode(nl); tr != nil {
-				tr.SelectEvent(events.SelectOne)
-			}
-			ls.SetCurrent(nl)
-			ls.saveChanges()
-			ls.focusTable()
+			ls.addList(nl, at, name)
 		})
 	})
 	d.RunDialog(ls)
+}
+
+// addList adds the given new list, or group, with the given name (made
+// unique in its group), at the end of the given group, or after the given
+// list (or at the end of the root group if it is nil), and makes it the
+// current list, saving the lists.
+func (ls *Lists) addList(nl, at *List, name string) {
+	if at == nil {
+		at = ls.Root
+	}
+	if at.IsGroup() {
+		at.AddChild(nl)
+	} else {
+		at.Parent.AsTree().InsertChild(nl, at.IndexInParent()+1)
+	}
+	setUniqueName(nl, name)
+	ls.tree.Resync()
+	if tr := ls.tree.FindSyncNode(nl); tr != nil {
+		tr.SelectEvent(events.SelectOne)
+	}
+	ls.SetCurrent(nl)
+	ls.saveChanges()
+	ls.focusTable()
 }
 
 // Rename prompts for a new name for the given list.
@@ -847,7 +865,7 @@ func (ls *Lists) Rename(l *List) {
 
 // MakeToolbar makes the toolbar of the app, which has a settings button
 // on desktop platforms (not in the mobile layout), and the tools for the lists, the items of the
-// current list, the list types, and the syncing, or in the mobile layout
+// current list, the List menu (see [Lists.makeListMenu]), and the syncing, or in the mobile layout
 // only those that are not for the items, which are in the toolbar of the
 // window of the items (see [Lists.openItems]).
 func (ls *Lists) MakeToolbar(p *tree.Plan) {
@@ -863,9 +881,9 @@ func (ls *Lists) MakeToolbar(p *tree.Plan) {
 	ls.makeListTools(p)
 	tree.Add(p, func(w *core.Separator) {})
 	if !ls.Mobile {
-		ls.makeItemTools(p) // which end with Edit type, next to List types
+		ls.makeItemTools(p)
 	}
-	ls.makeTypeTools(p)
+	ls.makeListMenu(p)
 	ls.makeSyncButton(p)
 }
 
@@ -970,32 +988,41 @@ func (ls *Lists) makeItemTools(p *tree.Plan) {
 			ls.Redo()
 		})
 	})
-	tree.Add(p, func(w *core.Separator) {})
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("List settings").SetIcon(icons.Tune).
-			SetTooltip("Edit the settings of the current list: its type, and whether to show the values of the groups of items")
-		w.OnClick(func(e events.Event) {
-			ls.listSettings(w)
-		})
-	})
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Edit type").SetIcon(icons.Edit).
-			SetTooltip("Edit the fields of the type of the current list")
-		w.OnClick(func(e events.Event) {
-			if lt := ls.TypeOf(ls.Current); lt != nil {
-				ls.EditType(lt)
-			}
-		})
-	})
 }
 
-// makeTypeTools adds the tools for the list types to the given plan.
-func (ls *Lists) makeTypeTools(p *tree.Plan) {
+// makeListMenu adds the List menu to the given plan, for the settings and
+// type of the current list, the library of list types, and saving the current list as
+// a CSV file and opening one as a new list.
+func (ls *Lists) makeListMenu(p *tree.Plan) {
 	tree.Add(p, func(w *core.Button) {
-		w.SetText("List types").SetIcon(icons.LibraryBooks).
-			SetTooltip("Edit the library of list types")
-		w.OnClick(func(e events.Event) {
-			ls.EditTypes()
+		w.SetText("List").SetIcon(icons.List).
+			SetTooltip("Edit the settings and type of the current list and the library of list types, and save the current list as a CSV file or open one as a new list")
+		w.SetMenu(func(m *core.Scene, pos image.Point) {
+			cur := ls.Current
+			isList := cur != nil && !cur.IsGroup()
+			core.NewButton(m).SetText("Settings").SetIcon(icons.Tune).SetEnabled(isList).
+				SetTooltip("Edit the settings of the current list: its type, and whether to show the values of the groups of items").OnClick(func(e events.Event) {
+				ls.listSettings(w)
+			})
+			core.NewButton(m).SetText("Edit type").SetIcon(icons.Edit).SetEnabled(isList).
+				SetTooltip("Edit the fields of the type of the current list").OnClick(func(e events.Event) {
+				if lt := ls.TypeOf(cur); lt != nil {
+					ls.EditType(lt)
+				}
+			})
+			core.NewButton(m).SetText("List types").SetIcon(icons.LibraryBooks).
+				SetTooltip("Edit the library of list types").OnClick(func(e events.Event) {
+				ls.EditTypes()
+			})
+			core.NewSeparator(m)
+			core.NewButton(m).SetText("Save as CSV").SetIcon(icons.Download).SetEnabled(isList).
+				SetTooltip("Save the items of the current list to a CSV file, as a table").OnClick(func(e events.Event) {
+				ls.promptExportCSV(w, cur)
+			})
+			core.NewButton(m).SetText("Open CSV").SetIcon(icons.Upload).
+				SetTooltip("Make a new list of the items in a CSV file, as saved from a list or a spreadsheet, in the current group or after the current list").OnClick(func(e events.Event) {
+				ls.promptImportCSV(w, cur)
+			})
 		})
 	})
 }

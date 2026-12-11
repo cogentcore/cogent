@@ -10,7 +10,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/jpeg"
 	"log/slog"
 	"math"
 	"os"
@@ -269,23 +268,7 @@ func makeVideoThumb(ph *Photo, filename, thumbFile string) (image.Image, error) 
 	}
 	img = drawDate(img, ph.DateTaken)
 	img = drawPlayMark(img, ph.Duration, 1)
-	if err := os.MkdirAll(filepath.Dir(thumbFile), 0o755); err != nil {
-		return img, err
-	}
-	tmp := thumbFile + ".tmp"
-	f, err := os.Create(tmp)
-	if err != nil {
-		return img, err
-	}
-	err = jpeg.Encode(f, img, &jpeg.Options{Quality: 85})
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(tmp)
-		return img, err
-	}
-	return img, os.Rename(tmp, thumbFile)
+	return img, saveThumb(img, thumbFile)
 }
 
 // drawPlayMark draws a play mark at the bottom left of the given image,
@@ -341,23 +324,6 @@ func formatLength(d time.Duration) string {
 		return fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
 	}
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
-}
-
-// videoThumbsVersion is the version of the thumbnails of videos, which
-// are made again when it changes (see [Library.updateVideoThumbs]):
-// 2 has the play mark of the right shape.
-const videoThumbsVersion = "2"
-
-// updateVideoThumbs removes the thumbnails of the videos if they are of
-// another version (see [videoThumbsVersion]), for making them again.
-func (lib *Library) updateVideoThumbs() error {
-	if lib.store.meta("videoThumbs") == videoThumbsVersion {
-		return nil
-	}
-	for _, ph := range lib.Photos((*Photo).IsVideo) {
-		os.Remove(lib.thumbFile(ph))
-	}
-	return lib.store.setMeta("videoThumbs", videoThumbsVersion)
 }
 
 // rotationExts are the extensions of the files of videos that have their

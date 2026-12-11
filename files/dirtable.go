@@ -372,7 +372,7 @@ func (dt *DirTable) contextMenu(m *core.Scene, pos image.Point) {
 	core.NewButton(m).SetText("Rename").SetIcon(icons.EditNote).SetEnabled(single).
 		SetTooltip("Rename the selected file").
 		OnClick(func(e events.Event) {
-			core.NewSoloFuncButton(dt).SetFunc(fi.Rename).SetAfterFunc(dt.Update).CallFunc()
+			core.CallRenameFunc(dt, fi.Rename, fi.Name, dt.Update)
 		})
 	core.NewButton(m).SetText("Info").SetIcon(icons.Info).SetEnabled(single).
 		SetTooltip("View information about the selected file").

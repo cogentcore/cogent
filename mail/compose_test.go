@@ -5,13 +5,20 @@
 package mail
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"cogentcore.org/cogent/mail/contacts"
+	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/events/key"
+	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/textcore"
 	gomail "github.com/emersion/go-message/mail"
@@ -65,6 +72,51 @@ func TestComposeTabAndSender(t *testing.T) {
 	}))
 }
 
+// TestComposeAddRecipient tests that clicking the + button of the To
+// field, or the InsertAfter key in an address field, adds an address field,
+// which is focused, to type the address.
+func TestComposeAddRecipient(t *testing.T) {
+	b, a := newTestApp(t, nil)
+	var cb *core.Body
+	var to *core.InlineList
+	core.RenderImage(b, core.Locked(b, func() {
+		a.composeMessage = &SendMessage{To: []*gomail.Address{{Address: "a@example.com"}}}
+		cb = a.compose("Compose")
+	}), core.Locked(b, func() {
+		core.Locked(cb, func() {
+			for w := range cb.AllWidgets() {
+				if il, ok := w.(*core.InlineList); ok && strings.HasPrefix(w.AsTree().Name, "value-To-") {
+					to = il
+				}
+			}
+			require.NotNil(t, to)
+			to.ChildByName("add-button").(*core.Button).Send(events.Click)
+		})()
+	}))
+	focused := func(idx, n int) bool { // the address field of the element
+		cb.AsyncLock()
+		defer cb.AsyncUnlock()
+		w, _ := to.ChildByName("value-" + strconv.Itoa(idx)).(core.Widget)
+		if w == nil || len(a.composeMessage.To) != n {
+			return false
+		}
+		for cw := range w.AsWidget().AllWidgets() {
+			if _, ok := cw.(*AddressTextField); ok {
+				return cw.AsWidget().StateIs(states.Focused)
+			}
+		}
+		return false
+	}
+	require.Eventually(t, func() bool { return focused(1, 2) }, 5*time.Second, 10*time.Millisecond, "the new address field is focused")
+
+	// InsertAfter (Control+O) in it adds another after it, focused
+	rn, code, mods, err := keymap.InsertAfter.Chord().Decode()
+	require.NoError(t, err)
+	cb.Scene.RenderWindow().SystemWindow.Events().KeyChord(rn, code, mods)
+	require.Eventually(t, func() bool { return focused(2, 3) }, 5*time.Second, 10*time.Millisecond, "the address field added by the key is focused")
+	core.Locked(cb, func() { cb.Scene.Close() })()
+}
+
 // TestSwitchSender tests changing the sender of a message being written,
 // which changes its signature and its automatic Bcc.
 func TestSwitchSender(t *testing.T) {
@@ -106,7 +158,7 @@ func TestSenderName(t *testing.T) {
 		assert.Equal(t, "Me", a.senderName(testEmail), "in the messages sent from it")
 		ch := SenderAccount("").Widget().(*core.Chooser)
 		require.Len(t, ch.Items, 1)
-		assert.Equal(t, "Me <me@example.com>", ch.Items[0].Text, "in the chooser")
+		assert.Equal(t, "Me &lt;me@example.com&gt;", ch.Items[0].Text, "in the chooser, escaped as markup, which would drop <address> as a tag")
 
 		sm := &SendMessage{Sender: MessageSender{From: SenderAccount(testEmail)}, To: []*gomail.Address{{Address: "zed@example.com"}}, Subject: "Hi"}
 		require.NoError(t, a.saveDraft(sm))
@@ -204,12 +256,23 @@ func TestSignatureDash(t *testing.T) {
 		sig  SignatureName
 		body string
 	}{
-		{"Thanks", "Hi\n\n" + signatureNamed("Thanks")},
-		{"Short", "Hi\n\nThanks,\n" + sig},
+		{"Thanks", "**Hi**\n\n" + signatureNamed("Thanks")}, // formatted, so in HTML
+		{"Short", "**Hi**\n\nThanks,\n" + sig},
 	} {
 		msg = html(c.sig, c.body)
 		assert.Contains(t, msg, "Thanks,<br>\r\n- Randy", "on a line of its own: %s", c.sig)
 		assert.NotContains(t, msg, "Thanks, - Randy")
+	}
+
+	// without formatting, only as plain text, as written, with quotes
+	for _, body := range []string{"Hi\n\nThanks,\n" + sig, "Hi\n\n> On Monday, Al wrote:\n>\n> Hello\n> > there"} {
+		msg = html("Short", body)
+		assert.NotContains(t, msg, "text/html", body)
+		assert.Contains(t, msg, "Content-Type: text/plain; charset=utf-8", body)
+		assert.Contains(t, msg, strings.ReplaceAll(body, "\n", "\r\n"), body)
+	}
+	for _, body := range []string{"Hi *there*", "Hi\n\n# Title", "a \\* b", "[link](https://x.org)", "Hi `code`"} {
+		assert.Contains(t, html("Short", body), "text/html", "formatted: %s", body)
 	}
 }
 
@@ -253,6 +316,69 @@ func TestComposeQuoteButtons(t *testing.T) {
 			assert.True(t, strings.HasPrefix(ed.Lines.String(), "> Hello"), ed.Lines.String())
 			dec.Send(events.Click)
 			assert.True(t, strings.HasPrefix(ed.Lines.String(), "Hello"), ed.Lines.String())
+			cb.Scene.Close()
+		})()
+	}))
+}
+
+// TestPasteAttachments tests that pasting an image (as a screenshot) or
+// files (as copied in the Finder) in the editor of a message, with the key
+// or the context menu, attaches them,
+// each image as a PNG file of a name of its own, and that text is pasted
+// as text.
+func TestPasteAttachments(t *testing.T) {
+	b, a := newTestApp(t, nil)
+	Settings.Accounts = gmailAccounts(testEmail)
+	file := filepath.Join(t.TempDir(), "notes.txt")
+	require.NoError(t, os.WriteFile(file, []byte("notes"), 0o600))
+	png := []byte("\x89PNG\r\n\x1a\nnot really")
+	var cb *core.Body
+	core.RenderImage(b, core.Locked(b, func() {
+		a.composeMessage = &SendMessage{To: []*gomail.Address{{}}}
+		cb = a.compose("Compose")
+	}), core.Locked(b, func() {
+		core.Locked(cb, func() {
+			var ed *textcore.Editor
+			for w := range cb.AllWidgets() {
+				if e, ok := w.(*textcore.Editor); ok {
+					ed = e
+				}
+			}
+			require.NotNil(t, ed)
+			sm := a.composeMessage
+			paste := func() {
+				ed.HandleEvent(events.NewKey(events.KeyChord, 0, key.CodeV, key.Meta))
+			}
+			clip := ed.Clipboard()
+			clip.Write(mimedata.NewMime("image/png", png))
+			paste()
+			clip.Write(mimedata.NewMime("image/png", png))
+			paste()
+			require.Len(t, sm.Attachments, 2, "the images")
+			assert.Equal(t, "image.png", filepath.Base(string(sm.Attachments[0])))
+			assert.Equal(t, "image-2.png", filepath.Base(string(sm.Attachments[1])), "a name of its own")
+			assert.True(t, a.isForwarded(sm.Attachments[0]), "removed with the message")
+			data, err := os.ReadFile(string(sm.Attachments[0]))
+			require.NoError(t, err)
+			assert.Equal(t, png, data)
+
+			clip.Write(mimedata.NewMime(fileinfo.TextURIList, []byte("file://"+file+"\r\n")))
+			paste()
+			require.Len(t, sm.Attachments, 3, "the file")
+			assert.Equal(t, file, string(sm.Attachments[2]), "as it is")
+
+			clip.Clear()
+			assert.False(t, ed.PasteAvailable(clip), "nothing to paste")
+			clip.Write(mimedata.NewMime("image/png", png))
+			assert.True(t, ed.PasteAvailable(clip), "an image, which enables Paste in the menu")
+			ed.Paste() // as the Paste of its context menu does
+			require.Len(t, sm.Attachments, 4, "from the menu")
+			assert.Equal(t, "image-3.png", filepath.Base(string(sm.Attachments[3])))
+
+			clip.Write(mimedata.NewText("hello"))
+			paste()
+			assert.Len(t, sm.Attachments, 4, "not text")
+			assert.Contains(t, ed.Lines.String(), "hello", "pasted as text")
 			cb.Scene.Close()
 		})()
 	}))

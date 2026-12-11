@@ -471,7 +471,8 @@ func TestFileDialogTyping(t *testing.T) {
 			}
 		}
 		require.NotNil(t, tf)
-		assert.Equal(t, "Family", tf.Text())
+		// not tf.Text(), which ends editing, clearing the selection
+		assert.Equal(t, "Family", string(tf.TextRunes()))
 	}), func() {
 		b.Scene.RenderWindow().SystemWindow.Events().KeyChord('W', key.CodeW, 0)
 	}, core.Locked(b, func() {

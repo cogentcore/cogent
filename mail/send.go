@@ -10,26 +10,33 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
+	"mime"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
+	"cogentcore.org/core/system"
 	"cogentcore.org/core/text/textcore"
 	"cogentcore.org/core/tree"
 	"github.com/emersion/go-message/mail"
 	"github.com/emersion/go-smtp"
-	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 // SendMessage represents the data necessary for the user to send a message.
@@ -163,7 +170,8 @@ func (sa SenderAccount) Widget() core.Value {
 		if theApp != nil { // with its name, as Name <address>
 			text = addressText(&mail.Address{Name: theApp.senderName(account), Address: account})
 		}
-		ch.Items = append(ch.Items, core.ChooserItem{Value: SenderAccount(account), Text: text})
+		// the text is markup: escaped, so that <address> is not taken as a tag
+		ch.Items = append(ch.Items, core.ChooserItem{Value: SenderAccount(account), Text: html.EscapeString(text)})
 	}
 	return ch
 }
@@ -395,6 +403,19 @@ func (a *App) compose(title string) *core.Body {
 		form.Update()
 		change(e)
 	}, b, ed)
+	// files and images pasted in the editor (with the key or its menu)
+	// are attached, as when dropped
+	ed.PasteHandler = func(cb system.Clipboard) bool {
+		ok, err := a.pasteAttachments(sm, cb)
+		if !ok {
+			return false
+		}
+		core.ErrorSnackbar(b, err, "Error attaching pasted files")
+		form.Update()
+		change(nil)
+		return true
+	}
+	ed.PasteAvailable = pasteAvailable // as the Paste of its menu
 
 	b.AddBottomBar(func(bar *core.Frame) {
 		// including the attachments of the message replied to or forwarded
@@ -572,33 +593,20 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	iw, err := mw.CreateInline()
-	if err != nil {
-		return nil, err
-	}
-	var ph mail.InlineHeader
-	ph.SetContentType("text/plain", nil)
-	pw, err := iw.CreatePart(ph)
-	if err != nil {
-		return nil, err
-	}
-	pw.Write([]byte(d.Body))
-	if err := pw.Close(); err != nil {
-		return nil, err
-	}
-	var hh mail.InlineHeader
-	hh.SetContentType("text/html", nil)
-	hw, err := iw.CreatePart(hh)
-	if err != nil {
-		return nil, err
-	}
-	if err := goldmark.Convert([]byte(htmlMarkdown(d)), hw); err != nil {
-		return nil, err
-	}
-	if err := hw.Close(); err != nil {
-		return nil, err
-	}
-	if err := iw.Close(); err != nil {
+	utf8 := map[string]string{"charset": "utf-8"}
+	md := htmlMarkdown(d)
+	if plainMarkdown(md) && !markdownEscape.MatchString(d.Body) { // only plain text, as written
+		var ph mail.InlineHeader
+		ph.SetContentType("text/plain", utf8)
+		pw, err := mw.CreateSingleInline(ph)
+		if err != nil {
+			return nil, err
+		}
+		pw.Write([]byte(d.Body))
+		if err := pw.Close(); err != nil {
+			return nil, err
+		}
+	} else if err := writeAlternatives(mw, d.Body, md); err != nil {
 		return nil, err
 	}
 
@@ -639,6 +647,66 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 	}
 	return b.Bytes(), nil
 }
+
+// writeAlternatives writes the given plain text of a message, and the HTML
+// of the given markdown of it, as alternatives, to the given writer.
+func writeAlternatives(mw *mail.Writer, plain, md string) error {
+	utf8 := map[string]string{"charset": "utf-8"}
+	iw, err := mw.CreateInline()
+	if err != nil {
+		return err
+	}
+	var ph mail.InlineHeader
+	ph.SetContentType("text/plain", utf8)
+	pw, err := iw.CreatePart(ph)
+	if err != nil {
+		return err
+	}
+	pw.Write([]byte(plain))
+	if err := pw.Close(); err != nil {
+		return err
+	}
+	var hh mail.InlineHeader
+	hh.SetContentType("text/html", utf8)
+	hw, err := iw.CreatePart(hh)
+	if err != nil {
+		return err
+	}
+	if err := mailMarkdown.Convert([]byte(md), hw); err != nil {
+		return err
+	}
+	if err := hw.Close(); err != nil {
+		return err
+	}
+	return iw.Close()
+}
+
+// plainMarkdown returns whether the given markdown of the text of a
+// message has no formatting, so that it is sent as plain text, without
+// HTML: only paragraphs of text, with line breaks, and quotes of them, as
+// of the message that it replies to, with "> " in front of their lines,
+// as in plain text.
+func plainMarkdown(md string) bool {
+	src := []byte(md)
+	doc := mailMarkdown.Parser().Parse(text.NewReader(src))
+	plain := true
+	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		switch n.(type) {
+		case *ast.Document, *ast.Paragraph, *ast.Blockquote, *ast.TextBlock, *ast.Text:
+		default:
+			plain = false
+		}
+		if !plain {
+			return ast.WalkStop, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	return plain
+}
+
+// markdownEscape matches a backslash escape of markdown, as `\*`, which is
+// formatting, as the backslash is not shown.
+var markdownEscape = regexp.MustCompile(`\\[!-/:-@[-` + "`" + `{-~]`)
 
 // nonEmpty returns the given addresses without the empty ones,
 // as of new fields that are not filled in.
@@ -780,6 +848,90 @@ func (a *App) dropAttachments(sm *SendMessage, de *events.DragDrop) (bool, error
 	if len(files) == 0 {
 		return false, nil
 	}
+	return true, a.attachFiles(sm, files)
+}
+
+// clipboardAttachments returns the files on the given clipboard (as
+// copied in the Finder), if any, or else an image on it (as a screenshot
+// or an image copied from a web page), which can be attached to a message.
+func clipboardAttachments(cb system.Clipboard) (files []string, img *mimedata.Data) {
+	if md := cb.Read([]string{fileinfo.TextURIList}); len(md) > 0 {
+		for _, ln := range strings.Split(string(md[0].Data), "\n") {
+			ln = strings.TrimSpace(ln)
+			if ln == "" || strings.HasPrefix(ln, "#") {
+				continue
+			}
+			u, err := url.Parse(ln)
+			if err != nil || u.Scheme != "file" || u.Path == "" {
+				continue
+			}
+			files = append(files, u.Path)
+		}
+		if len(files) > 0 {
+			return files, nil
+		}
+	}
+	md := cb.Read([]string{"image/png"})
+	if len(md) == 0 || len(md[0].Data) == 0 || !strings.HasPrefix(md[0].Type, "image/") {
+		return nil, nil
+	}
+	return nil, md[0]
+}
+
+// pasteAvailable returns whether there is something on the given clipboard
+// to paste in a message: text, or files or an image, which are attached
+// (see [App.pasteAttachments]).
+func pasteAvailable(cb system.Clipboard) bool {
+	if !cb.IsEmpty() {
+		return true
+	}
+	files, img := clipboardAttachments(cb)
+	return len(files) > 0 || img != nil
+}
+
+// pasteAttachments attaches the files on the given clipboard (as copied
+// in the Finder) to the given message, as [App.dropAttachments] does, or
+// else an image on it (as a screenshot or an image copied from a web
+// page), as a PNG file (see [App.forwardedDir]), which is removed with the
+// message, returning whether it did. Text on the clipboard is not attached.
+func (a *App) pasteAttachments(sm *SendMessage, cb system.Clipboard) (bool, error) {
+	files, img := clipboardAttachments(cb)
+	if len(files) > 0 {
+		return true, a.attachFiles(sm, files)
+	}
+	if img == nil {
+		return false, nil
+	}
+	ext := ".png"
+	if exts, _ := mime.ExtensionsByType(img.Type); len(exts) > 0 {
+		ext = exts[0]
+	}
+	if err := os.MkdirAll(a.forwardedDir(), 0o700); err != nil {
+		return true, err
+	}
+	dir, err := os.MkdirTemp(a.forwardedDir(), "")
+	if err != nil {
+		return true, err
+	}
+	// a name not used by the other attachments, as each pasted image is
+	name := "image" + ext
+	for i := 2; slices.ContainsFunc(sm.Attachments, func(f core.Filename) bool { return filepath.Base(string(f)) == name }); i++ {
+		name = fmt.Sprintf("image-%d%s", i, ext)
+	}
+	fname := filepath.Join(dir, name)
+	if err := os.WriteFile(fname, img.Data, 0o600); err != nil {
+		return true, err
+	}
+	sm.Attachments = slices.DeleteFunc(sm.Attachments, func(f core.Filename) bool { return f == "" })
+	sm.Attachments = append(sm.Attachments, core.Filename(fname))
+	return true, nil
+}
+
+// attachFiles attaches the given files to the given message: the
+// attachments of other messages, which are in temporary files (see
+// [attachmentsDir]), as copies (see [App.forwardedDir]), which are
+// removed with it, and other files as they are.
+func (a *App) attachFiles(sm *SendMessage, files []string) error {
 	sm.Attachments = slices.DeleteFunc(sm.Attachments, func(f core.Filename) bool { return f == "" })
 	for _, f := range files {
 		if attachmentsDir == "" || !strings.HasPrefix(f, attachmentsDir+string(filepath.Separator)) {
@@ -788,20 +940,20 @@ func (a *App) dropAttachments(sm *SendMessage, de *events.DragDrop) (bool, error
 		}
 		data, err := os.ReadFile(f)
 		if err != nil {
-			return true, err
+			return err
 		}
 		if err := os.MkdirAll(a.forwardedDir(), 0o700); err != nil {
-			return true, err
+			return err
 		}
 		dir, err := os.MkdirTemp(a.forwardedDir(), "")
 		if err != nil {
-			return true, err
+			return err
 		}
 		fname := filepath.Join(dir, filepath.Base(f))
 		if err := os.WriteFile(fname, data, 0o600); err != nil {
-			return true, err
+			return err
 		}
 		sm.Attachments = append(sm.Attachments, core.Filename(fname))
 	}
-	return true, nil
+	return nil
 }

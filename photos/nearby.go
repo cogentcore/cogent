@@ -46,9 +46,9 @@ func (lib *Library) PhotosNear(loc GPSCoord, radius float64, newest bool) []*Pho
 	return phs
 }
 
-// The radius of nearby photos is from 0.1 to 50 km, on a log scale.
+// The radius of nearby photos is from 10 m to 50 km, on a log scale.
 const (
-	nearbyMinRadius     = 0.1
+	nearbyMinRadius     = 0.01 // 10 m, about the accuracy of the GPS of phones
 	nearbyMaxRadius     = 50
 	nearbyDefaultRadius = 1
 )

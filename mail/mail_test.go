@@ -225,6 +225,8 @@ func TestApp(t *testing.T) {
 		assert.Equal(t, "Alice, You (2)", row.From)
 		require.Len(t, row.Children, 2)
 		assert.Equal(t, "Re: Hello", row.Children[0].Subject, "the newest first")
+		assert.Equal(t, "To: Alice, Bob", row.Children[0].From, "sent by the user: its recipients")
+		assert.Equal(t, "Alice", row.Children[1].From)
 		assert.Equal(t, a.rowAt(0), row)
 		assert.Nil(t, a.rowAt(1), "closed")
 
@@ -1278,7 +1280,7 @@ func TestGmailSync(t *testing.T) {
 		a.AsyncUnlock()
 		require.NotNil(t, cm)
 		assert.NotEmpty(t, cm.Filename, "downloaded")
-		keys, err := a.searches[you].search(`subject:"`+cm.Subject+`"`, 10)
+		keys, err := a.searches[you].search(`subject:"`+cm.Subject+`"`, 10, nil)
 		require.NoError(t, err)
 		assert.Contains(t, keys, cm.key, "indexed")
 
@@ -1311,7 +1313,7 @@ func TestGmailSync(t *testing.T) {
 		a.AsyncUnlock()
 		_, err = os.Stat(file)
 		assert.Error(t, err, "its file is removed")
-		keys, err = a.searches[you].search(`subject:"`+cm.Subject+`"`, 10)
+		keys, err = a.searches[you].search(`subject:"`+cm.Subject+`"`, 10, nil)
 		require.NoError(t, err)
 		assert.NotContains(t, keys, cm.key)
 		stored, err := a.stores[you].load()
@@ -1373,7 +1375,15 @@ func TestSearchMessages(t *testing.T) {
 			assert.False(t, r.conversation, "each message on its own")
 			assert.Contains(t, r.From, "Carol", r.Subject)
 		}
-		assert.Greater(t, len(a.listRows), inbox/2, "in all of the mailboxes")
+		for _, cm := range a.listCache {
+			assert.True(t, a.hasLabelIn(you, cm, "INBOX"), "in the inbox: %s", cm.Subject)
+		}
+		inInbox := len(a.listRows)
+		Settings.SearchScope = ScopeAccount
+		a.SearchMessages("from:carol")
+		assert.Greater(t, len(a.listRows), inInbox, "in all of the mailboxes")
+		assert.Equal(t, "Search: "+you, a.searchScope.title(a))
+		Settings.SearchScope = ScopeMailbox
 		a.SearchMessages(`"go-nuts" -proposal`)
 		require.NotEmpty(t, a.listRows)
 		for _, r := range a.listRows {
@@ -1385,8 +1395,79 @@ func TestSearchMessages(t *testing.T) {
 		assert.Len(t, a.listRows, inbox, "the mailbox again")
 		a.SearchMessages("from:carol")
 		a.showMailbox(you, "Family")
-		assert.Nil(t, a.searchResults, "another mailbox ends the search")
-		assert.Equal(t, "", a.searchField.Text())
+		require.NotNil(t, a.searchResults, "the search goes on in another mailbox")
+		assert.Equal(t, "from:carol", a.searchField.Text())
+		assert.Equal(t, "Search: Family", a.searchScope.title(a))
+		for _, cm := range a.listCache {
+			assert.True(t, a.hasLabelIn(you, cm, "Family"), "in Family: %s", cm.Subject)
+		}
+	}))
+}
+
+// TestSearchScopes tests the scopes of searches: the mailbox shown, where
+// the Trash is searched only in the Trash, the account, without its Trash,
+// and the in: and account: terms.
+func TestSearchScopes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	old := *Settings
+	t.Cleanup(func() { *Settings = old })
+	t.Cleanup(core.TrackWindows())
+	b := core.NewBody()
+	a := NewApp(b)
+	require.NoError(t, a.StartTesting(TestingOptions{Seed: 1}))
+	t.Cleanup(a.testServer.Close)
+	t.Cleanup(a.closeStores)
+	you := Settings.Accounts[0].Email
+	core.RenderImage(b, func() {
+		for {
+			a.syncMore = false
+			require.NoError(t, a.syncAccount(you))
+			if !a.syncMore {
+				break
+			}
+		}
+	}, core.Locked(b, func() {
+		trash := a.trash[you]
+		require.NotEmpty(t, trash)
+		a.showMailbox(you, "INBOX")
+		a.SearchMessages("from:carol")
+		require.NotEmpty(t, a.listCache)
+		trashed := a.listCache[0]
+		if a.pendingLabels == nil {
+			a.pendingLabels = map[*CacheMessage][]string{}
+		}
+		a.pendingLabels[trashed] = []string{trash} // as when it is deleted
+		subject := `subject:"` + trashed.Subject + `"`
+		found := func(search string) bool {
+			t.Helper()
+			a.SearchMessages(search)
+			require.NotNil(t, a.searchResults, search)
+			return slices.Contains(a.listCache, trashed)
+		}
+		assert.False(t, found(subject), "not in the inbox now")
+		for _, scope := range []SearchScopes{ScopeAccount, ScopeEverywhere} {
+			Settings.SearchScope = scope
+			assert.False(t, found(subject), "not in the Trash: %v", scope)
+			assert.True(t, found(subject+" in:trash"), "in:trash: %v", scope)
+			assert.True(t, found(subject+" in:anywhere"), "in:anywhere: %v", scope)
+		}
+		Settings.SearchScope = ScopeMailbox
+		assert.True(t, found(subject+" in:Trash"))
+		assert.Equal(t, "Search: Trash in "+you, a.searchScope.title(a))
+		assert.False(t, found(subject+" in:inbox"))
+		a.showMailbox(you, trash)
+		assert.True(t, found(subject), "in the Trash")
+		assert.Equal(t, "Search: Trash", a.searchScope.title(a))
+		for _, cm := range a.listCache {
+			assert.True(t, a.isTrashed(you, cm), "only in the Trash: %s", cm.Subject)
+		}
+		assert.True(t, found(subject+" account:"+you[:3]))
+		assert.False(t, found(subject+" account:nosuchaccount"))
+		assert.Equal(t, "Search: Trash in no account nosuchaccount", a.searchScope.title(a))
+		a.showMailbox(you, "INBOX")
+		assert.False(t, found(subject), "the search runs in the inbox again")
+		a.SearchMessages("in:trash")
+		assert.Equal(t, []*CacheMessage{trashed}, a.listCache, "only in: lists the mailbox")
 	}))
 }
 
@@ -1799,4 +1880,63 @@ func TestReferencesWithoutBrackets(t *testing.T) {
 	require.NoError(t, dmf.displayMessageContents(core.NewFrame(b)))
 	assert.Equal(t, "Sounds good.\r\n", cm.parsed.plain, "shown")
 	assert.Equal(t, []string{"7A63-DB38@example.com", "b@example.com"}, cm.parsed.references)
+}
+
+// TestSearchFoundMessage tests reading a message found by a search of all
+// of the accounts, in another account's Sent, which stays read after the
+// syncs (it was gone after the next one, not being in the account shown),
+// with the actions in its account, and that ending a search shows the
+// message read: in the mailbox shown if it is there, or else in a mailbox
+// of its own.
+func TestSearchFoundMessage(t *testing.T) {
+	b, a := newTestingApp(t)
+	you, other := Settings.Accounts[0].Email, Settings.Accounts[1].Email
+	t.Cleanup(func() { Settings.SearchScope = ScopeMailbox })
+	var sent string
+	core.RenderImage(b, func() {
+		syncAll(t, a)
+		sent = a.specialUse[other][imap.MailboxAttrSent]
+		require.NotEmpty(t, sent)
+		msg := "From: " + other + "\r\nTo: zed@example.com\r\nSubject: Zebrafish notes\r\nDate: " + time.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <zebra@example.com>\r\nContent-Type: text/plain\r\n\r\nAbout zebrafish.\r\n"
+		require.NoError(t, a.testServer.Append(other, []string{sent}, []byte(msg), []imap.Flag{imap.FlagSeen}, time.Now()))
+		syncAll(t, a)
+	}, core.Locked(b, func() {
+		a.showMailbox(you, "INBOX")
+		Settings.SearchScope = ScopeEverywhere
+		a.SearchMessages("zebrafish")
+		require.Len(t, a.listRows, 1)
+		a.list.SelectIndexEvent(0, events.SelectOne)
+		require.NotNil(t, a.readMessage)
+		assert.Equal(t, other, a.currentEmail, "the actions are in its account")
+		assert.Equal(t, you, a.shownEmail(), "the account shown")
+	}), func() {
+		syncAll(t, a)
+		a.AsyncLock()
+		a.updateMail()
+		a.AsyncUnlock()
+	}, core.Locked(b, func() {
+		found := a.readMessage
+		require.NotNil(t, found, "still read after the sync")
+		a.SearchMessages("")
+		assert.Equal(t, other, a.currentEmail, "in its account")
+		assert.Equal(t, sent, a.showLabel, "in its Sent, as it is not in the inbox shown")
+		assert.Equal(t, found, a.readMessage, "selected")
+		assert.Empty(t, a.searchEmail)
+
+		// a message in the mailbox shown is selected there
+		a.showMailbox(you, "INBOX")
+		Settings.SearchScope = ScopeMailbox
+		require.Greater(t, len(a.listRows), 3)
+		a.SearchMessages("from:carol")
+		require.Greater(t, len(a.listRows), 1)
+		a.list.SelectIndexEvent(1, events.SelectOne)
+		found = a.readMessage
+		require.NotNil(t, found)
+		a.SearchMessages("")
+		assert.Equal(t, you, a.currentEmail)
+		assert.Equal(t, "INBOX", a.showLabel)
+		require.Len(t, a.selectedRows, 1)
+		assert.Contains(t, rowMessages(a.selectedRows[0]), found, "its row, or that of its conversation")
+		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex))
+	}))
 }

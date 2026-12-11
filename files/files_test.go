@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"cogentcore.org/core/base/fileinfo/apps"
-	"cogentcore.org/core/base/iox/imagex"
+	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/base/iox/tomlx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"

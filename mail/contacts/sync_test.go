@@ -117,6 +117,77 @@ func TestSync(t *testing.T) {
 	assert.Equal(t, SyncResult{}, res)
 }
 
+// TestSyncOrder tests that the order of the email addresses of a contact
+// changed here is kept, with the first one marked as preferred on the
+// server, when the server lists them in another order, as Google Contacts
+// lists its primary address first.
+func TestSyncOrder(t *testing.T) {
+	srv := carddavtest.New()
+	t.Cleanup(srv.Close)
+	emails := func(card vcard.Card) []string {
+		var res []string
+		for _, f := range card[vcard.FieldEmail] {
+			res = append(res, f.Value+" "+strings.Join(f.Params.Types(), ","))
+		}
+		return res
+	}
+	serverCard := func(name string, first, second *vcard.Field) vcard.Card {
+		card := vcard.Card{}
+		card.SetValue(vcard.FieldVersion, "3.0")
+		card.SetValue(vcard.FieldUID, "y")
+		card.SetValue(vcard.FieldFormattedName, name)
+		card.Add(vcard.FieldEmail, first)
+		card.Add(vcard.FieldEmail, second)
+		return card
+	}
+	home := func() *vcard.Field {
+		return &vcard.Field{Value: "yuko@home.test", Params: vcard.Params{vcard.ParamType: {"INTERNET", "HOME"}}}
+	}
+	work := func() *vcard.Field {
+		return &vcard.Field{Value: "yuko@work.test", Params: vcard.Params{vcard.ParamType: {"INTERNET", "WORK"}}}
+	}
+	srv.PutCard("y", serverCard("Yuko", home(), work()))
+
+	s, err := Open(t.TempDir())
+	require.NoError(t, err)
+	acct, err := NewAccount("me@x.test", http.DefaultClient, srv.URL, "")
+	require.NoError(t, err)
+	ctx := context.Background()
+	sync := func() SyncResult {
+		t.Helper()
+		res, err := s.Sync(ctx, acct)
+		require.NoError(t, err)
+		return res
+	}
+	assert.Equal(t, SyncResult{Added: 1}, sync())
+	y := s.byUID("y")
+	assert.Equal(t, "yuko@home.test", y.Email())
+
+	// reordered here: uploaded with the first one preferred
+	y.Emails[0], y.Emails[1] = y.Emails[1], y.Emails[0]
+	require.NoError(t, s.Save(y))
+	assert.Equal(t, SyncResult{Uploaded: 1}, sync())
+	assert.Equal(t, []string{"yuko@work.test work,pref", "yuko@home.test home"}, emails(srv.Card("y")))
+
+	// listed in its own order by the server: kept here
+	srv.PutCard("y", serverCard("Yuko", home(), work()))
+	assert.Equal(t, SyncResult{}, sync(), "only reordered there")
+	assert.Same(t, y, s.byUID("y"), "the same contact")
+	assert.Equal(t, "yuko@work.test", y.Email())
+	s2, err := Open(s.Dir)
+	require.NoError(t, err)
+	assert.Equal(t, "yuko@work.test", s2.byUID("y").Email(), "saved")
+	assert.Equal(t, SyncResult{}, sync(), "nothing new")
+
+	// a preferred one from the server is first
+	pref := home()
+	pref.Params.Add(vcard.ParamType, "pref")
+	srv.PutCard("y", serverCard("Yuko M", work(), pref))
+	assert.Equal(t, SyncResult{Changed: 1}, sync(), "changed there")
+	assert.Equal(t, "Yuko M", s.byUID("y").Name)
+	assert.Equal(t, "yuko@home.test", s.byUID("y").Email(), "the preferred one")
+}
+
 // TestSyncError tests that the error of a sync has the message of the
 // error response of the server, as Google says what is wrong in it.
 func TestSyncError(t *testing.T) {

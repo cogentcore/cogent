@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,7 +190,6 @@ func (lib *Library) samePhoto(ph *Photo, base string, fileSize int64) bool {
 // if none are.
 func (lib *Library) newOnDevice(dev device, name string, files []*imagecapture.File) *deviceImport {
 	di := &deviceImport{dev: dev, name: name}
-	lib.forgetDroppedImports(name)
 	imported := lib.store.imported()
 	skip := burstSkipped(files)
 	di.bursts = len(skip)
@@ -388,53 +386,6 @@ func (lib *Library) newOnDevice(dev device, name string, files []*imagecapture.F
 		}
 	}
 	return di
-}
-
-// importedDropped is the key in the meta of the store of whether the
-// records of the photos of devices that were dropped as the same as
-// others taken in the same second, as those of bursts, were forgotten
-// (see [Library.forgetDroppedImports]).
-const importedDropped = "importedDroppedForgotten"
-
-// forgetDroppedImports forgets, once, that the photos of the given device
-// were imported, of those that are not here, as they were dropped as the
-// same as others taken in the same second with the same size, as those of
-// bursts, before they were told apart by their names and file sizes (see
-// [Library.samePhoto]): those not here taken in the same second as others
-// here from the device, so that they are imported again.
-func (lib *Library) forgetDroppedImports(device string) {
-	if lib.store.meta(importedDropped) != "" {
-		return
-	}
-	lib.mu.RLock()
-	names := map[string]bool{} // the names of the files and the seconds of the photos here
-	seconds := map[string]bool{}
-	for _, ph := range lib.photos {
-		sec := ph.DateTaken.Format(DateFileFormat)
-		seconds[sec] = true
-		names[strings.ToUpper(ph.OrigName)+"|"+sec] = true
-	}
-	lib.mu.RUnlock()
-	var forget []string
-	for k := range lib.store.imported() {
-		p := strings.Split(k, "|")
-		if len(p) != 4 || p[0] != device || !isImageFile(p[1]) {
-			continue
-		}
-		var unix int64
-		fmt.Sscan(p[3], &unix)
-		base, _ := splitExt(p[1])
-		sec := noZone(time.Unix(unix, 0)).Format(DateFileFormat)
-		if _, ok := editedNumber(base); !ok && seconds[sec] && !names[strings.ToUpper(base)+"|"+sec] {
-			forget = append(forget, k)
-		}
-	}
-	if err := lib.store.removeImported(forget...); err != nil {
-		slog.Error("photos: forgetting the photos dropped in imports", "err", err)
-		return
-	}
-	slog.Info("photos: forgot the photos dropped in imports", "n", len(forget))
-	lib.store.setMeta(importedDropped, time.Now().Format(time.RFC3339))
 }
 
 // importDevice downloads the new files of the given import and adds them

@@ -14,6 +14,7 @@ import (
 	"image"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -451,6 +452,29 @@ func sameTime(local, t time.Time) bool {
 	return r <= time.Second || r >= 15*time.Minute-time.Second
 }
 
+// sameTakeoutTime returns whether the given photo here, of the same name
+// or file as one of a Takeout export taken at the given time, was taken at
+// that time (see [sameTime]), or, for a video, about then: the time of a
+// video can be that of its start here and of its end there, or the other
+// way around, so they can differ by its length, or by up to
+// [takeoutVideoSlack] if it is not known.
+func sameTakeoutTime(ph *Photo, t time.Time) bool {
+	if !ph.IsVideo() {
+		return sameTime(ph.DateTaken, t)
+	}
+	slack := max(ph.Duration+2*time.Second, takeoutVideoSlack)
+	d := t.UTC().Sub(ph.DateTaken)
+	if d.Abs() > 14*time.Hour+slack {
+		return false
+	}
+	r := ((d % (15 * time.Minute)) + 15*time.Minute) % (15 * time.Minute) // after a whole time zone
+	return r <= slack || r >= 15*time.Minute-slack
+}
+
+// takeoutVideoSlack is how much the times of a video here and in a Takeout
+// export can differ, at least (see [sameTakeoutTime]).
+const takeoutVideoSlack = 5 * time.Minute
+
 // takeoutMaxCopy is the size of the largest video of a Takeout export
 // copied to read its date in its metadata, when it is not found here by
 // its name (see [Library.matchTakeoutFile]).
@@ -488,13 +512,22 @@ func (lib *Library) matchTakeout(to *takeout, tmp string, progress ScanProgress)
 	lib.mu.RLock()
 	byName := map[string][]*Photo{}
 	bySecond := map[int64][]*Photo{}
+	files := map[*Photo]string{}
 	for _, ph := range lib.photos {
 		n := takeoutName(ph.OrigName)
 		byName[n] = append(byName[n], ph)
 		s := ph.DateTaken.Unix()
 		bySecond[s] = append(bySecond[s], ph)
+		files[ph] = lib.PhotoFile(ph)
 	}
 	lib.mu.RUnlock()
+	// the photos here by the sizes of their files
+	bySize := map[int64][]*Photo{}
+	for ph, f := range files {
+		if st, err := os.Stat(f); err == nil {
+			bySize[st.Size()] = append(bySize[st.Size()], ph)
+		}
+	}
 	for i, it := range to.items {
 		if progress != nil && i%50 == 0 {
 			progress(i, len(to.items))
@@ -505,11 +538,8 @@ func (lib *Library) matchTakeout(to *takeout, tmp string, progress ScanProgress)
 			names = append(names, fn)
 		}
 		for _, n := range names {
-			if t.IsZero() {
-				break // by the metadata of its file, below
-			}
 			for _, ph := range byName[n] {
-				if ph.IsVideo() == it.isVideo() && sameTime(ph.DateTaken, t) {
+				if ph.IsVideo() == it.isVideo() && (t.IsZero() || sameTakeoutTime(ph, t)) {
 					if it.ph == nil || (it.ph.IsOriginal && !ph.IsOriginal) {
 						it.ph = ph // the edited photo, in All, before its original
 					}
@@ -517,6 +547,14 @@ func (lib *Library) matchTakeout(to *takeout, tmp string, progress ScanProgress)
 			}
 			if it.ph != nil {
 				break
+			}
+		}
+		if it.ph == nil && !t.IsZero() { // the same file, named otherwise here
+			for _, ph := range bySize[it.file.size()] {
+				if ph.IsVideo() == it.isVideo() && sameTakeoutTime(ph, t) {
+					it.ph = ph
+					break
+				}
 			}
 		}
 		if it.ph == nil { // by its metadata, as named otherwise here
@@ -555,6 +593,7 @@ func (lib *Library) matchTakeoutFile(it *takeoutItem, tmp string, bySecond map[i
 		return nil
 	}
 	portrait := ph.DisplaySize().Y > ph.DisplaySize().X
+	var sig []float64 // of its image, when needed
 	for _, s := range []int64{0, -1, 1} {
 		for _, other := range bySecond[ph.DateTaken.Unix()+s] {
 			if other.IsVideo() != ph.IsVideo() {
@@ -563,10 +602,107 @@ func (lib *Library) matchTakeoutFile(it *takeoutItem, tmp string, bySecond map[i
 			if !ph.IsVideo() && ph.Size != (image.Point{}) && other.Size != (image.Point{}) && (other.DisplaySize().Y > other.DisplaySize().X) != portrait {
 				continue
 			}
-			return other
+			if lib.sameTakeoutPhoto(it, fn, ph, other, s, &sig) {
+				return other
+			}
 		}
 	}
 	return nil
+}
+
+// takeoutSameMax is the largest difference of the images of a photo of a
+// Takeout export and a photo here taken at the same time (see
+// [imageSignature]) for which they are the same photo: the same photo, as
+// converted to JPEG here, differs by up to about 0.03, and photos taken a
+// second apart, as in bursts, by 0.05 or more.
+const takeoutSameMax = 0.04
+
+// sameTakeoutPhoto returns whether the photo of the given item of a Takeout
+// export, copied to the given file, with the given information from it, is
+// the given photo here, which was taken at the same time, give or take the
+// given number of seconds, with another name: their files have the same
+// size, or their images look the same (see [takeoutSameMax]), as photos
+// taken a second apart, as in bursts, or in the same second, are not the
+// same. Videos must be taken in the same second, with the same length.
+// Edited versions are of the photo here. sig is the signature of the image
+// of the item, made when needed.
+func (lib *Library) sameTakeoutPhoto(it *takeoutItem, file string, ph, other *Photo, offset int64, sig *[]float64) bool {
+	if _, ok := editedOf(strings.TrimSuffix(it.file.name, path.Ext(it.file.name))); ok || strings.Contains(it.file.name, "-EDIT.") {
+		return true
+	}
+	lib.mu.RLock()
+	ofile, orient, rotation, dur := lib.PhotoFile(other), other.Orient, other.Rotation, other.Duration
+	lib.mu.RUnlock()
+	if a, err := os.Stat(file); err == nil {
+		if b, err := os.Stat(ofile); err == nil && a.Size() == b.Size() {
+			return true
+		}
+	}
+	if ph.IsVideo() {
+		return offset == 0 && (ph.Duration == 0 || dur == 0 || (ph.Duration-dur).Abs() <= time.Second)
+	}
+	if *sig == nil {
+		img, err := openImageMax(file, 256)
+		if err != nil {
+			return false
+		}
+		*sig = imageSignature(orientImage(img, ph.Orient, ph.Rotation))
+	}
+	img, err := openImageMax(ofile, 256)
+	if err != nil {
+		return false
+	}
+	return signatureDifference(*sig, imageSignature(orientImage(img, orient, rotation))) <= takeoutSameMax
+}
+
+// imageSignature returns the given image as 64 by 48 gray values (48 by 64
+// for a portrait one), from 0 to 1, for telling whether two images are of
+// the same photo (see [signatureDifference]).
+func imageSignature(img image.Image) []float64 {
+	b := img.Bounds()
+	w, h := 64, 48
+	if b.Dy() > b.Dx() {
+		w, h = 48, 64
+	}
+	res := make([]float64, w*h)
+	for y := range h {
+		y0, y1 := b.Min.Y+y*b.Dy()/h, b.Min.Y+(y+1)*b.Dy()/h
+		for x := range w {
+			x0, x1 := b.Min.X+x*b.Dx()/w, b.Min.X+(x+1)*b.Dx()/w
+			var sum float64
+			n := 0
+			for yy := y0; yy < max(y1, y0+1); yy++ {
+				for xx := x0; xx < max(x1, x0+1); xx++ {
+					r, g, bb, _ := img.At(xx, yy).RGBA()
+					sum += 0.3*float64(r) + 0.59*float64(g) + 0.11*float64(bb)
+					n++
+				}
+			}
+			res[y*w+x] = sum / float64(n) / 65535
+		}
+	}
+	return res
+}
+
+// signatureDifference returns the mean difference of the given image
+// signatures (see [imageSignature]), after removing their mean brightness,
+// or 1 if they are of different shapes.
+func signatureDifference(a, b []float64) float64 {
+	if len(a) != len(b) || len(a) == 0 {
+		return 1
+	}
+	var ma, mb float64
+	for i := range a {
+		ma += a[i]
+		mb += b[i]
+	}
+	ma /= float64(len(a))
+	mb /= float64(len(b))
+	var d float64
+	for i := range a {
+		d += math.Abs((a[i] - ma) - (b[i] - mb))
+	}
+	return d / float64(len(a))
 }
 
 // importTakeout imports the photos and videos of the given export that are

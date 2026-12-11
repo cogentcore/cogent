@@ -12,7 +12,7 @@ Cogent Lists runs on macOS, Windows, Linux, iOS, Android, and the web. On phones
 ## Lists and groups
 
 * Use **New list** and **New group** in the toolbar to make a list or a group of lists, in the current group or after the current list. A new list has the type of the current list.
-* The context menu of a list (right click, or long press) has **Rename**, **Duplicate**, **Delete**, **Copy**, **Cut**, and **Paste**. Drag lists to move them, into groups or between them.
+* The context menu of a list (right click, or long press) has **New list**, **New group**, **Open CSV...**, **Rename**, **Save as CSV...**, **Duplicate**, **Delete**, **Copy**, **Cut**, and **Paste**. Drag lists to move them, into groups or between them.
 * Click a list to show its items.
 
 ## Items
@@ -35,7 +35,7 @@ The **Search** field above the items shows only the items that match what you ty
 
 ## List types
 
-**List settings** sets the type of the current list, and whether the items with items in them, such as categories, show only their first field. **Edit type** edits the fields of the type of the current list, and **List types** edits the library of types: drag the fields or types by their index to reorder them. A new list has the type of the current list, or the first type when no list is current. The standard types are Todo, Shopping, Project, Reading, and Simple.
+In the **List** menu at the end of the toolbar, **Settings** sets the type of the current list, and whether the items with items in them, such as categories, show only their first field; **Edit type** edits the fields of the type of the current list, and **List types** edits the library of types: drag the fields or types by their index to reorder them. A new list has the type of the current list, or the first type when no list is current. The standard types are Todo, Shopping, Project, Reading, and Simple.
 
 Each field has:
 
@@ -48,6 +48,13 @@ Each field has:
 * **Flags**: **Detail** for a field that is only in the form of an item, which its edit button opens, as for notes; **Remind** for a date field whose dates have reminders, as for Due.
 
 A list type also has its own **Reminders** times (see below).
+
+## CSV files
+
+The **List** menu (and the context menu of a list) also has:
+
+* **Save as CSV** saves the items of the current list to a CSV file, as a data table that Cogent Lab and spreadsheets can open: a column for each field (including the detail fields), with a row for each item, in the order of the list. If items are in categories, the first column, In, has the categories that each item is in, as `Produce / Fruit`. The headers have a mark for the type of each column, as in `$Task` for text, `^Done` for a check, `|Priority` for an integer, and `#Hours` for a number, so that it opens as the same table.
+* **Open CSV** makes a new list of the items in a CSV file, named for the file, in the current group or after the current list. A file saved from a list opens as a list of its type, with its categories. For another file, as from a spreadsheet, the columns are the fields of a list type if they have the same names, and otherwise they become the fields of a new type, named for the file: numbers, whole numbers, true or false (or yes or no), dates, dates and times, durations (as `1h30m`), or text, by the values in each column. Files ending in `.tsv` are tab separated.
 
 ## Reminders
 

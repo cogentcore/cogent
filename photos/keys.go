@@ -194,6 +194,7 @@ var standardKeys = map[string]keymap.Functions{
 	"OpenWindow":  keymap.Enter,
 	"FocusSearch": keymap.Find,
 	"GoToDate":    keymap.Jump,
+	"Duplicate":   keymap.Duplicate,
 }
 
 // actionName returns the name of the given method of the app, as Tag.
@@ -277,7 +278,7 @@ func (a *App) appKeys(e events.Event) {
 	case keymap.Delete, keymap.Backspace:
 		if a.grid.StateIs(states.Focused) || a.viewer.StateIs(states.Focused) {
 			e.SetHandled()
-			if a.shown == trashKey {
+			if a.shownKey() == trashKey {
 				return
 			}
 			a.Trash()
@@ -285,6 +286,11 @@ func (a *App) appKeys(e events.Event) {
 	case keymap.Jump:
 		e.SetHandled()
 		a.GoToDate()
+	case keymap.Duplicate:
+		if !a.typing() {
+			e.SetHandled()
+			a.Duplicate()
+		}
 	case keymap.ZoomIn:
 		e.SetHandled()
 		a.zoomThumbs(1.25)

@@ -7,6 +7,7 @@ package photos
 import (
 	"bytes"
 	"cmp"
+	"cogentcore.org/core/base/imagex/heic"
 	"errors"
 	"fmt"
 	"image"
@@ -91,12 +92,6 @@ func OpenLibrary(dir string) (*Library, error) {
 		lib.store.Close()
 		return nil, err
 	}
-	if err := lib.migrateTags(); err != nil {
-		slog.Error("photos: tags in groups", "err", err)
-	}
-	if err := lib.fixWrongLives(); err != nil {
-		slog.Error("photos: the videos taken as those of Live Photos", "err", err)
-	}
 	return lib, nil
 }
 
@@ -165,51 +160,6 @@ func (lib *Library) addLive(ph *Photo, filename string) error {
 		return err
 	}
 	return lib.store.put(ph)
-}
-
-// livesCheckedKey is the key in the meta of the store of whether the
-// videos of Live Photos were checked (see [Library.fixWrongLives]).
-const livesCheckedKey = "livesChecked"
-
-// fixWrongLives moves the videos taken as those of Live Photos that are
-// not (see [isLiveVideo]), as other videos with the names of their photos,
-// into All, as videos, once: before they were told apart by their dates
-// and lengths.
-func (lib *Library) fixWrongLives() error {
-	if lib.store.meta(livesCheckedKey) != "" {
-		return nil
-	}
-	var wrong []*Photo
-	lib.mu.RLock()
-	for _, ph := range lib.photos {
-		if ph.LiveExt == "" {
-			continue
-		}
-		v := &Photo{}
-		if err := v.readExif(lib.LiveFile(ph)); err == nil && !isLiveVideo(v, ph) {
-			wrong = append(wrong, ph)
-		}
-	}
-	lib.mu.RUnlock()
-	var errs []error
-	for _, ph := range wrong {
-		lib.mu.Lock()
-		file := lib.LiveFile(ph)
-		ph.LiveExt = ""
-		errs = append(errs, lib.store.put(ph))
-		lib.mu.Unlock()
-		v, err := lib.importFile(file, true)
-		if err != nil && !errors.Is(err, errAlready) {
-			errs = append(errs, err)
-			continue
-		}
-		slog.Info("photos: a video taken as that of a Live Photo is a video", "photo", ph.Name, "video", v.Name)
-		errs = append(errs, lib.Save(v))
-	}
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-	return lib.store.setMeta(livesCheckedKey, time.Now().Format(time.RFC3339))
 }
 
 // thumbFile returns the file of the thumbnail of the given photo.
@@ -363,9 +313,8 @@ type ScanProgress func(done, total int)
 // Scan updates the information about the photos from their files: new
 // files in All are added (and renamed by their dates), the information of
 // changed files is read again, and photos whose files are gone are
-// removed. The information of new files is from the given old
-// information, as from GoPix, by their names, if they are in it.
-func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
+// removed.
+func (lib *Library) Scan(progress ScanProgress) error {
 	lib.purgeTrash()
 	ents, err := os.ReadDir(filepath.Join(lib.Dir, allDir))
 	if err != nil {
@@ -390,15 +339,7 @@ func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
 			}
 			continue
 		}
-		ph := &Photo{Name: name, Ext: ext, OrigName: name}
-		if o, ok := old[name]; ok {
-			*ph = *o
-			ph.Name, ph.Ext, ph.OrigName = name, ext, name
-			if date, n, ok := parseName(name); ok { // as set in GoPix
-				ph.DateTaken, ph.Number, ph.DateSet = date, n, true
-			}
-		}
-		adding = append(adding, ph)
+		adding = append(adding, &Photo{Name: name, Ext: ext, OrigName: name})
 	}
 	var gone []string
 	for name, ph := range lib.photos {
@@ -408,11 +349,7 @@ func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
 	}
 	lib.mu.RUnlock()
 
-	for _, ph := range adding {
-		if ph.FileMod.IsZero() { // not from the old information
-			todo = append(todo, ph)
-		}
-	}
+	todo = append(todo, adding...)
 	todo = append(todo, changed...)
 	total := len(todo) + len(adding)
 	done := 0
@@ -430,7 +367,7 @@ func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
 	file := func(ph *Photo) string { return filepath.Join(lib.Dir, allDir, ph.Filename()) }
 	parallel(todo, func(ph *Photo) {
 		if date, n, ok := parseName(ph.Name); ok && !ph.DateSet {
-			// named by its date here or in GoPix, which can be set there
+			// named by its date, as here, which can be set
 			ph.DateTaken, ph.Number, ph.DateSet = date, n, true
 		}
 		if err := ph.readExif(file(ph)); err != nil {
@@ -469,31 +406,9 @@ func (lib *Library) Scan(old map[string]*Photo, progress ScanProgress) error {
 		step(1)
 	}
 	save = append(save, changed...)
-	// those named with the wrong prefix, as videos named img_ before
-	renamed := map[string]*Photo{}
-	for name, ph := range lib.photos {
-		if _, _, ok := parseName(name); ok && !strings.HasPrefix(name, ph.namePrefix()+"_") {
-			if err := lib.renameByDate(ph, nil); err != nil {
-				slog.Error("photos: renaming by date", "photo", name, "err", err)
-				continue
-			}
-			renamed[name] = ph
-		}
-	}
 	lib.mu.Unlock()
 	if err := lib.store.put(save...); err != nil {
 		return err
-	}
-	if len(renamed) > 0 {
-		if err := lib.store.renameAll(renamed); err != nil {
-			return err
-		}
-		var old []string
-		for name, ph := range renamed {
-			old = append(old, name)
-			save = append(save, ph)
-		}
-		lib.search.remove(old...)
 	}
 	if lib.search.count() < lib.Len()/2 { // a new index: all of them
 		return lib.search.add(lib.Photos(nil)...)
@@ -530,7 +445,7 @@ func (lib *Library) SetDate(ph *Photo, date time.Time) error {
 	err := lib.renameByDate(ph, nil)
 	if err == nil && canWriteExif(ph.Filename()) {
 		err = lib.writeExif(ph)
-		if err != nil && isHEIC(ph.Filename()) { // as one without a date
+		if err != nil && heic.IsFile(ph.Filename()) { // as one without a date
 			slog.Info("photos: the date could not be written", "err", err)
 			err = nil
 		}
@@ -571,7 +486,7 @@ func (lib *Library) Rotate(ph *Photo, degrees int) error {
 	var err error
 	if canWriteExif(ph.Filename()) { // into its orientation
 		err = writeExif(ph, lib.PhotoFile(ph))
-		if err != nil && isHEIC(ph.Filename()) { // rotated here only
+		if err != nil && heic.IsFile(ph.Filename()) { // rotated here only
 			slog.Info("photos: the orientation could not be written", "err", err)
 			err = nil
 		}
@@ -613,12 +528,12 @@ func (lib *Library) WriteMetadata(phs []*Photo, convert bool, progress ScanProgr
 		case canWriteExif(file):
 			ph.Ext = strings.ToLower(ph.Ext)
 			werr = lib.writeExif(ph)
-			if werr != nil && isHEIC(file) { // without the tags to change
+			if werr != nil && heic.IsFile(file) { // without the tags to change
 				skipped++
 				lib.mu.Unlock()
 				continue
 			}
-		case convert && !isHEIC(file):
+		case convert && !heic.IsFile(file):
 			werr = lib.convertToJPEG(ph)
 		default:
 			skipped++
@@ -938,6 +853,67 @@ func (lib *Library) importFile(filename string, move bool) (*Photo, error) {
 	return ph, nil
 }
 
+// CheckChanged checks whether the file of the given photo was changed since
+// its information was read, as when it was edited in another app, and if
+// so reads its size and orientation again (and length, of a video), with
+// its new modification time, so that its thumbnail is made again, and saves
+// it. It returns whether it changed.
+func (lib *Library) CheckChanged(ph *Photo) (bool, error) {
+	lib.mu.RLock()
+	file, mod := lib.PhotoFile(ph), ph.FileMod
+	lib.mu.RUnlock()
+	st, err := os.Stat(file)
+	if err != nil || st.ModTime().Equal(mod) {
+		return false, nil // (a file gone is found by Scan)
+	}
+	fresh := &Photo{Name: ph.Name, Ext: ph.Ext}
+	if err := fresh.readExif(file); err != nil {
+		return false, err
+	}
+	lib.mu.Lock()
+	ph.FileMod, ph.Size, ph.Orient = fresh.FileMod, fresh.Size, fresh.Orient
+	if ph.IsVideo() {
+		ph.Duration = fresh.Duration
+	}
+	lib.mu.Unlock()
+	return true, lib.Save(ph)
+}
+
+// Duplicate adds copies of the given photos to the library, as for editing
+// one while keeping the other, named by their dates with the next free
+// numbers, so that each is shown after its photo, with its tags,
+// description, place, and rotation, and its thumbnail. The copies are in
+// All, also of photos in the trash or in Originals, without the videos of
+// Live Photos, and not backed up yet.
+func (lib *Library) Duplicate(phs ...*Photo) ([]*Photo, error) {
+	var dups []*Photo
+	var errs []error
+	lib.mu.Lock()
+	for _, ph := range phs {
+		d := *ph
+		d.Tags = slices.Clone(ph.Tags)
+		d.Trashed = time.Time{}
+		d.IsOriginal = false
+		d.Original, d.LiveExt, d.GoogleID = "", "", ""
+		d.Backups = nil
+		d.Name, d.Number = lib.uniqueName(&d, ph.Number+1, nil)
+		to := lib.PhotoFile(&d)
+		if err := copyFile(to, lib.PhotoFile(ph)); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if st, err := os.Stat(to); err == nil {
+			d.FileMod = st.ModTime()
+		}
+		copyFile(lib.thumbFile(&d), lib.thumbFile(ph)) // made again if not
+		lib.photos[d.Name] = &d
+		dups = append(dups, &d)
+	}
+	lib.mu.Unlock()
+	errs = append(errs, lib.Save(dups...))
+	return dups, errors.Join(errs...)
+}
+
 // copyFile copies the file from to the file to, with its modification time.
 func copyFile(to, from string) error {
 	in, err := os.Open(from)
@@ -1009,40 +985,6 @@ func (lib *Library) RenameTag(old, tag string) error {
 		}
 		return t
 	}))
-}
-
-// goPixThumbsKey is the key in the meta of the store of whether the
-// thumbnails copied from GoPix were removed (see [Library.removeGoPixThumbs]).
-const goPixThumbsKey = "goPixThumbsRemoved"
-
-// removeGoPixThumbs removes the thumbnails that were copied from those of
-// GoPix, once, for making them again, as GoPix drew the dates on them in
-// other sizes and fonts over time, so that all of the dates are the same.
-// The copies are those with the same size as the GoPix thumbnail of the
-// original file name of the photo.
-func (lib *Library) removeGoPixThumbs() error {
-	if lib.store.meta(goPixThumbsKey) != "" {
-		return nil
-	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return err
-	}
-	dir := filepath.Join(cache, "GoPix", "thumbs")
-	for _, ph := range lib.Photos(nil) {
-		if ph.OrigName == "" || ph.IsVideo() {
-			continue
-		}
-		gs, err := os.Stat(filepath.Join(dir, ph.OrigName+".jpg"))
-		if err != nil {
-			continue
-		}
-		tf := lib.thumbFile(ph)
-		if ts, err := os.Stat(tf); err == nil && ts.Size() == gs.Size() {
-			os.Remove(tf)
-		}
-	}
-	return lib.store.setMeta(goPixThumbsKey, time.Now().Format(time.RFC3339))
 }
 
 // Thumb returns the thumbnail of the given photo, making it if needed.

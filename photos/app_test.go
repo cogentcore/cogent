@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"cogentcore.org/core/base/iox/imagex"
+	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/math32"
@@ -61,7 +61,7 @@ func TestAppShot(t *testing.T) {
 		require.NoError(t, err)
 		lib.ThumbDir = filepath.Join(t.TempDir(), "thumbs") // not the real ones
 		if lib.Len() == 0 {
-			require.NoError(t, lib.Scan(nil, nil))
+			require.NoError(t, lib.Scan(nil))
 		}
 		b.AsyncLock()
 		a.lib = lib
@@ -124,7 +124,7 @@ func smallLibrary(t *testing.T, n int) *Library {
 	lib, err := OpenLibrary(dir)
 	require.NoError(t, err)
 	lib.ThumbDir = filepath.Join(dir, "thumbs")
-	require.NoError(t, lib.Scan(nil, nil))
+	require.NoError(t, lib.Scan(nil))
 	t.Cleanup(func() { lib.Close() })
 	return lib
 }

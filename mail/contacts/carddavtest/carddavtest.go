@@ -50,6 +50,12 @@ func (s *Server) Put(uid, name, email string) {
 	(*backend)(s).PutAddressObject(context.Background(), AddressBook+uid+".vcf", card, nil)
 }
 
+// PutCard puts the given card with the given UID in the address book,
+// as if it were changed on the server.
+func (s *Server) PutCard(uid string, card vcard.Card) {
+	(*backend)(s).PutAddressObject(context.Background(), AddressBook+uid+".vcf", card, nil)
+}
+
 // Delete deletes the card with the given UID, as if on the server.
 func (s *Server) Delete(uid string) {
 	s.mu.Lock()

@@ -245,6 +245,51 @@ func TestTrashedNotElsewhere(t *testing.T) {
 	}))
 }
 
+// TestDraftsOnlyInDrafts tests that a draft is only shown in the Drafts,
+// like a trashed message: not in the conversation in the inbox of the
+// message that it replies to, as it was, nor in a search of the account.
+func TestDraftsOnlyInDrafts(t *testing.T) {
+	b, a := newTestingApp(t)
+	you := Settings.Accounts[0].Email
+	find := func(subject string) *CacheMessage {
+		for _, cm := range a.listCache {
+			for _, m := range append([]*CacheMessage{cm}, cm.replies...) {
+				if m.Subject == subject {
+					return cm
+				}
+			}
+		}
+		return nil
+	}
+	core.RenderImage(b, func() {
+		syncAll(t, a)
+		drafts := a.draftsLabel(you)
+		first := "From: zed@example.com\r\nTo: " + you + "\r\nSubject: Qualia\r\nDate: " + time.Now().Add(-time.Hour).Format(time.RFC1123Z) + "\r\nMessage-ID: <qualia@example.com>\r\nContent-Type: text/plain\r\n\r\nHi.\r\n"
+		draft := "From: " + you + "\r\nTo: zed@example.com\r\nSubject: Re: Qualia\r\nDate: " + time.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <qualia2@example.com>\r\nIn-Reply-To: <qualia@example.com>\r\nReferences: <qualia@example.com>\r\nContent-Type: text/plain\r\n\r\nA draft.\r\n"
+		require.NoError(t, a.testServer.Append(you, []string{"INBOX"}, []byte(first), nil, time.Now().Add(-time.Minute)))
+		require.NoError(t, a.testServer.Append(you, []string{drafts}, []byte(draft), nil, time.Now()))
+		syncAll(t, a)
+	}, core.Locked(b, func() {
+		drafts := a.draftsLabel(you)
+		a.showMailbox(you, "INBOX")
+		cm := find("Qualia")
+		require.NotNil(t, cm, "in the inbox")
+		assert.Empty(t, cm.replies, "without the draft")
+		assert.Nil(t, find("Re: Qualia"), "the draft is not in the inbox")
+
+		a.showMailbox(you, drafts)
+		assert.NotNil(t, find("Re: Qualia"), "in the Drafts")
+
+		a.showMailbox(you, "INBOX")
+		Settings.SearchScope = ScopeAccount
+		defer func() { Settings.SearchScope = ScopeMailbox }()
+		a.SearchMessages(`subject:qualia`)
+		assert.Nil(t, find("Re: Qualia"), "not found in the account")
+		a.SearchMessages(`subject:qualia in:drafts`)
+		assert.NotNil(t, find("Re: Qualia"), "found in the Drafts")
+	}))
+}
+
 // TestDockBadge tests that the badge of the app's icon in the dock is the
 // number of unread messages in the inboxes of all of the accounts.
 func TestDockBadge(t *testing.T) {

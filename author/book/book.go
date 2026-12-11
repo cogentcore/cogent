@@ -25,7 +25,7 @@ import (
 	"cogentcore.org/cogent/author"
 	"cogentcore.org/cogent/author/refs"
 	"cogentcore.org/core/base/errors"
-	"cogentcore.org/core/base/iox/imagex"
+	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/base/iox/yamlx"
 	"cogentcore.org/core/base/logx"
 	"cogentcore.org/lab/goal"
