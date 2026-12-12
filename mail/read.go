@@ -407,9 +407,13 @@ func parseMessage(cm *CacheMessage) (htmls []string, images map[string]*partImag
 		}
 	}
 
-	// the text of the HTML, if there is no plain text, to quote it in a reply
-	if strings.TrimSpace(cm.parsed.plain) == "" && len(htmls) > 0 {
+	// the text of the HTML, if there is no plain text, to quote it in a
+	// reply, or if the plain text is HTML, as some senders send
+	switch {
+	case (strings.TrimSpace(cm.parsed.plain) == "" || looksHTML(cm.parsed.plain)) && len(htmls) > 0:
 		cm.parsed.plain = htmlPlainText(strings.Join(htmls, "\n"))
+	case looksHTML(cm.parsed.plain):
+		cm.parsed.plain = htmlPlainText(cm.parsed.plain)
 	}
 
 	// the images that the HTML does not show are attachments, shown after

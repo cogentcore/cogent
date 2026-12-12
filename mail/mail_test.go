@@ -459,18 +459,18 @@ func TestForwardAttachments(t *testing.T) {
 		a.readMessage = hello
 		a.Update()
 	}), core.Locked(b, func() {
-		hello.parsed.attachments = []*Attachment{{Filename: "report.pdf", Data: []byte("the report")}}
-
+		// its attachment, notes.txt, parsed again from its file for each
+		// reply and forward
 		a.Reply()
 		assert.Empty(t, a.composeMessage.Attachments, "not in a reply by default")
 		sm := a.composeMessage
 		require.NoError(t, a.includeAttachments(sm, true))
 		require.Len(t, sm.Attachments, 1)
 		f := string(sm.Attachments[0])
-		assert.Equal(t, "report.pdf", filepath.Base(f))
+		assert.Equal(t, "notes.txt", filepath.Base(f))
 		data, err := os.ReadFile(f)
 		require.NoError(t, err)
-		assert.Equal(t, "the report", string(data))
+		assert.Equal(t, "some notes", string(data))
 		require.NoError(t, a.includeAttachments(sm, false))
 		assert.Empty(t, sm.Attachments)
 		assert.NoFileExists(t, f, "removed when switched off")
@@ -484,7 +484,7 @@ func TestForwardAttachments(t *testing.T) {
 		be.mu.Lock()
 		defer be.mu.Unlock()
 		require.Len(t, be.data, 1)
-		assert.Contains(t, be.data[0], "filename=report.pdf")
+		assert.Contains(t, be.data[0], "filename=notes.txt")
 		assert.NoFileExists(t, f, "removed once sent")
 	}))
 }
