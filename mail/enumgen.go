@@ -99,7 +99,7 @@ const SearchScopesN SearchScopes = 3
 
 var _SearchScopesValueMap = map[string]SearchScopes{`Mailbox`: 0, `Account`: 1, `Everywhere`: 2}
 
-var _SearchScopesDescMap = map[SearchScopes]string{0: `ScopeMailbox searches the mailbox being shown: the Trash only in the Trash, and the inboxes of all of the accounts when Inboxes is shown.`, 1: `ScopeAccount searches all of the mailboxes of the account being shown (of all of the accounts when Inboxes is shown), except its Trash and Spam.`, 2: `ScopeEverywhere searches all of the mailboxes of all of the accounts, except their Trash and Spam.`}
+var _SearchScopesDescMap = map[SearchScopes]string{0: `ScopeMailbox searches the mailbox being shown: the Trash only in the Trash, and the inboxes of all of the accounts when Inboxes is shown.`, 1: `ScopeAccount searches all of the mailboxes of the account being shown (of all of the accounts when Inboxes is shown), except its Trash, Spam, Drafts, and Outbox.`, 2: `ScopeEverywhere searches all of the mailboxes of all of the accounts, except their Trash, Spam, Drafts, and Outbox.`}
 
 var _SearchScopesMap = map[SearchScopes]string{0: `Mailbox`, 1: `Account`, 2: `Everywhere`}
 

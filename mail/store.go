@@ -52,6 +52,11 @@ type mailboxState struct {
 
 	// Synced is when the mailbox was last fully synced.
 	Synced time.Time
+
+	// NumMessages is the number of messages in the mailbox at the last
+	// sync, which, with the same UIDNEXT and HIGHESTMODSEQ, means that
+	// nothing changed since (see [App.syncMailbox]).
+	NumMessages uint32 `json:",omitempty"`
 }
 
 // openStore opens the store in the given file, creating it if needed.

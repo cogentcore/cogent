@@ -251,6 +251,17 @@ type App struct {
 	syncUpdatePending bool
 	syncUpdateMu      sync.Mutex
 
+	// mailboxChecked are the mailboxes whose messages in the cache have
+	// been checked against those on the server in this run, by account and
+	// mailbox (see [App.syncMailbox]), and accountCounted the accounts
+	// whose messages have been counted (see [App.countMessages]), which
+	// are only done again when something changed.
+	mailboxChecked, accountCounted sync.Map
+
+	// updateWhenShown is whether the app is to be updated when its window
+	// is shown again, as it is not while hidden (see [App.updateMail]).
+	updateWhenShown bool
+
 	// status is the status of the syncing, shown below the mailboxes
 	// (see [App.setStatus]).
 	status syncStatus
@@ -541,7 +552,7 @@ func (a *App) GetMail() {
 			}
 			select {
 			case <-a.syncNow:
-			case <-time.After(a.syncInterval):
+			case <-time.After(a.hiddenSlower(a.syncInterval)):
 			}
 		}
 	}()

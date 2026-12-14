@@ -1637,7 +1637,8 @@ func TestReconnect(t *testing.T) {
 		// a failed sync drops the connection, for the next sync
 		c := a.imapClient[you]
 		a.setSelected(you, "")
-		assert.Error(t, a.syncMailbox(you, "No such mailbox", false))
+		_, err := a.syncMailbox(you, "No such mailbox", false)
+		assert.Error(t, err)
 		a.dropClient(you, c)
 		assert.Nil(t, a.imapClient[you])
 		a.syncMore = false

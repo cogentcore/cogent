@@ -37,7 +37,7 @@ func (a *App) quickSyncLoop() {
 	for {
 		select {
 		case <-a.syncInbox:
-		case <-time.After(inboxSyncInterval):
+		case <-time.After(a.hiddenSlower(inboxSyncInterval)):
 		}
 		for _, email := range Settings.Emails() {
 			if err := a.quickSync(email, "INBOX"); err != nil && !errors.Is(err, errNotConnected) {
@@ -56,11 +56,14 @@ func (a *App) quickSync(email, label string) error {
 	if mailbox == "" {
 		return errNotConnected
 	}
-	if err := a.syncMailbox(email, mailbox, true); err != nil {
+	changed, err := a.syncMailbox(email, mailbox, true)
+	if err != nil {
 		return err
 	}
-	a.countMessages(email)
-	a.syncUpdate()
+	if changed { // else nothing to count or show again
+		a.countMessages(email)
+		a.syncUpdate()
+	}
 	return nil
 }
 
