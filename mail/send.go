@@ -55,6 +55,13 @@ type SendMessage struct {
 	inReplyTo  string
 	references []string
 
+	// quote is the quote of the message that this replies to or forwards,
+	// in markdown, at the end of the body, and quoteHTML is the HTML of
+	// that message, quoted, which follows the HTML of the text written
+	// instead of the HTML of the quote, if it is not edited (see
+	// [quotedHTMLOf]).
+	quote, quoteHTML string
+
 	// draft is its draft, once it is saved, as it is written.
 	draft *draft
 
@@ -108,7 +115,8 @@ func (sm *SendMessage) snapshot(seq int) *SendMessage {
 	}
 	return &SendMessage{Sender: sm.Sender, To: cp(sm.To), Cc: cp(sm.Cc), Bcc: cp(sm.Bcc),
 		Subject: sm.Subject, Attachments: slices.Clone(sm.Attachments), body: sm.body,
-		inReplyTo: sm.inReplyTo, references: slices.Clone(sm.references), orig: sm, seq: seq}
+		inReplyTo: sm.inReplyTo, references: slices.Clone(sm.references), quote: sm.quote,
+		quoteHTML: sm.quoteHTML, orig: sm, seq: seq}
 }
 
 // MessageSender is the sender of a message being written: the account that
@@ -595,7 +603,11 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 	}
 	utf8 := map[string]string{"charset": "utf-8"}
 	md := htmlMarkdown(d)
-	if plainMarkdown(md) && !markdownEscape.MatchString(d.Body) { // only plain text, as written
+	if text, ok := quotedHTMLOf(d); ok { // the text written, then the original
+		if err := writeAlternatives(mw, d.Body, text, d.QuoteHTML); err != nil {
+			return nil, err
+		}
+	} else if plainMarkdown(md) && !markdownEscape.MatchString(d.Body) { // only plain text, as written
 		var ph mail.InlineHeader
 		ph.SetContentType("text/plain", utf8)
 		pw, err := mw.CreateSingleInline(ph)
@@ -606,7 +618,7 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 		if err := pw.Close(); err != nil {
 			return nil, err
 		}
-	} else if err := writeAlternatives(mw, d.Body, md); err != nil {
+	} else if err := writeAlternatives(mw, d.Body, md, ""); err != nil {
 		return nil, err
 	}
 
@@ -649,8 +661,9 @@ func buildMessage(d *draft, strict bool) ([]byte, error) {
 }
 
 // writeAlternatives writes the given plain text of a message, and the HTML
-// of the given markdown of it, as alternatives, to the given writer.
-func writeAlternatives(mw *mail.Writer, plain, md string) error {
+// of the given markdown of it, followed by the given HTML (of a quote), as
+// alternatives, to the given writer.
+func writeAlternatives(mw *mail.Writer, plain, md, after string) error {
 	utf8 := map[string]string{"charset": "utf-8"}
 	iw, err := mw.CreateInline()
 	if err != nil {
@@ -673,6 +686,9 @@ func writeAlternatives(mw *mail.Writer, plain, md string) error {
 		return err
 	}
 	if err := mailMarkdown.Convert([]byte(md), hw); err != nil {
+		return err
+	}
+	if _, err := hw.Write([]byte(after)); err != nil {
 		return err
 	}
 	if err := hw.Close(); err != nil {

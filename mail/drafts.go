@@ -45,6 +45,14 @@ type draft struct {
 	Body              string
 	InReplyTo         string
 
+	// Quote is the quote of the message that it replies to or forwards, in
+	// markdown, and QuoteHTML the HTML of that message, quoted, which is
+	// sent after the HTML of the text written instead of the HTML of the
+	// quote, if the quote is still at the end of the body, not edited
+	// (see [quotedHTMLOf]).
+	Quote     string `json:",omitempty"`
+	QuoteHTML string `json:",omitempty"`
+
 	// Signature is the name of the signature of the message.
 	Signature SignatureName `json:",omitempty"`
 
@@ -267,6 +275,7 @@ func (sm *SendMessage) setDraft(d *draft) {
 	d.To, d.Cc, d.Bcc = sm.To, sm.Cc, sm.Bcc
 	d.Subject, d.Attachments, d.Body = sm.Subject, sm.Attachments, sm.body
 	d.InReplyTo, d.References = sm.inReplyTo, sm.references
+	d.Quote, d.QuoteHTML = sm.quote, sm.quoteHTML
 }
 
 // sendMessage returns the message being written of the draft.
@@ -276,7 +285,8 @@ func (d *draft) sendMessage() *SendMessage {
 		from = SenderAccount(d.From[0].Address)
 	}
 	return &SendMessage{Sender: MessageSender{From: from, Signature: d.Signature}, To: d.To, Cc: d.Cc, Bcc: d.Bcc, Subject: d.Subject,
-		Attachments: d.Attachments, body: d.Body, inReplyTo: d.InReplyTo, references: d.References, draft: d}
+		Attachments: d.Attachments, body: d.Body, inReplyTo: d.InReplyTo, references: d.References,
+		quote: d.Quote, quoteHTML: d.QuoteHTML, draft: d}
 }
 
 // saveDraft saves the given message being written as a draft, creating

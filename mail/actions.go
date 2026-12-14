@@ -6,6 +6,7 @@ package mail
 
 import (
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -301,6 +302,10 @@ func (a *App) Delete() { //types:add
 		}
 	}
 	msgs := slices.DeleteFunc(a.readMessages(), (*CacheMessage).isLocal)
+	// what it applies to, in the debug log: a message on its own, or a
+	// conversation, as one selected after another was deleted
+	slog.Debug("mail: delete", "messages", len(msgs), "single", a.readSingle, "rows", len(a.selectedRows),
+		"conversation", a.readMessage != nil && len(a.readMessage.replies) > 0 && !a.readSingle)
 	if a.allTrashed(msgs) {
 		a.undelete(msgs)
 		return
@@ -430,6 +435,12 @@ func (a *App) replyTo(cm *CacheMessage, title string, forward bool) {
 	if !strings.HasPrefix(a.composeMessage.Subject, prefix) {
 		a.composeMessage.Subject = prefix + a.composeMessage.Subject
 	}
+	// parsed now, for its plain text and references, as it can be replied to before it
+	// is shown, as from the list
+	htmls, images, _, err := parseMessage(cm)
+	if err != nil {
+		htmls = nil
+	}
 	a.composeMessage.original = cm
 	if forward { // with its attachments, which a reply has only if wanted
 		core.ErrorSnackbar(a, a.includeAttachments(a.composeMessage, true), "Error including attachments")
@@ -441,22 +452,41 @@ func (a *App) replyTo(cm *CacheMessage, title string, forward bool) {
 		from = IMAPToMailAddresses(cm.From)[0].String()
 	}
 	date := cm.Date.Format("Mon, Jan 2, 2006 at 3:04 PM")
+	var header []string // the lines before the quoted text
 	if forward {
-		a.composeMessage.body = "\n\n> Begin forwarded message:\n>"
-		a.composeMessage.body += "\n> From: " + from
-		// Need 2 spaces to create a newline in markdown.
-		a.composeMessage.body += "  \n> Subject: " + cm.Subject
-		a.composeMessage.body += "  \n> Date: " + date
 		to := make([]string, len(cm.To))
 		for i, addr := range IMAPToMailAddresses(cm.To) {
 			to[i] = addr.String()
 		}
-		a.composeMessage.body += "  \n> To: " + strings.Join(to, ", ")
+		header = []string{"Begin forwarded message:", "", "From: " + from, "Subject: " + cm.Subject,
+			"Date: " + date, "To: " + strings.Join(to, ", ")}
 	} else {
-		a.composeMessage.body = "\n\n> On " + date + ", " + from + " wrote:"
+		header = []string{"On " + date + ", " + from + " wrote:"}
 	}
-	a.composeMessage.body += "\n>\n> "
-	a.composeMessage.body += strings.ReplaceAll(cm.parsed.plain, "\n", "\n> ")
+	// the quote, in markdown: the header lines, with hard line breaks
+	// (2 spaces) between those of the forward, and the plain text
+	var quote strings.Builder
+	for i, l := range header {
+		if l == "" {
+			quote.WriteString(">\n")
+			continue
+		}
+		quote.WriteString("> ")
+		quote.WriteString(l)
+		if forward && i > 1 && i < len(header)-1 {
+			quote.WriteString("  ")
+		}
+		quote.WriteString("\n")
+	}
+	quote.WriteString(">\n> ")
+	quote.WriteString(strings.ReplaceAll(cm.parsed.plain, "\n", "\n> "))
+	a.composeMessage.quote = quote.String()
+	a.composeMessage.body = "\n\n" + a.composeMessage.quote
+	// the HTML of the original, quoted after the HTML of the text written,
+	// as long as the quote is not edited (see [quotedHTMLOf])
+	if len(htmls) > 0 {
+		a.composeMessage.quoteHTML = quotedHTML(htmls, images, header, forward)
+	}
 }
 
 // MarkAsRead marks the current message as read.
