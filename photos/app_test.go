@@ -338,10 +338,23 @@ func TestYearToggle(t *testing.T) {
 			b.Scene.RenderWindow().SystemWindow.Events().Scroll(bb.Min.Add(bb.Size().Div(2)), math32.Vec2(0, 30))
 			time.Sleep(100 * time.Millisecond)
 		}
+		// until its branch, down in the tree, is shown in full (the scroll
+		// can take longer, as on CI, where its row was at the edge, with
+		// an empty box, so the click missed it)
+		var br core.Widget
+		var i int
+		require.Eventually(t, func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			br, i = branch("2010")
+			if br == nil {
+				return false
+			}
+			r := br.AsWidget().Geom.ContentBBox
+			return !r.Empty() && r.In(a.tags.ListGrid.Geom.ContentBBox)
+		}, 5*time.Second, 50*time.Millisecond, "the branch of 2010 shown")
 		b.AsyncLock()
 		t.Log("start", a.tags.StartIndex)
-		br, i := branch("2010") // down in the tree
-		require.NotNil(t, br)
 		year = (*a.tags.Slice.(*[]*tagRow))[i]
 		require.True(t, year.Closed, "closed at first")
 		pt := br.AsWidget().Geom.ContentBBox.Min.Add(br.AsWidget().Geom.ContentBBox.Size().Div(2))

@@ -180,12 +180,18 @@ func (a *App) syncAccount(email string) error {
 			}
 		}
 	}
+	changed := false
 	for _, mb := range sync {
-		if err := a.syncMailbox(email, mb, false); err != nil {
+		ch, err := a.syncMailbox(email, mb, false)
+		changed = changed || ch
+		if err != nil {
 			return fmt.Errorf("syncing mailbox %q: %w", mb, err)
 		}
 	}
-	a.countMessages(email)
+	if _, counted := a.accountCounted.Load(email); changed || !counted {
+		a.countMessages(email)
+		a.accountCounted.Store(email, true)
+	}
 	if err := a.downloadBodies(email, bodiesPerSync); err != nil {
 		return err
 	}
@@ -292,7 +298,13 @@ func (a *App) countMessages(email string) {
 // gone, as described in the doc of the package. With Gmail, the mailbox is
 // All Mail, the Trash, or the Spam. A quiet sync, as the quick ones of
 // [App.quickSyncLoop], does not show what it does in the status.
-func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
+//
+// It returns whether anything may have changed: with CONDSTORE, nothing
+// did if the mailbox has the same UIDNEXT, HIGHESTMODSEQ, and number of
+// messages as at the last sync, in which case a quiet sync does not check
+// the cache against the mailbox again (once it has in this run), and the
+// app is not updated, so that the quick syncs take little.
+func (a *App) syncMailbox(email, mailbox string, quiet bool) (changed bool, err error) {
 	a.AsyncLock() // as a quick sync runs along with the regular one
 	c := a.imapClient[email]
 	mu := a.imapMu[email]
@@ -300,7 +312,7 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 	gmail, condStore := a.gmail[email], a.condStore[email]
 	a.AsyncUnlock()
 	if c == nil || st == nil {
-		return errNotConnected
+		return false, errNotConnected
 	}
 
 	if !quiet {
@@ -312,7 +324,7 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 	a.setSelected(email, "")
 	sd, err := c.Select(mailbox, &imap.SelectOptions{CondStore: condStore}).Wait()
 	if err != nil {
-		return fmt.Errorf("selecting: %w", err)
+		return false, fmt.Errorf("selecting: %w", err)
 	}
 	a.setSelected(email, mailbox)
 	if !gmail {
@@ -322,14 +334,16 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 	}
 	state, err := st.mailbox(mailbox)
 	if err != nil {
-		return err
+		return false, err
 	}
+	changed = state.UIDValidity != sd.UIDValidity || sd.UIDNext == 0 || sd.UIDNext != state.UIDNext ||
+		sd.NumMessages != state.NumMessages || !condStore || sd.HighestModSeq != state.HighestModSeq
 	if state.UIDValidity != sd.UIDValidity { // all new
 		if state.UIDValidity != 0 {
 			slog.Info("mail: new UIDVALIDITY, syncing again", "account", email, "mailbox", mailbox)
 		}
 		if err := a.removeMailboxUIDs(email, mailbox, nil); err != nil {
-			return err
+			return false, err
 		}
 		state = mailboxState{UIDValidity: sd.UIDValidity}
 	}
@@ -350,7 +364,7 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 			total = -1
 		}
 		if err := a.fetchMessages(c, email, mailbox, uids, &opts, start, total); err != nil {
-			return fmt.Errorf("fetching new messages: %w", err)
+			return true, fmt.Errorf("fetching new messages: %w", err)
 		}
 	}
 
@@ -363,23 +377,28 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 				var uids imap.UIDSet
 				uids.AddRange(1, state.UIDNext-1)
 				if err := a.fetchChanges(c, email, mailbox, uids, &opts); err != nil {
-					return fmt.Errorf("fetching changes: %w", err)
+					return true, fmt.Errorf("fetching changes: %w", err)
 				}
 			}
 		} else {
 			var uids imap.UIDSet
 			uids.AddRange(1, state.UIDNext-1)
 			if err := a.fetchChanges(c, email, mailbox, uids, fetchOptions); err != nil {
-				return fmt.Errorf("fetching flags: %w", err)
+				return true, fmt.Errorf("fetching flags: %w", err)
 			}
 		}
 	}
 
-	// the messages that are gone, and those that are missing from the cache
-	if a.countUIDs(email, mailbox) != int(sd.NumMessages) {
+	// the messages that are gone, and those that are missing from the
+	// cache, checked in each regular sync, and in a quick one once in each
+	// run, and then only when something changed
+	checkKey := email + "\x00" + mailbox
+	_, checked := a.mailboxChecked.Load(checkKey)
+	if (changed || !checked || !quiet) && a.countUIDs(email, mailbox) != int(sd.NumMessages) {
+		changed = true
 		sdata, err := c.UIDSearch(&imap.SearchCriteria{}, nil).Wait()
 		if err != nil {
-			return fmt.Errorf("searching for the messages: %w", err)
+			return true, fmt.Errorf("searching for the messages: %w", err)
 		}
 		all := sdata.AllUIDs()
 		// Fewer than the mailbox has, as when the response was cut short:
@@ -389,17 +408,19 @@ func (a *App) syncMailbox(email, mailbox string, quiet bool) error {
 		if len(all) < int(sd.NumMessages) {
 			slog.Warn("mail: fewer messages found than in the mailbox, not removing any", "account", email, "mailbox", mailbox, "found", len(all), "messages", sd.NumMessages)
 		} else if err := a.removeMailboxUIDs(email, mailbox, all); err != nil {
-			return err
+			return true, err
 		}
 		if err := a.fetchMissing(c, email, mailbox, all, fetchOptions, quiet); err != nil {
-			return fmt.Errorf("fetching missing messages: %w", err)
+			return true, fmt.Errorf("fetching missing messages: %w", err)
 		}
 	}
+	a.mailboxChecked.Store(checkKey, true)
 
 	state.UIDNext = sd.UIDNext
 	state.HighestModSeq = sd.HighestModSeq
+	state.NumMessages = sd.NumMessages
 	state.Synced = time.Now()
-	return st.setMailbox(mailbox, state)
+	return changed, st.setMailbox(mailbox, state)
 }
 
 // fetchMissing fetches the messages with the given UIDs (all of those in

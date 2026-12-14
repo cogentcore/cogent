@@ -7,6 +7,7 @@ package mail
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"cogentcore.org/core/core"
 
@@ -113,5 +114,51 @@ func TestQuickSyncConcurrent(t *testing.T) {
 		<-done
 		<-others
 		require.NoError(t, a.cacheMessages())
+	})
+}
+
+// TestSyncUnchanged tests that a sync of a mailbox in which nothing
+// changed on the server, with CONDSTORE, reports no change, so that the
+// app is not counted and updated again, and that it reports one once a
+// message is received, and once one of its messages is flagged.
+func TestSyncUnchanged(t *testing.T) {
+	b, a := newTestingApp(t)
+	core.RenderImage(b, func() {
+		require.NoError(t, a.cacheMessages())
+		email := a.currentEmail
+		require.True(t, a.condStore[email], "the test server has CONDSTORE")
+		all := a.specialUse[email][imap.MailboxAttrAll]
+		changed, err := a.syncMailbox(email, all, true)
+		require.NoError(t, err)
+		assert.False(t, changed, "nothing changed since the sync")
+
+		require.NoError(t, a.ReceiveTestMessage())
+		changed, err = a.syncMailbox(email, all, true)
+		require.NoError(t, err)
+		assert.True(t, changed, "a message received")
+		changed, err = a.syncMailbox(email, all, true)
+		require.NoError(t, err)
+		assert.False(t, changed)
+
+		a.AsyncLock()
+		var cm *CacheMessage
+		for _, m := range a.cache[email] {
+			if !m.isLocal() && !m.isStarred() && len(m.Labels) > 0 {
+				cm = m
+				break
+			}
+		}
+		require.NotNil(t, cm)
+		a.readMessage, a.readSingle = cm, true
+		a.Star()
+		a.AsyncUnlock()
+		// once the server has it (the flag is set here first)
+		require.Eventually(t, func() bool {
+			changed, err := a.syncMailbox(email, all, true)
+			return err == nil && changed
+		}, 5*time.Second, 50*time.Millisecond, "a message flagged")
+		changed, err = a.syncMailbox(email, all, true)
+		require.NoError(t, err)
+		assert.False(t, changed, "nothing since")
 	})
 }

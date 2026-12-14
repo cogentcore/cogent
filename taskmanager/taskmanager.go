@@ -30,7 +30,8 @@ type Task struct { //types:add
 	// The name of this task
 	Name string `grow:"1"`
 
-	// The percentage of the CPU time this task uses
+	// The percentage of the CPU time this task used since the last
+	// update, as in top and Activity Monitor: 100% is one core
 	CPU float64 `format:"%.3g%%"`
 
 	// The actual number of bytes of RAM this task uses (RSS)
@@ -65,7 +66,8 @@ func main() {
 // makeApp makes the app in the given body, updating the tasks at the
 // given interval, and returns its table of tasks.
 func makeApp(b *core.Body, interval time.Duration) *core.Table {
-	ts := getTasks(b)
+	cpu := &cpuTimes{}
+	ts := getTasks(b, cpu)
 	tv := core.NewTable(b)
 	tv.SetReadOnly(true)
 	tv.SetSlice(&ts)
@@ -110,7 +112,7 @@ func makeApp(b *core.Body, interval time.Duration) *core.Table {
 				if paused.Load() {
 					continue
 				}
-				nts := getTasks(b)
+				nts := getTasks(b, cpu)
 				if !tv.AsyncLockIfShown() { // closed
 					tick.Stop()
 					return
@@ -167,21 +169,61 @@ func makeApp(b *core.Body, interval time.Duration) *core.Table {
 	return tv
 }
 
+// cpuSample is the CPU time of a process, in seconds, at a time.
+type cpuSample struct {
+	created int64 // the creation time of the process, for a reused PID
+	cpu     float64
+	at      time.Time
+}
+
+// cpuTimes has the CPU times of the processes at the last update, from
+// which their CPU percentages are those of the time since then, instead
+// of their average since they started, as [process.Process.CPUPercent]
+// gives, which is high for a long time for a process that worked hard
+// as it started.
+type cpuTimes struct {
+	last map[int32]cpuSample
+}
+
+// percent returns the percentage of the CPU time that the given process
+// used since the last update, 0 the first time, and records its time
+// in next.
+func (c *cpuTimes) percent(p *process.Process, next map[int32]cpuSample) float64 {
+	tm, err := p.Times()
+	if err != nil {
+		return 0
+	}
+	created, _ := p.CreateTime()
+	s := cpuSample{created: created, cpu: tm.Total(), at: time.Now()}
+	next[p.Pid] = s
+	prev, ok := c.last[p.Pid]
+	if !ok || prev.created != created {
+		return 0
+	}
+	dt := s.at.Sub(prev.at).Seconds()
+	if dt <= 0 || s.cpu < prev.cpu {
+		return 0
+	}
+	return 100 * (s.cpu - prev.cpu) / dt
+}
+
 // getTasks returns the current tasks, in an error dialog if it fails
-// (in the window of the given body, which it locks).
-func getTasks(b *core.Body) []*Task {
+// (in the window of the given body, which it locks), with their CPU
+// percentages since the last call, from the given CPU times.
+func getTasks(b *core.Body, cpu *cpuTimes) []*Task {
 	ps, err := process.Processes()
 	if errors.Log(err) != nil && b.AsyncLockIfShown() {
 		core.ErrorDialog(b, err, "Error getting system processes")
 		b.AsyncUnlock()
 	}
 
+	next := make(map[int32]cpuSample, len(ps))
 	ts := make([]*Task, len(ps))
 	for i, p := range ps {
 		t := &Task{
 			Process: p,
 			Name:    errors.Ignore1(p.Name()),
-			CPU:     errors.Ignore1(p.CPUPercent()),
+			CPU:     cpu.percent(p, next),
 			RAMPct:  errors.Ignore1(p.MemoryPercent()),
 			Threads: errors.Ignore1(p.NumThreads()),
 			User:    errors.Ignore1(p.Username()),
@@ -193,5 +235,6 @@ func getTasks(b *core.Body) []*Task {
 		}
 		ts[i] = t
 	}
+	cpu.last = next
 	return ts
 }

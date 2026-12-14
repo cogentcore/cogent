@@ -78,3 +78,29 @@ func TestTaskManager(t *testing.T) {
 		}
 	})
 }
+
+// TestCPUSinceUpdate tests that the CPU percentage of a task is that of
+// the time since the last update, not its average since it started:
+// this process is busy, and then idle, between updates.
+func TestCPUSinceUpdate(t *testing.T) {
+	b := core.NewBody()
+	cpu := &cpuTimes{}
+	self := func(ts []*Task) *Task {
+		i := slices.IndexFunc(ts, func(t *Task) bool { return t.PID == int32(os.Getpid()) })
+		require.GreaterOrEqual(t, i, 0)
+		return ts[i]
+	}
+	assert.Zero(t, self(getTasks(b, cpu)).CPU, "no CPU time before a second update")
+
+	end := time.Now().Add(500 * time.Millisecond)
+	n := 0
+	for time.Now().Before(end) {
+		n++
+	}
+	busy := self(getTasks(b, cpu)).CPU
+	assert.Greater(t, busy, 60.0, "busy")
+
+	time.Sleep(500 * time.Millisecond)
+	idle := self(getTasks(b, cpu)).CPU
+	assert.Less(t, idle, 20.0, "idle, after being busy")
+}

@@ -6,6 +6,8 @@ package mail
 
 import (
 	"time"
+
+	"cogentcore.org/core/system"
 )
 
 // syncUpdateInterval is the minimum time between the updates of the app
@@ -64,6 +66,12 @@ func (a *App) updateMail() {
 		a.Update()
 		return
 	}
+	if !a.windowShown() { // just the badge on the icon until it is shown
+		a.countUnread()
+		a.updateMessageWindows()
+		a.updateOnShow()
+		return
+	}
 	a.sidebar.Update()
 	a.listPanel.Update()
 	a.updateMessageWindows()
@@ -74,4 +82,56 @@ func (a *App) updateMail() {
 		a.readMessage = nil // gone, as deleted on the server
 		a.readPanel.Update()
 	}
+}
+
+// hiddenFactor is how many times slower the syncs are while the window
+// of the app is hidden (see [App.hiddenSlower]): new mail still comes
+// right away to the inboxes that idle (see [App.idle]).
+const hiddenFactor = 4
+
+// windowShown returns whether the window of the app is shown: not hidden,
+// as after it is closed, which keeps the app running (see
+// [core.Stage.HideOnClose]), nor minimized. It must be called with the lock
+// of the window.
+func (a *App) windowShown() bool {
+	if a.Scene == nil {
+		return true
+	}
+	rw := a.Scene.RenderWindow()
+	if rw == nil || rw.SystemWindow == nil {
+		return true
+	}
+	return rw.SystemWindow.IsVisible() && !rw.SystemWindow.Is(system.Minimized)
+}
+
+// hiddenSlower returns the given interval between syncs, which is
+// [hiddenFactor] times longer while the window of the app is hidden.
+func (a *App) hiddenSlower(d time.Duration) time.Duration {
+	a.AsyncLock()
+	shown := a.windowShown()
+	a.AsyncUnlock()
+	if shown {
+		return d
+	}
+	return hiddenFactor * d
+}
+
+// updateOnShow updates the app once its window is shown again, after
+// [App.updateMail] did not while it was hidden: deferred functions run
+// after the window is drawn, which a hidden window is not.
+func (a *App) updateOnShow() {
+	if a.updateWhenShown {
+		return
+	}
+	a.updateWhenShown = true
+	var update func()
+	update = func() {
+		if !a.windowShown() { // not drawn yet: next time
+			a.Defer(update)
+			return
+		}
+		a.updateWhenShown = false
+		a.updateMail()
+	}
+	a.Defer(update)
 }
