@@ -167,6 +167,17 @@ func TestConstrain(t *testing.T) {
 		cv.SVG.SpritesNoLock().Unlock()
 		assert.True(t, diag)
 		assert.Equal(t, pt.X, -pt.Y)
+		bb = node(t, cv, "rect318").AsNodeBase().BBox
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		pt := handle(t, cv, SpDnR) // the lower right corner, with Control: keep the aspect ratio
+		dragMods(b, pt, pt.Add(image.Pt(60, 10)), key.Control)
+	}), func(cv *Canvas) {
+		nb := node(t, cv, "rect318").AsNodeBase().BBox
+		osz, nsz := bb.Size(), nb.Size()
+		assert.Greater(t, nsz.X, osz.X+30, "grown")
+		assert.InDelta(t, osz.X/osz.Y, nsz.X/nsz.Y, 0.03, "with the same aspect ratio")
+		assert.InDelta(t, bb.Min.X, nb.Min.X, 1, "about the upper left")
+		assert.InDelta(t, bb.Min.Y, nb.Min.Y, 1)
 	})
 }
 
@@ -198,11 +209,16 @@ func TestBBoxPoints(t *testing.T) {
 	x, y := ReshapeBBoxPoints(SpNone)
 	assert.Equal(t, BBLeft, x)
 	assert.Equal(t, BBLeft, y)
-	assert.Equal(t, math32.Vec2(20, 20), SquareBBox(bb).Size())
-	assert.Equal(t, math32.Vec2(10, 10), SquareBBox(math32.Box2{Max: math32.Vec2(10, 5)}).Size())
-	assert.Equal(t, math32.Vec2(20, 40), ProportionalBBox(math32.Box2{Max: math32.Vec2(5, 40)}, bb).Size())
-	assert.Equal(t, math32.Vec2(40, 80), ProportionalBBox(math32.Box2{Max: math32.Vec2(40, 5)}, bb).Size())
-	assert.Equal(t, bb, ProportionalBBox(bb, math32.Box2{}))
+	b2 := func(x0, y0, x1, y1 float32) math32.Box2 {
+		return math32.Box2{Min: math32.Vec2(x0, y0), Max: math32.Vec2(x1, y1)}
+	}
+	// bb is 10 x 20: the lower right corner moved by (5, 2) grows it by half
+	assert.Equal(t, b2(0, 0, 15, 30), ProportionalReshape(b2(0, 0, 15, 22), bb, BBRight, BBBottom))
+	assert.Equal(t, b2(0, 0, 20, 40), ProportionalReshape(b2(0, 0, 11, 40), bb, BBRight, BBBottom), "by height")
+	assert.Equal(t, b2(-5, -10, 10, 20), ProportionalReshape(b2(-5, -1, 10, 20), bb, BBLeft, BBTop), "about the lower right")
+	assert.Equal(t, b2(0, -20, 20, 20), ProportionalReshape(b2(0, -2, 20, 20), bb, BBRight, BBTop), "about the lower left")
+	assert.Equal(t, b2(0, 0, -15, -30), ProportionalReshape(b2(0, 0, -15, 15), bb, BBRight, BBBottom), "flipped")
+	assert.Equal(t, bb, ProportionalReshape(bb, math32.Box2{}, BBRight, BBBottom))
 	v, ok := SnapToPoint(10, 11)
 	assert.True(t, ok)
 	assert.Equal(t, float32(11), v)

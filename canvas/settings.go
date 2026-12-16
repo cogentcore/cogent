@@ -16,6 +16,7 @@ import (
 
 func init() {
 	core.TheApp.SetName("Cogent Canvas")
+	Settings.Defaults() // until they are loaded, with the first body
 	core.AddAppSettings(Settings)
 }
 

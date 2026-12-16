@@ -1,8 +1,5 @@
 Bugs:
 
-* diagonal constraint reshape with lower-right control and Control should constrain to aspect ratio,
-but is instead constraining to diagonal movement, which is not the same!
-    
 * losing the Alt key in extended drawing sequences, so nodes are not smooth
 
 * drawing a new element should be prioritized on mouse down -- only select on mouse up if drawing not started.

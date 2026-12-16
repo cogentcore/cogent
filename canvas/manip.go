@@ -9,7 +9,6 @@ import (
 	"image"
 	"math"
 
-	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/cursors"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
@@ -353,29 +352,43 @@ func (sv *SVG) DragMove(e events.Event) {
 	sv.UpdateView()
 }
 
-func SquareBBox(bb math32.Box2) math32.Box2 {
-	del := bb.Size()
-	if del.X > del.Y {
-		del.Y = del.X
-	} else {
-		del.X = del.Y
-	}
-	bb.Max = bb.Min.Add(del)
-	return bb
-}
-
-func ProportionalBBox(bb, orig math32.Box2) math32.Box2 {
-	prop := orig.Size()
-	if prop.X == 0 || prop.Y == 0 {
+// ProportionalReshape returns the given reshaped box, which was the orig box
+// before it was reshaped by moving its corner at bbX, bbY (BBLeft or BBRight,
+// BBTop or BBBottom), with the aspect ratio of orig: scaled about the
+// opposite corner, by the larger of its relative changes in width and height,
+// so that it follows the moved corner along whichever moved more.
+// Moving the corner past the opposite one flips the box.
+func ProportionalReshape(bb, orig math32.Box2, bbX, bbY BBoxPoints) math32.Box2 {
+	osz := orig.Size()
+	if osz.X == 0 || osz.Y == 0 {
 		return bb
 	}
-	del := bb.Size()
-	if del.X > del.Y {
-		del.Y = del.X * (prop.Y / prop.X)
-	} else {
-		del.X = del.Y * (prop.X / prop.Y)
+	// anchor is the opposite corner, mv the moved one, and dir the direction
+	// of the moved corner from the anchor in the original box.
+	anchor, mv, dir := orig.Max, bb.Min, math32.Vec2(-1, -1)
+	if bbX == BBRight {
+		anchor.X, mv.X, dir.X = orig.Min.X, bb.Max.X, 1
 	}
-	bb.Max = bb.Min.Add(del)
+	if bbY == BBBottom {
+		anchor.Y, mv.Y, dir.Y = orig.Min.Y, bb.Max.Y, 1
+	}
+	rx := (mv.X - anchor.X) * dir.X / osz.X
+	ry := (mv.Y - anchor.Y) * dir.Y / osz.Y
+	sc := rx
+	if math32.Abs(ry) > math32.Abs(rx) {
+		sc = ry
+	}
+	mv = anchor.Add(dir.Mul(osz).MulScalar(sc))
+	if bbX == BBRight {
+		bb.Min.X, bb.Max.X = anchor.X, mv.X
+	} else {
+		bb.Min.X, bb.Max.X = mv.X, anchor.X
+	}
+	if bbY == BBBottom {
+		bb.Min.Y, bb.Max.Y = anchor.Y, mv.Y
+	} else {
+		bb.Min.Y, bb.Max.Y = mv.Y, anchor.Y
+	}
 	return bb
 }
 
@@ -389,10 +402,12 @@ func (sv *SVG) SpriteReshapeDrag(sp Sprites, e events.Event) {
 	stpos := es.DragStartBBox.Min
 	bbX, bbY := ReshapeBBoxPoints(sp)
 
-	es.ConstrainPoint = (bbX != BBCenter && bbY != BBMiddle)
+	// Control on a corner keeps the aspect ratio (below), instead of
+	// constraining the movement of the corner (in DragDelta)
+	proportional := bbX != BBCenter && bbY != BBMiddle && e.HasAnyModifier(key.Control)
+	es.ConstrainPoint = false
 	_, _, dv := sv.DragDelta(e, false)
 
-	diag := false
 	es.DragBBox = es.DragStartBBox
 	switch sp {
 	case SpUpL:
@@ -433,24 +448,13 @@ func (sv *SVG) SpriteReshapeDrag(sp Sprites, e events.Event) {
 		sv.Styles.Cursor = cursors.ResizeEW
 	}
 
-	if diag {
-		sq := false
-		if len(es.Selected) == 1 {
-			so := es.SelectedList(reflectx.Ascending)[0]
-			switch so.(type) {
-			case *svg.Rect:
-				sq = true
-			case *svg.Ellipse:
-				sq = true
-			case *svg.Circle:
-				sq = true
-			}
+	if proportional {
+		orig := es.DragStartBBox
+		if es.Action == NewElement { // a new shape: a square, from where it was started
+			sz := orig.Size()
+			orig.Max = orig.Min.AddScalar(max(sz.X, sz.Y))
 		}
-		if sq {
-			es.DragSnapBBox = SquareBBox(es.DragSnapBBox)
-		} else {
-			es.DragSnapBBox = ProportionalBBox(es.DragSnapBBox, es.DragStartBBox)
-		}
+		es.DragSnapBBox = ProportionalReshape(es.DragSnapBBox, orig, bbX, bbY)
 	}
 
 	npos := es.DragSnapBBox.Min

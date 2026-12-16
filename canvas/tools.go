@@ -38,8 +38,8 @@ var ToolHelpMap = map[Tools]string{
 	SelectTool:  "Click to select items: keep clicking to go deeper",
 	SelBoxTool:  "Drag a box to select elements within",
 	NodeTool:    "Click to select a path to edit <b>Alt</b> = only move node, not control points, <b>Ctrl</b> = constrain to axis with smallest delta",
-	RectTool:    "Drag to add a new rectangle <b>Ctrl</b> = constrain to axis with smallest delta",
-	EllipseTool: "Drag to add a new ellipse <b>Ctrl</b> = constrain to axis with smallest delta",
+	RectTool:    "Drag to add a new rectangle <b>Ctrl</b> = square",
+	EllipseTool: "Drag to add a new ellipse <b>Ctrl</b> = circle",
 	BezierTool:  "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines, <b>Enter</b> or click on same spot when done (Alt closes)",
 }
 

@@ -71,6 +71,21 @@ func TestDrawShapes(t *testing.T) {
 	runCanvas(t, "shapes.svg", fs...)
 }
 
+// TestDrawSquare tests drawing a square with the rectangle tool and Control.
+func TestDrawSquare(t *testing.T) {
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SetTool(RectTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, image.Pt(600, 800), image.Pt(700, 850), key.Control)
+	}), func(cv *Canvas) {
+		rc, ok := cv.EditState.FirstSelected().(*svg.Rect)
+		require.True(t, ok, "the new rectangle is selected")
+		sz := rc.BBox.Size()
+		assert.InDelta(t, 100, sz.X, 3, "the larger size of the drag")
+		assert.InDelta(t, sz.X, sz.Y, 1, "a square")
+	})
+}
+
 // TestDrawBezier tests drawing a path by clicking with the bezier tool.
 func TestDrawBezier(t *testing.T) {
 	var npath int
