@@ -145,7 +145,6 @@ func (v *Viewer) Init() {
 					w.Styler(func(s *styles.Style) {
 						s.Position = styles.PositionAbsolute // filling the box
 						s.Inset.Set(units.Zero())
-						s.InsetSet.Set(true)
 					})
 					v.image = w
 				})
