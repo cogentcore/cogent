@@ -7,10 +7,12 @@ package canvas
 import (
 	"image"
 	"testing"
+	"time"
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/svg"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -83,6 +85,42 @@ func TestDrawSquare(t *testing.T) {
 		sz := rc.BBox.Size()
 		assert.InDelta(t, 100, sz.X, 3, "the larger size of the drag")
 		assert.InDelta(t, sz.X, sz.Y, 1, "a square")
+	})
+}
+
+// TestDrawOnTop tests that dragging with a drawing tool on an element draws
+// a new one, even when that element is selected, while a click selects it.
+func TestDrawOnTop(t *testing.T) {
+	var p, off image.Point
+	var bb math32.Box2
+	var nrect int
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SetTool(RectTool)
+		off = emptyPoint(t, cv)
+		n := node(t, cv, "rect318")
+		p, bb = center(n), n.AsNodeBase().BBox
+		nrect = count[*svg.Rect](cv)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, p)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"rect318"}, cv.EditState.SelectedNames(), "a click selects")
+		assert.Equal(t, RectTool, cv.EditState.Tool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		dragMods(b, p, p.Add(image.Pt(80, 60)))
+	}), func(cv *Canvas) {
+		assert.Equal(t, nrect+1, count[*svg.Rect](cv), "a new rectangle")
+		assert.Equal(t, bb, node(t, cv, "rect318").AsNodeBase().BBox, "not moved")
+		rc, ok := cv.EditState.FirstSelected().(*svg.Rect)
+		require.True(t, ok)
+		assert.NotEqual(t, "rect318", rc.Name, "the new one is selected")
+		assert.InDelta(t, 80, rc.BBox.Size().X, 10, "the size of the drag (snapped)")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, off)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.HasSelected(), "a click on nothing unselects")
+		assert.Equal(t, RectTool, cv.EditState.Tool, "and keeps the tool")
 	})
 }
 

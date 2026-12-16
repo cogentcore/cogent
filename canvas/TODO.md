@@ -2,8 +2,6 @@ Bugs:
 
 * losing the Alt key in extended drawing sequences, so nodes are not smooth
 
-* drawing a new element should be prioritized on mouse down -- only select on mouse up if drawing not started.
-
 * duplicating solid element restores gradient in some cases
 
 * grouping can change front / back order -- it is using the selection order instead of the existing order?

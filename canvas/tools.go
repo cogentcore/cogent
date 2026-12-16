@@ -33,6 +33,13 @@ func ToolDoesBasicSelect(tl Tools) bool {
 	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool
 }
 
+// ToolDrawsByDrag returns whether the given tool draws a new element by
+// dragging: a press with it does not select what is under it, which a
+// click without a drag does instead.
+func ToolDrawsByDrag(tl Tools) bool {
+	return tl == RectTool || tl == EllipseTool || tl == TextTool
+}
+
 // ToolHelpMap contains a set of help strings for different tools.
 var ToolHelpMap = map[Tools]string{
 	SelectTool:  "Click to select items: keep clicking to go deeper",

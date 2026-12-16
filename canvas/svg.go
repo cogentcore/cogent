@@ -194,6 +194,11 @@ func (sv *SVG) Init() {
 			sv.Canvas.PaintSetter().SetProperties(es.ActivePath)
 			sv.UpdateView()
 			e.SetHandled() // allows control to work here
+		case ToolDrawsByDrag(es.Tool):
+			// drawing a new element has priority: what is under the press is
+			// selected on release (below), if it is not dragged
+			es.SelectNoDrag = true // will be reset if drag
+			es.DragStartPos = e.Pos()
 		case isSelTool && es.HasSelected() && es.SelectBBox.ContainsPoint(math32.FromPoint(e.Pos())):
 			// note: this absorbs potential secondary selections within selection -- handled
 			// on release below, if nothing else happened
@@ -258,7 +263,7 @@ func (sv *SVG) Init() {
 					sv.RemoveNodeSprites()
 					sv.UpdateSelect()
 				}
-				if es.Tool != SelectTool { // click off = go to select
+				if es.Tool != SelectTool && !ToolDrawsByDrag(es.Tool) { // click off = go to select
 					sv.Canvas.SetTool(SelectTool)
 				}
 			}
@@ -284,7 +289,8 @@ func (sv *SVG) Init() {
 			sv.UpdateView()
 			return
 		}
-		if es.HasSelected() && !es.BoxExtend {
+		drawing := ToolDrawsByDrag(es.Tool) && !es.InAction() // a new element, not moving the selection
+		if es.HasSelected() && !es.BoxExtend && !drawing {
 			e.SetHandled()
 			switch {
 			case es.Action == NewElement:
