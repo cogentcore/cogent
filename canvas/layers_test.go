@@ -9,11 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/math32"
+	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/svg"
+	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -368,5 +371,110 @@ func TestGroupKeepsDepth(t *testing.T) {
 		assert.Equal(t, names, got, "the depth order is kept")
 		assert.Equal(t, par, gp.AsTree().Parent)
 		assert.Equal(t, at, gp.AsTree().IndexInParent(), "the group is where the frontmost item was")
+	})
+}
+
+// TestDuplicateGroup tests that duplicating a group gives the copy, and
+// everything in it, new names (ids), and selects the copy.
+func TestDuplicateGroup(t *testing.T) {
+	runCanvas(t, "rectgp.svg", func(cv *Canvas) {
+		gp := node(t, cv, "g540")
+		par := gp.AsTree().Parent
+		nk := par.AsTree().NumChildren()
+		selectNodes(t, cv, "g540")
+		cv.DuplicateSelected()
+		sel := cv.EditState.SelectedList(reflectx.Ascending)
+		require.Len(t, sel, 1, "the copy is selected")
+		cp := sel[0]
+		assert.Equal(t, nk+1, par.AsTree().NumChildren(), "one copy")
+		assert.Equal(t, gp.AsTree().IndexInParent()+1, cp.AsTree().IndexInParent(), "above it")
+		assert.Equal(t, 3, gp.AsTree().NumChildren(), "nothing added to the group")
+		names := map[string]int{}
+		cv.SVG.Root().WalkDown(func(n tree.Node) bool {
+			names[n.AsTree().Name]++
+			return tree.Continue
+		})
+		cp.AsTree().WalkDown(func(n tree.Node) bool {
+			assert.Equal(t, 1, names[n.AsTree().Name], "unique name: %s", n.AsTree().Name)
+			return tree.Continue
+		})
+		assert.Equal(t, 3, cp.AsTree().NumChildren())
+		assert.NotEqual(t, gp, cp)
+	})
+}
+
+// TestDuplicateInGroup tests that duplicating an element of a group puts the
+// copy at the top of the current layer, where it is shown as the original.
+func TestDuplicateInGroup(t *testing.T) {
+	var cp svg.Node
+	runCanvas(t, "gradientgp_rot.svg", func(cv *Canvas) {
+		selectNodes(t, cv, "rect5975") // in g4707, translated, in layer g12, transformed
+		cv.DuplicateSelected()
+		sel := cv.EditState.SelectedList(reflectx.Ascending)
+		require.Len(t, sel, 1)
+		cp = sel[0]
+		ly := node(t, cv, "g12")
+		assert.Equal(t, ly, cp.AsTree().Parent, "in the layer")
+		assert.Equal(t, ly.AsTree().NumChildren()-1, cp.AsTree().IndexInParent(), "at its top")
+		assert.Equal(t, 3, node(t, cv, "g4707").AsTree().NumChildren(), "not in the group")
+	}, func(cv *Canvas) {
+		ob := node(t, cv, "rect5975").AsNodeBase().BBox
+		cb := cp.AsNodeBase().BBox
+		assert.Greater(t, ob.Size().X, float32(1))
+		assert.InDelta(t, ob.Min.X, cb.Min.X, 1)
+		assert.InDelta(t, ob.Min.Y, cb.Min.Y, 1)
+		assert.InDelta(t, ob.Max.X, cb.Max.X, 1)
+		assert.InDelta(t, ob.Max.Y, cb.Max.Y, 1)
+	})
+}
+
+// TestUnGroupKeepsPlace tests that ungrouping a group with a transform,
+// whose elements have transforms of their own, keeps them where they are.
+func TestUnGroupKeepsPlace(t *testing.T) {
+	names := []string{"rect5971", "path5973", "rect5975"}
+	bbs := map[string]math32.Box2{}
+	runCanvas(t, "gradientgp_rot.svg", func(cv *Canvas) {
+		for _, nm := range names {
+			bbs[nm] = node(t, cv, nm).AsNodeBase().BBox
+		}
+		selectNodes(t, cv, "g4707")
+		cv.SelectUnGroup()
+	}, func(cv *Canvas) {
+		for _, nm := range names {
+			n := node(t, cv, nm)
+			assert.Equal(t, "g12", n.AsTree().Parent.AsTree().Name, "ungrouped")
+			ob, nb := bbs[nm], n.AsNodeBase().BBox
+			assert.InDelta(t, ob.Min.X, nb.Min.X, 1, nm)
+			assert.InDelta(t, ob.Min.Y, nb.Min.Y, 1, nm)
+			assert.InDelta(t, ob.Max.X, nb.Max.X, 1, nm)
+			assert.InDelta(t, ob.Max.Y, nb.Max.Y, 1, nm)
+		}
+	})
+}
+
+// TestUngroupButton tests that the ungroup button of the toolbar is enabled
+// only when a group is selected.
+func TestUngroupButton(t *testing.T) {
+	button := func(cv *Canvas) *core.FuncButton {
+		var bt *core.FuncButton
+		cv.modalTools.WalkDown(func(n tree.Node) bool {
+			if fb, ok := n.(*core.FuncButton); ok && fb.Text == "Ungroup" {
+				bt = fb
+				return tree.Break
+			}
+			return tree.Continue
+		})
+		require.NotNil(t, bt)
+		return bt
+	}
+	runCanvas(t, "rectgp.svg", func(cv *Canvas) {
+		selectNodes(t, cv, "rect59") // in the group
+		cv.UpdateModalToolbar()
+	}, func(cv *Canvas) {
+		assert.True(t, button(cv).StateIs(states.Disabled), "a path is selected")
+		selectNodes(t, cv, "g540")
+		cv.UpdateModalToolbar()
+	}, func(cv *Canvas) {
+		assert.False(t, button(cv).StateIs(states.Disabled), "a group is selected")
 	})
 }

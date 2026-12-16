@@ -73,7 +73,9 @@ func (cv *Canvas) MakeSelectToolbar(p *tree.Plan) {
 		w.SetFunc(cv.SelectGroup).SetText("Group").SetIcon(cicons.SelGroup).SetShortcut("Command+G")
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		cv.selectEnabledStyler(w)
+		w.FirstStyler(func(s *styles.Style) {
+			s.SetEnabled(cv.EditState.HasSelectedGroup())
+		})
 		w.SetFunc(cv.SelectUnGroup).SetText("Ungroup").SetIcon(cicons.SelUngroup).SetShortcut("Command+Shift+G")
 	})
 	tree.Add(p, func(w *core.Separator) {})
@@ -343,7 +345,7 @@ func (cv *Canvas) SelectUnGroup() { //types:add
 			tree.MoveToParent(k, np)
 			se := k.(svg.Node)
 			if !gp.Paint.Transform.IsIdentity() {
-				se.ApplyTransform(sv.SVG, gp.Paint.Transform) // group no longer there!
+				sv.applyParentTransform(se, gp.Paint.Transform) // group no longer there!
 			}
 		}
 	}

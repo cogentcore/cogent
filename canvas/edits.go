@@ -198,6 +198,17 @@ func (es *EditState) HasSelected() bool {
 	return len(es.Selected) > 0
 }
 
+// HasSelectedGroup returns whether a group (not a layer) is selected,
+// which can be ungrouped.
+func (es *EditState) HasSelectedGroup() bool {
+	for n := range es.Selected {
+		if _, isgp := n.(*svg.Group); isgp && !NodeIsLayer(n) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsSelected returns the selected status of given slice index
 func (es *EditState) IsSelected(itm svg.Node) bool {
 	if _, ok := es.Selected[itm]; ok {

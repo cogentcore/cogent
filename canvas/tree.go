@@ -14,6 +14,7 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/styles/units"
@@ -294,18 +295,69 @@ func (cv *Canvas) DuplicateSelected() { //types:add
 		return
 	}
 	sv := cv.SVG
+	es := &cv.EditState
 	sv.UndoSave("DuplicateSelected", "")
+	var dups []svg.Node
 	for _, tr := range tvl {
 		ctr := tr.AsCoreTree()
 		ctr.Duplicate()
 		idx := ctr.IndexInParent()
 		nw := ctr.Parent.AsTree().Child(idx + 1).(core.Treer).AsCoreTree()
-		sv.SVG.GradientDuplicateNode(nw.SyncNode.(svg.Node))
+		dup := nw.SyncNode.(svg.Node)
+		// the copy and everything in it get new names (ids), and gradients
+		dup.AsTree().WalkDown(func(n tree.Node) bool {
+			if sn, ok := n.(svg.Node); ok {
+				sv.SetSVGName(sn)
+				sv.SVG.GradientDuplicateNode(sn)
+			}
+			return tree.Continue
+		})
+		sv.moveOutOfGroup(dup)
+		dups = append(dups, dup)
+	}
+	es.ResetSelected() // the copies are selected, to move them
+	for _, d := range dups {
+		es.Select(d)
 	}
 	cv.SetStatus("Duplicated selected items")
 	cv.ChangeMade()
+	sv.UpdateSelect()
 	sv.UpdateView()
 	cv.UpdateTree() // defs update
+}
+
+// moveOutOfGroup moves the given copy of an element of a group (not a
+// layer) to the top of the current layer (or the layer of the group, or the
+// drawing), where it stays where it is shown.
+func (sv *SVG) moveOutOfGroup(n svg.Node) {
+	par := n.AsTree().Parent
+	if _, isgp := par.(*svg.Group); !isgp || NodeIsLayer(par) {
+		return
+	}
+	var to tree.Node
+	if cl := sv.EditState().CurLayer; cl != "" {
+		to = sv.Root().ChildByName(cl, 1)
+	}
+	if to == nil {
+		to = NodeParentLayer(par)
+	}
+	if to == nil {
+		to = sv.Root().This
+	}
+	from := n.AsNodeBase().ParentTransform(false)
+	tree.MoveToParent(n, to)
+	sv.applyParentTransform(n, n.AsNodeBase().ParentTransform(false).Inverse().Mul(from))
+}
+
+// applyParentTransform applies the given transform, in the coordinates of
+// the parent of the given node, to the node: [svg.Node.ApplyTransform] takes
+// it within the own transform of the node.
+func (sv *SVG) applyParentTransform(n svg.Node, xf math32.Matrix2) {
+	if xf.IsIdentity() {
+		return
+	}
+	own := n.AsNodeBase().Paint.Transform
+	n.ApplyTransform(sv.SVG, own.Inverse().Mul(xf).Mul(own))
 }
 
 // CopySelected copies selected items in SVG view, using Tree methods.
