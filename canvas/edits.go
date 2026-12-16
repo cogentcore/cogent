@@ -245,12 +245,11 @@ func (es *EditState) SelectedList(order reflectx.SortOrder) []svg.Node {
 func (sv *SVG) DepthMap() map[tree.Node]int {
 	m := make(map[tree.Node]int)
 	depth := 0
-	n := tree.Next(sv.This)
-	for n != nil {
+	sv.Root().WalkDown(func(n tree.Node) bool { // the nodes of the drawing
 		m[n] = depth
 		depth++
-		n = tree.Next(n)
-	}
+		return tree.Continue
+	})
 	return m
 }
 

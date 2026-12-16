@@ -348,3 +348,25 @@ func TestTreeSelectLayers(t *testing.T) {
 		assert.False(t, es.HasSelected(), "hidden")
 	})
 }
+
+// TestGroupKeepsDepth tests that grouping keeps the depth order of the
+// grouped items, whatever the order of their selection.
+func TestGroupKeepsDepth(t *testing.T) {
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		names := []string{"rect847", "rect59", "rect318", "text425"}
+		par := node(t, cv, names[0]).AsTree().Parent
+		// the group takes the place of the frontmost item
+		at := node(t, cv, names[len(names)-1]).AsTree().IndexInParent() - (len(names) - 1)
+		selectNodes(t, cv, "text425", "rect59", "rect847", "rect318") // not in depth order
+		cv.SelectGroup()
+		gp := node(t, cv, names[0]).AsTree().Parent
+		require.NotEqual(t, par, gp, "grouped")
+		var got []string
+		for _, k := range gp.AsTree().Children {
+			got = append(got, k.AsTree().Name)
+		}
+		assert.Equal(t, names, got, "the depth order is kept")
+		assert.Equal(t, par, gp.AsTree().Parent)
+		assert.Equal(t, at, gp.AsTree().IndexInParent(), "the group is where the frontmost item was")
+	})
+}
