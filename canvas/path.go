@@ -108,68 +108,77 @@ func (sv *SVG) UpdateNodeSprites() {
 			InactivateNodePoint(sprites, i)
 			continue
 		}
+		// a node that closes its subpath on its start is the same node as
+		// the start, which has the handle, and selects it
+		selIdx := i
+		if st := closingStart(es.PathNodes, i); st >= 0 {
+			selIdx = st
+			sprites.InactivateSpriteNoLock(SpriteName(SpNodePoint, SpNone, i))
+		}
 		ept := pn.TEnd.ToPoint()
-		sp := sv.Sprite(SpNodePoint, pn.Cmd, i, image.Point{}, func(sp *core.Sprite) {
-			sp.On(events.MouseEnter, func(e events.Event) {
-				es.NodeHover = i
-				e.SetHandled()
-				sv.NeedsRender()
-			})
-			sp.On(events.MouseLeave, func(e events.Event) {
-				es.NodeHover = -1
-				e.SetHandled()
-				sv.NeedsRender()
-			})
-			sp.OnClick(func(e events.Event) {
-				e.SetHandled()
-				if es.Tool == BezierTool {
-					if i == 0 {
-						sv.CloseActivePath(e.HasAnyModifier(key.Alt))
-					} else if i == len(es.PathNodes)-1 {
-						sv.EndActivePath()
+		if selIdx == i {
+			sp := sv.Sprite(SpNodePoint, pn.Cmd, i, image.Point{}, func(sp *core.Sprite) {
+				sp.On(events.MouseEnter, func(e events.Event) {
+					es.NodeHover = i
+					e.SetHandled()
+					sv.NeedsRender()
+				})
+				sp.On(events.MouseLeave, func(e events.Event) {
+					es.NodeHover = -1
+					e.SetHandled()
+					sv.NeedsRender()
+				})
+				sp.OnClick(func(e events.Event) {
+					e.SetHandled()
+					if es.Tool == BezierTool {
+						if i == 0 {
+							sv.CloseActivePath(e.HasAnyModifier(key.Alt))
+						} else if i == len(es.PathNodes)-1 {
+							sv.EndActivePath()
+						}
+						return
 					}
-					return
-				}
-				es.NodeSelectAction(i, e.SelectMode())
-				sv.UpdateView()
-			})
-			sp.OnSlideStart(func(e events.Event) {
-				if es.Tool == BezierTool {
+					es.NodeSelectAction(i, e.SelectMode())
+					sv.UpdateView()
+				})
+				sp.OnSlideStart(func(e events.Event) {
+					if es.Tool == BezierTool {
+						e.SetHandled()
+						return
+					}
+					if len(es.NodeSelect) == 0 {
+						es.SelectNode(i)
+					} else if !e.HasAnyModifier(key.Shift, key.Meta) && len(es.NodeSelect) == 1 && !es.NodeIsSelected(i) {
+						es.ResetSelectedNodes()
+						es.SelectNode(i)
+					}
+					es.DragNodeStart(e.Pos())
+					es.PathNodesOrig = sv.PathNodes(es.ActivePath)
+					sv.Styles.Cursor = cursors.Move
+					sv.NeedsRender()
 					e.SetHandled()
-					return
-				}
-				if len(es.NodeSelect) == 0 {
-					es.SelectNode(i)
-				} else if !e.HasAnyModifier(key.Shift, key.Meta) && len(es.NodeSelect) == 1 && !es.NodeIsSelected(i) {
-					es.ResetSelectedNodes()
-					es.SelectNode(i)
-				}
-				es.DragNodeStart(e.Pos())
-				es.PathNodesOrig = sv.PathNodes(es.ActivePath)
-				sv.Styles.Cursor = cursors.Move
-				sv.NeedsRender()
-				e.SetHandled()
-			})
-			sp.OnSlideMove(func(e events.Event) {
-				if es.Tool == BezierTool {
+				})
+				sp.OnSlideMove(func(e events.Event) {
+					if es.Tool == BezierTool {
+						e.SetHandled()
+						return
+					}
+					sv.SpriteNodeDrag(i, e)
+					sv.Styles.Cursor = cursors.Move
 					e.SetHandled()
-					return
-				}
-				sv.SpriteNodeDrag(i, e)
-				sv.Styles.Cursor = cursors.Move
-				e.SetHandled()
-			})
-			sp.OnSlideStop(func(e events.Event) {
-				if es.Tool == BezierTool {
-					sv.InactivateAlignSprites()
+				})
+				sp.OnSlideStop(func(e events.Event) {
+					if es.Tool == BezierTool {
+						sv.InactivateAlignSprites()
+						e.SetHandled()
+						return
+					}
+					sv.ManipDone()
 					e.SetHandled()
-					return
-				}
-				sv.ManipDone()
-				e.SetHandled()
+				})
 			})
-		})
-		sv.SetSpritePos(sp, ept.X, ept.Y)
+			sv.SetSpritePos(sp, ept.X, ept.Y)
+		}
 
 		ctrlEvents := func(sp *core.Sprite, i int, ctyp Sprites) {
 			sp.On(events.MouseEnter, func(e events.Event) {
@@ -208,7 +217,7 @@ func (sv *SVG) UpdateNodeSprites() {
 				sv.UpdateLineAddSprite()
 			}
 		} else {
-			if _, isSel := es.NodeSelect[i]; isSel {
+			if _, isSel := es.NodeSelect[selIdx]; isSel {
 				switch pn.Cmd {
 				case SpQuadTo:
 					sp1 := sv.Sprite(SpNodeCtrl, SpQuad1, i, ept, func(sp *core.Sprite) {
@@ -383,6 +392,9 @@ func (sv *SVG) PathNodeMove(pidx int, pointOnly bool, dv math32.Vector2, dxf mat
 				path.Data[cn.Index+2] = end.Y
 				break
 			}
+		}
+		if j := closingNode(es.PathNodesOrig, pidx); j >= 0 { // the same node
+			sv.moveClosingNode(j, pointOnly, isSel, dv, dxf)
 		}
 	case SpLineTo:
 		path.Data[pn.Index+1] = end.X
@@ -715,6 +727,10 @@ func (sv *SVG) NodeReplace(ntyp Sprites, idx int) {
 func (sv *SVG) NodeDelete(idx int) {
 	es := sv.EditState()
 	pns := es.PathNodes
+	if j := closingNode(pns, idx); j >= 0 { // the same node as the start
+		es.ActivePath.Data = slices.Delete(es.ActivePath.Data, pns[j].Index, pns[j].EndIndex())
+		pns = sv.PathNodes(es.ActivePath)
+	}
 	pn := pns[idx]
 	p := es.ActivePath.Data
 	end := pn.EndIndex()
@@ -732,12 +748,79 @@ func (sv *SVG) NodeDelete(idx int) {
 	es.PathNodes = sv.PathNodes(es.ActivePath)
 }
 
+// closingNode returns the index of the node that ends the subpath started
+// by the node at index i on its start, just before the close of the
+// subpath, which is the same node as the start, or -1 if there is none.
+func closingNode(pns []*PathNode, i int) int {
+	if i >= len(pns) || pns[i].Cmd != SpMoveTo {
+		return -1
+	}
+	for j := i + 1; j < len(pns); j++ {
+		switch pns[j].Cmd {
+		case SpMoveTo:
+			return -1
+		case SpClose:
+			if j-1 > i && pns[j-1].End.Sub(pns[i].End).Length() < 1.0e-3 {
+				return j - 1
+			}
+			return -1
+		}
+	}
+	return -1
+}
+
+// closingStart returns the index of the start of the subpath that the node
+// at index j closes on its start, as the same node, or -1 if it does not.
+func closingStart(pns []*PathNode, j int) int {
+	if j+1 >= len(pns) || pns[j+1].Cmd != SpClose {
+		return -1
+	}
+	for i := j - 1; i >= 0; i-- {
+		if pns[i].Cmd == SpMoveTo {
+			if closingNode(pns, i) == j {
+				return i
+			}
+			return -1
+		}
+	}
+	return -1
+}
+
+// moveClosingNode moves the node at index j, which closes its subpath on its
+// start, with the start, by the given delta transform, as PathNodeMove.
+func (sv *SVG) moveClosingNode(j int, pointOnly, isSel bool, dv math32.Vector2, dxf math32.Matrix2) {
+	es := sv.EditState()
+	path := es.ActivePath
+	pn := es.PathNodesOrig[j]
+	end := dxf.MulPoint(pn.End)
+	switch pn.Cmd {
+	case SpLineTo:
+		path.Data[pn.Index+1] = end.X
+		path.Data[pn.Index+2] = end.Y
+	case SpQuadTo:
+		path.Data[pn.Index+3] = end.X
+		path.Data[pn.Index+4] = end.Y
+	case SpCubeTo:
+		path.Data[pn.Index+5] = end.X
+		path.Data[pn.Index+6] = end.Y
+		if !pointOnly && isSel {
+			cp2 := dxf.MulPoint(pn.Cp2)
+			path.Data[pn.Index+3] = cp2.X
+			path.Data[pn.Index+4] = cp2.Y
+			if sp2, ok := sv.SpritesNoLock().SpriteByNameNoLock(SpriteName(SpNodeCtrl, SpCube2, j)); ok {
+				sv.SetSpritePos(sp2, int(pn.TCp2.X+dv.X), int(pn.TCp2.Y+dv.Y))
+			}
+		}
+	}
+}
+
 // pathNodeCount returns the number of nodes of the given path, other than
-// closes.
+// closes and nodes that close a subpath on its start (the same node).
 func (sv *SVG) pathNodeCount(path *svg.Path) int {
 	n := 0
-	for _, pn := range sv.PathNodes(path) {
-		if pn.Cmd != SpClose {
+	pns := sv.PathNodes(path)
+	for i, pn := range pns {
+		if pn.Cmd != SpClose && closingStart(pns, i) < 0 {
 			n++
 		}
 	}
@@ -759,6 +842,21 @@ func (sv *SVG) EndActivePath() {
 		ap.AsTree().Delete()
 		sv.Canvas.UpdateTree()
 	}
+	sv.UpdateView()
+}
+
+// CancelActivePath deletes the active path being drawn with the bezier
+// tool, which stays the tool, to draw another one.
+func (sv *SVG) CancelActivePath() {
+	es := sv.EditState()
+	ap := es.ActivePath
+	if ap == nil {
+		return
+	}
+	sv.RemoveNodeSprites() // and the line to the next node
+	es.ResetSelected()
+	ap.AsTree().Delete()
+	sv.Canvas.UpdateTree()
 	sv.UpdateView()
 }
 

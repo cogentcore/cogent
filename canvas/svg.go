@@ -108,10 +108,11 @@ func (sv *SVG) Init() {
 		switch kf {
 		case keymap.Abort:
 			e.SetHandled()
-			if es.Tool == BezierTool {
-				sv.NodeDeleteLast()
+			if es.Tool == BezierTool { // erases the path being drawn
+				sv.CancelActivePath()
+				break
 			}
-			sv.Canvas.SetTool(SelectTool) // which ends the active path
+			sv.Canvas.SetTool(SelectTool)
 		case keymap.Enter:
 			e.SetHandled()
 			if es.Tool == BezierTool {

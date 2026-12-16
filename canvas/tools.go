@@ -6,12 +6,14 @@ package canvas
 
 import (
 	"cogentcore.org/cogent/canvas/cicons"
+	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/styles/units"
+	"cogentcore.org/core/svg"
 	"cogentcore.org/core/tree"
 )
 
@@ -47,7 +49,7 @@ var ToolHelpMap = map[Tools]string{
 	NodeTool:    "Click to select a path to edit <b>Alt</b> = only move node, not control points, <b>Ctrl</b> = constrain to axis with smallest delta",
 	RectTool:    "Drag to add a new rectangle <b>Ctrl</b> = square",
 	EllipseTool: "Drag to add a new ellipse <b>Ctrl</b> = circle",
-	BezierTool:  "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines, <b>Enter</b> or click on same spot when done (Alt closes)",
+	BezierTool:  "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines; click the first point to close (<b>Alt</b> = by a curve), <b>Enter</b> or click the last point when done, <b>Esc</b> to erase",
 }
 
 // SetTool sets the current active tool
@@ -60,7 +62,13 @@ func (cv *Canvas) SetTool(tl Tools) {
 	if es.Tool == BezierTool {
 		cv.SVG.EndActivePath()
 	}
-	if es.Tool != SelectTool && es.Tool != SelBoxTool {
+	selTool := func(t Tools) bool { return t == SelectTool || t == SelBoxTool }
+	switch {
+	case es.Tool == NodeTool && selTool(tl): // keeps the selected object
+		es.ResetSelectedNodes()
+	case selTool(es.Tool) && tl == NodeTool:
+		cv.keepFirstSelected()
+	case !selTool(es.Tool):
 		es.ResetSelected()
 		es.ResetSelectedNodes()
 	}
@@ -154,4 +162,24 @@ func (cv *Canvas) MakeTools(p *tree.Plan) {
 			s.SetState(cv.EditState.Tool == TextTool, states.Selected)
 		})
 	})
+}
+
+// keepFirstSelected keeps only the first selected object selected, for the
+// node tool, and makes it the path whose nodes are edited, if it is one.
+func (cv *Canvas) keepFirstSelected() {
+	es := &cv.EditState
+	es.ResetSelectedNodes()
+	es.ActivePath = nil
+	sls := es.SelectedList(reflectx.Ascending)
+	if len(sls) == 0 {
+		return
+	}
+	first := sls[0]
+	es.ResetSelected()
+	es.Select(first)
+	if fsn := svg.FirstNonGroupNode(first); fsn != nil {
+		if p, ok := fsn.(*svg.Path); ok {
+			es.ActivePath = p
+		}
+	}
 }

@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
+	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/math32"
@@ -252,7 +254,7 @@ func TestDrawBezier(t *testing.T) {
 	}), func(cv *Canvas) {
 		core.SendKeyFunction(cv.SVG, keymap.Abort)
 		assert.Equal(t, npath+2, count[*svg.Path](cv), "a path of one point is deleted on abort")
-		assert.Equal(t, SelectTool, cv.EditState.Tool)
+		assert.Equal(t, BezierTool, cv.EditState.Tool, "the tool is kept")
 	})
 }
 
@@ -383,5 +385,97 @@ func TestDragClosedFirstNode(t *testing.T) {
 		sp, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodePoint, SpNone, 4))
 		sprites.Unlock()
 		assert.False(t, ok && sp.Active, "no handle left behind")
+	})
+}
+
+// TestSelectNodeToolSwitch tests that switching from the select tool to the
+// node tool keeps the first selected object, whose nodes are edited, and
+// that switching back keeps it selected.
+func TestSelectNodeToolSwitch(t *testing.T) {
+	runCanvas(t, "node_paths.svg", func(cv *Canvas) {
+		es := &cv.EditState
+		a, b := node(t, cv, "path346"), node(t, cv, "path236")
+		cv.SetTool(SelectTool)
+		es.SelectAction(a, events.SelectOne, image.Point{})
+		es.SelectAction(b, events.ExtendOne, image.Point{})
+		cv.SVG.UpdateSelect()
+		cv.SetTool(NodeTool)
+		assert.Equal(t, []svg.Node{a}, es.SelectedList(reflectx.Ascending), "the first selected is kept")
+		assert.Equal(t, a, svg.Node(es.ActivePath), "its nodes are edited")
+		assert.NotEmpty(t, es.PathNodes)
+		cv.SetTool(SelectTool)
+		assert.Equal(t, []svg.Node{a}, es.SelectedList(reflectx.Ascending), "kept selected")
+		cv.SetTool(NodeTool)
+		assert.Equal(t, a, svg.Node(es.ActivePath), "back to its nodes")
+	})
+}
+
+// TestBezierEscape tests that Esc erases the path being drawn with the
+// bezier tool, which stays the tool.
+func TestBezierEscape(t *testing.T) {
+	var np int
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		np = count[*svg.Path](cv)
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		for _, p := range []image.Point{{600, 800}, {700, 760}, {800, 820}} {
+			click(b, p)
+			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		}
+	}), func(cv *Canvas) {
+		require.Equal(t, np+1, count[*svg.Path](cv))
+		core.SendKey(cv.SVG, 0, key.CodeEscape)
+		assert.Nil(t, cv.EditState.ActivePath)
+		assert.Equal(t, np, count[*svg.Path](cv), "erased")
+		assert.Equal(t, BezierTool, cv.EditState.Tool)
+		sprites := cv.SVG.SpritesLock()
+		sp, ok := sprites.SpriteByNameNoLock(SpriteName(SpLineAdd, SpNone, 0))
+		sprites.Unlock()
+		assert.False(t, ok && sp.Active, "no line to a next node")
+	})
+}
+
+// TestDragSmoothClosedFirstNode tests that the node that ends a path closed
+// by a curve, on its first node, is the same node as the first one: it has
+// no handle of its own, moves with it, and is deleted with it.
+func TestDragSmoothClosedFirstNode(t *testing.T) {
+	pts := []image.Point{{600, 800}, {700, 760}, {800, 820}, {760, 920}, {640, 930}, {600, 800}}
+	var path *svg.Path
+	var start math32.Vector2
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		for _, p := range pts {
+			click(b, p, key.Alt)
+			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		}
+	}), func(cv *Canvas) {
+		cv.SVG.SVG.Root.WalkDown(func(n tree.Node) bool {
+			if p, ok := n.(*svg.Path); ok {
+				path = p // the last one
+			}
+			return tree.Continue
+		})
+		editPath(t, cv, path.Name)
+		require.Equal(t, []Sprites{SpMoveTo, SpCubeTo, SpCubeTo, SpCubeTo, SpCubeTo, SpCubeTo, SpClose}, cmds(cv))
+		pns := cv.EditState.PathNodes
+		start = pns[0].End
+		require.Equal(t, start, pns[5].End, "closed by a curve on the first node")
+		sprites := cv.SVG.SpritesLock()
+		sp, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodePoint, SpNone, 5))
+		sprites.Unlock()
+		assert.False(t, ok && sp.Active, "no handle for the node on the first one")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, pts[0], image.Pt(560, 740))
+	}), func(cv *Canvas) {
+		pns := cv.SVG.PathNodes(path)
+		require.Len(t, pns, 7)
+		assert.Greater(t, pns[0].End.Sub(start).Length(), float32(20), "the first node moved")
+		assert.Equal(t, pns[0].End, pns[5].End, "the closing node moved with it")
+		assert.Equal(t, pns[0].End, pns[6].End, "and the close")
+		cv.EditState.PathNodes = pns
+		cv.SVG.NodeDelete(0)
+		assert.Equal(t, []Sprites{SpMoveTo, SpCubeTo, SpCubeTo, SpCubeTo, SpClose}, cmds(cv), "deleted with the first node")
+		assert.Equal(t, 4, cv.SVG.pathNodeCount(path))
 	})
 }
