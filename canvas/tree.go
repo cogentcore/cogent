@@ -304,14 +304,7 @@ func (cv *Canvas) DuplicateSelected() { //types:add
 		idx := ctr.IndexInParent()
 		nw := ctr.Parent.AsTree().Child(idx + 1).(core.Treer).AsCoreTree()
 		dup := nw.SyncNode.(svg.Node)
-		// the copy and everything in it get new names (ids), and gradients
-		dup.AsTree().WalkDown(func(n tree.Node) bool {
-			if sn, ok := n.(svg.Node); ok {
-				sv.SetSVGName(sn)
-				sv.SVG.GradientDuplicateNode(sn)
-			}
-			return tree.Continue
-		})
+		sv.newCopyIDs(dup)
 		sv.moveOutOfGroup(dup)
 		dups = append(dups, dup)
 	}
@@ -324,6 +317,18 @@ func (cv *Canvas) DuplicateSelected() { //types:add
 	sv.UpdateSelect()
 	sv.UpdateView()
 	cv.UpdateTree() // defs update
+}
+
+// newCopyIDs gives the given copy of an element, and everything in it, new
+// unique names (ids), and copies of their gradients.
+func (sv *SVG) newCopyIDs(n svg.Node) {
+	n.AsTree().WalkDown(func(k tree.Node) bool {
+		if sn, ok := k.(svg.Node); ok {
+			sv.SetSVGName(sn)
+			sv.SVG.GradientDuplicateNode(sn)
+		}
+		return tree.Continue
+	})
 }
 
 // moveOutOfGroup moves the given copy of an element of a group (not a
@@ -400,9 +405,19 @@ func (cv *Canvas) PasteClip() { //types:add
 	tv := cv.tree
 	parent := sv.NewParent(false)
 	pn := tv.FindSyncNode(parent)
+	np := parent.AsTree().NumChildren()
 	pn.PasteChildren(md, events.DropCopy)
+	es := &cv.EditState
+	es.ResetSelected() // the pasted items are selected, to move them
+	for _, k := range parent.AsTree().Children[np:] {
+		if sn, ok := k.(svg.Node); ok {
+			sv.newCopyIDs(sn)
+			es.Select(sn)
+		}
+	}
 	cv.SetStatus("Pasted items from clipboard")
 	cv.ChangeMade()
+	sv.UpdateSelect()
 	cv.UpdateSVG()
 }
 

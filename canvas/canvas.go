@@ -260,8 +260,38 @@ func (cv *Canvas) OpenDrawing(fnm core.Filename) error {
 	return err
 }
 
-// OpenDrawingCheck opens a new .svg drawing, checking for autosave file.
+// OpenDrawingCheck opens a new .svg drawing, first asking whether to save
+// the unsaved changes of the current drawing, if any, and checking for an
+// autosave file.
 func (cv *Canvas) OpenDrawingCheck(fnm core.Filename) error { //types:add
+	if !cv.EditState.Changed {
+		return cv.openDrawingAutosave(fnm)
+	}
+	d := core.NewBody("Unsaved changes")
+	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("There are unsaved changes in %s", fsx.DirAndFile(string(cv.Filename))))
+	d.AddBottomBar(func(bar *core.Frame) {
+		d.AddCancel(bar)
+		d.AddOK(bar).SetText("Open without saving").OnClick(func(e events.Event) {
+			cv.openDrawingAutosave(fnm)
+		})
+		d.AddOK(bar).SetText("Save and open").OnClick(func(e events.Event) {
+			if cv.Filename == "" { // a new drawing: saved as, then opened again
+				cv.SaveDrawing()
+				return
+			}
+			if err := cv.SaveDrawing(); err != nil {
+				core.ErrorSnackbar(cv, err)
+				return
+			}
+			cv.openDrawingAutosave(fnm)
+		})
+	})
+	d.RunDialog(cv)
+	return nil
+}
+
+// openDrawingAutosave opens a new .svg drawing, checking for an autosave file.
+func (cv *Canvas) openDrawingAutosave(fnm core.Filename) error {
 	if !cv.AutosaveCheck(fnm) {
 		return cv.OpenDrawing(fnm)
 	}

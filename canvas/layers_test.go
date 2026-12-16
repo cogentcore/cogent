@@ -478,3 +478,29 @@ func TestUngroupButton(t *testing.T) {
 		assert.False(t, button(cv).StateIs(states.Disabled), "a group is selected")
 	})
 }
+
+// TestPasteGroup tests that pasting a copied group gives the pasted group,
+// and everything in it, new names (ids), and selects it.
+func TestPasteGroup(t *testing.T) {
+	runCanvas(t, "rectgp.svg", func(cv *Canvas) {
+		gp := node(t, cv, "g540")
+		selectNodes(t, cv, "g540")
+		cv.CopySelected()
+		cv.PasteClip()
+		sel := cv.EditState.SelectedList(reflectx.Ascending)
+		require.Len(t, sel, 1, "the pasted group is selected")
+		cp := sel[0]
+		assert.NotEqual(t, gp, cp)
+		assert.Equal(t, 3, cp.AsTree().NumChildren())
+		names := map[string]int{}
+		cv.SVG.Root().WalkDown(func(n tree.Node) bool {
+			names[n.AsTree().Name]++
+			return tree.Continue
+		})
+		cp.AsTree().WalkDown(func(n tree.Node) bool {
+			assert.Equal(t, 1, names[n.AsTree().Name], "unique name: %s", n.AsTree().Name)
+			assert.NotContains(t, n.AsTree().Name, "_Copy")
+			return tree.Continue
+		})
+	})
+}
