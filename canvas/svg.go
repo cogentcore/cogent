@@ -157,18 +157,15 @@ func (sv *SVG) Init() {
 		es := sv.EditState()
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		sv.SetFocusQuiet()
+		extend := e.SelectMode() != events.SelectOne // only within the layer of the selection
 		var sob, other svg.Node
 		if es.Tool == NodeTool {
-			sob, other = sv.selectContainsPoint(e.Pos(), true, true) // yes leavesonly, yes exclude existing sels
+			sob, other = sv.selectContainsPoint(e.Pos(), true, true, extend) // yes leavesonly, yes exclude existing sels
 		} else {
-			sob, other = sv.selectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
+			sob, other = sv.selectContainsPoint(e.Pos(), false, true, extend) // not leavesonly, yes exclude existing sels
 		}
-		if sob == nil && other != nil && (isSelTool || es.Tool == NodeTool) {
-			if e.SelectMode() == events.SelectOne { // the selection is reset below, so the next click selects it
-				core.MessageSnackbar(sv, "Object in a different layer than the selection: not selected; click again to select it")
-			} else {
-				core.MessageSnackbar(sv, "Object in a different layer than the selection: not added to it")
-			}
+		if other != nil && isSelTool {
+			core.MessageSnackbar(sv, "Object in a different layer than the selection: not added to it")
 		}
 		es.MouseDownSel = sob
 		es.BoxExtend = false
@@ -249,7 +246,7 @@ func (sv *SVG) Init() {
 			es.SelectNoDrag = false
 			e.SetHandled()
 			if sob == nil {
-				sob = sv.SelectContainsPoint(e.Pos(), false, false) // don't exclude existing sel
+				sob, _ = sv.selectContainsPoint(e.Pos(), false, false, e.SelectMode() != events.SelectOne) // don't exclude existing sel
 			}
 			if sob != nil {
 				es.SelectAction(sob, e.SelectMode(), e.Pos())
@@ -325,7 +322,7 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.SlideStop, func(e events.Event) {
 		es := sv.EditState()
-		sob := sv.SelectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
+		sob, _ := sv.selectContainsPoint(e.Pos(), false, true, e.SelectMode() != events.SelectOne) // not leavesonly, yes exclude existing sels
 
 		if es.InAction() {
 			es.SelectNoDrag = false
@@ -338,7 +335,7 @@ func (sv *SVG) Init() {
 			es.SelectNoDrag = false
 			e.SetHandled()
 			if sob == nil {
-				sob = sv.SelectContainsPoint(e.Pos(), false, false) // don't exclude existing sel
+				sob, _ = sv.selectContainsPoint(e.Pos(), false, false, e.SelectMode() != events.SelectOne) // don't exclude existing sel
 			}
 			if sob != nil {
 				es.SelectAction(sob, e.SelectMode(), e.Pos())

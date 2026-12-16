@@ -220,8 +220,8 @@ func TestSelectClickOffInBBox(t *testing.T) {
 }
 
 // TestSelectOtherLayer tests clicking an object in a layer other than that
-// of the selection: it is not selected, but it is reported, and the next
-// click selects it.
+// of the selection: a plain click selects it, but with a modifier key, it is
+// not added to the selection (which is reported).
 func TestSelectOtherLayer(t *testing.T) {
 	var center, rc image.Point
 	runCanvas(t, "seplays.svg", func(cv *Canvas) {
@@ -232,17 +232,21 @@ func TestSelectOtherLayer(t *testing.T) {
 		click(b, center)
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames())
-		n, other := cv.SVG.selectContainsPoint(rc, false, true)
-		assert.Nil(t, n)
+		n, other := cv.SVG.selectContainsPoint(rc, false, true, true)
+		assert.Nil(t, n, "not added to the selection")
 		assert.Equal(t, node(t, cv, "rect847"), other)
+		n, other = cv.SVG.selectContainsPoint(rc, false, true, false)
+		assert.Equal(t, node(t, cv, "rect847"), n, "selected by itself")
+		assert.Nil(t, other)
 	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, rc, key.Meta)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames(), "not added")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
 		click(b, rc)
 	}), func(cv *Canvas) {
-		assert.False(t, cv.EditState.HasSelected(), "not selected, and the selection is reset")
-	}, unlocked(func(b *core.Body, cv *Canvas) {
-		click(b, rc)
-	}), func(cv *Canvas) {
-		assert.Equal(t, []string{"rect847"}, cv.EditState.SelectedNames(), "the next click selects it")
+		assert.Equal(t, []string{"rect847"}, cv.EditState.SelectedNames(), "a plain click selects it")
 	})
 }
 

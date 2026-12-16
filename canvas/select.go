@@ -592,21 +592,21 @@ var SelectTolerance float32 = 3
 // [SelectTolerance]; nil if none. If leavesOnly is set then only nodes
 // that have no nodes (leaves, terminal nodes) will be considered.
 // If excludeSel, any leaf nodes that are within the current edit selection are
-// excluded,
+// excluded. Nodes in locked or hidden layers are never found.
 func (sv *SVG) SelectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) svg.Node {
-	n, _ := sv.selectContainsPoint(pt, leavesOnly, excludeSel)
+	n, _ := sv.selectContainsPoint(pt, leavesOnly, excludeSel, false)
 	return n
 }
 
-// selectContainsPoint is [SVG.SelectContainsPoint], also returning the
-// topmost node that paints the point in a layer other than that of the
-// selection (which is not selectable), if any.
-func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) (rval, other svg.Node) {
+// selectContainsPoint is [SVG.SelectContainsPoint] for a selection that is
+// extended (with a modifier key) if extend is set: only a node in the layer
+// of the selection can be added to it, and the topmost node that paints the
+// point in another layer is returned as other, if there is no node to add.
+func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel, extend bool) (rval, other svg.Node) {
 	ptv := math32.FromPoint(pt)
 	es := sv.EditState()
 	var curlay tree.Node
-	fn := es.FirstSelectedNode()
-	if fn != nil {
+	if fn := es.FirstSelectedNode(); fn != nil && extend {
 		curlay = NodeParentLayer(fn)
 	}
 	svg.SVGWalkDownNoDefs(sv.Root(), func(n svg.Node, nb *svg.NodeBase) bool {
@@ -655,5 +655,8 @@ func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) 
 		}
 		return tree.Continue
 	})
+	if rval != nil {
+		other = nil
+	}
 	return rval, other
 }
