@@ -44,6 +44,7 @@ func (sv *SVG) ManipDone() {
 	sprites := sv.SpritesLock()
 	sv.InactivateSprites(SpAlignMatch)
 	es := sv.EditState()
+	boxSelected := false // by the box select tool, which then goes back to the select tool
 	switch {
 	case es.Action == BoxSelect:
 		bbox := math32.Box2{Min: math32.FromPoint(es.DragStartPos), Max: math32.FromPoint(es.DragPos)}
@@ -57,6 +58,7 @@ func (sv *SVG) ManipDone() {
 			for _, se := range sel {
 				es.Select(se)
 			}
+			boxSelected = es.Tool == SelBoxTool
 		}
 	default:
 	}
@@ -69,6 +71,9 @@ func (sv *SVG) ManipDone() {
 	es.DragSelStart(es.DragStartPos) // capture final state as new start
 	sv.UpdateView()
 	sv.Canvas.ChangeMade()
+	if boxSelected {
+		sv.Canvas.SetTool(SelectTool)
+	}
 }
 
 // SnapToPoint snaps value to given potential snap point, in screen pixel units.

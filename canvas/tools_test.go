@@ -137,7 +137,7 @@ func TestSelectMouse(t *testing.T) {
 		dragMods(b, image.Pt(850, 700), image.Pt(600, 290))
 	}), func(cv *Canvas) {
 		assert.Contains(t, cv.EditState.SelectedNames(), "rect318", "box tool selected")
-		cv.SetTool(SelectTool)
+		assert.Equal(t, SelectTool, cv.EditState.Tool, "back to the select tool")
 		selectNodes(t, cv, "rect318")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		dragMods(b, p318, p318.Add(image.Pt(100, 0)))

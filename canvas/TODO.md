@@ -1,7 +1,5 @@
 Bugs:
 
-* box select tool switches back to arrow after selecting
-
 * layers: active layer cannot be locked!
 
 * diagonal constraint reshape with lower-right control and Control should constrain to aspect ratio,
