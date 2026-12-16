@@ -157,13 +157,21 @@ func (sv *SVG) Init() {
 		es := sv.EditState()
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		sv.SetFocusQuiet()
-		var sob svg.Node
+		var sob, other svg.Node
 		if es.Tool == NodeTool {
-			sob = sv.SelectContainsPoint(e.Pos(), true, true) // yes leavesonly, yes exclude existing sels
+			sob, other = sv.selectContainsPoint(e.Pos(), true, true) // yes leavesonly, yes exclude existing sels
 		} else {
-			sob = sv.SelectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
+			sob, other = sv.selectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
+		}
+		if sob == nil && other != nil && (isSelTool || es.Tool == NodeTool) {
+			if e.SelectMode() == events.SelectOne { // the selection is reset below, so the next click selects it
+				core.MessageSnackbar(sv, "Object in a different layer than the selection: not selected; click again to select it")
+			} else {
+				core.MessageSnackbar(sv, "Object in a different layer than the selection: not added to it")
+			}
 		}
 		es.MouseDownSel = sob
+		es.BoxExtend = false
 
 		// fmt.Println(sv.Styles.Cursor)
 
@@ -196,6 +204,10 @@ func (sv *SVG) Init() {
 			es.DragSelStart(e.Pos())
 		case sob == nil || es.Tool == SelBoxTool:
 			es.DragStartPos = e.Pos()
+			if (es.Tool == SelectTool || es.Tool == SelBoxTool) && e.SelectMode() != events.SelectOne {
+				es.BoxExtend = true // keep the selection, and add to it
+				break
+			}
 			es.ResetSelected()
 			es.ResetSelectedNodes()
 			sv.RemoveNodeSprites()
@@ -243,6 +255,12 @@ func (sv *SVG) Init() {
 				es.SelectAction(sob, e.SelectMode(), e.Pos())
 				sv.UpdateSelect()
 			} else {
+				if e.SelectMode() == events.SelectOne { // clicked on nothing within the selection box
+					es.ResetSelected()
+					es.ResetSelectedNodes()
+					sv.RemoveNodeSprites()
+					sv.UpdateSelect()
+				}
 				if es.Tool != SelectTool { // click off = go to select
 					sv.Canvas.SetTool(SelectTool)
 				}
@@ -269,7 +287,7 @@ func (sv *SVG) Init() {
 			sv.UpdateView()
 			return
 		}
-		if es.HasSelected() {
+		if es.HasSelected() && !es.BoxExtend {
 			e.SetHandled()
 			switch {
 			case es.Action == NewElement:

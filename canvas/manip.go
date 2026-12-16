@@ -51,7 +51,9 @@ func (sv *SVG) ManipDone() {
 		sv.InactivateSprites(SpRubberBand)
 		sel := sv.SelectWithinBBox(bbox, false)
 		if len(sel) > 0 {
-			es.ResetSelected() // todo: extend select -- need mouse mod
+			if !es.BoxExtend {
+				es.ResetSelected()
+			}
 			for _, se := range sel {
 				es.Select(se)
 			}
@@ -59,6 +61,7 @@ func (sv *SVG) ManipDone() {
 	default:
 	}
 	es.DragReset()
+	es.BoxExtend = false
 	sprites.Unlock()
 	sv.Styles.Cursor = cursors.Arrow
 	es.ActDone()

@@ -8,7 +8,9 @@ import (
 	"image"
 	"testing"
 
+	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/svg"
 	"github.com/stretchr/testify/assert"
@@ -173,5 +175,72 @@ func TestTree(t *testing.T) {
 		assert.Len(t, cv.SVG.Root().Children, n0+1)
 		assert.True(t, NodeIsMetaData(cv.SVG.Root().Child(0)))
 		cv.UpdateAll()
+	})
+}
+
+// TestSelectPainted tests that clicking selects by what an element paints,
+// not by its bounding box.
+func TestSelectPainted(t *testing.T) {
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		el := node(t, cv, "ellipse318")
+		ebb := el.AsNodeBase().BBox
+		c := ebb.Center()
+		assert.Equal(t, el, cv.SVG.SelectContainsPoint(c.ToPoint(), true, false), "in the fill")
+		assert.Equal(t, el, cv.SVG.SelectContainsPoint(image.Pt(int(c.X), int(ebb.Max.Y)-1), true, false), "on the stroke")
+		corner := ebb.Min.Add(ebb.Size().MulScalar(0.05)).ToPoint() // in the bbox, outside the ellipse
+		assert.NotEqual(t, el, cv.SVG.SelectContainsPoint(corner, true, false), "the corner of its bbox is not painted")
+	})
+}
+
+// TestSelectClickOffInBBox tests that a click within the bounding box of
+// the selection, on nothing, unselects it.
+func TestSelectClickOffInBBox(t *testing.T) {
+	var center, corner image.Point
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		cv.SetTool(SelectTool)
+		ebb := node(t, cv, "ellipse318").AsNodeBase().BBox
+		center = ebb.Center().ToPoint()
+		corner = math32.Vec2(ebb.Max.X-4, ebb.Min.Y+4).ToPoint() // upper right: outside the ellipse and the rect
+		require.Nil(t, cv.SVG.SelectContainsPoint(corner, false, false))
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, center)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames())
+		assert.True(t, cv.EditState.SelectBBox.ContainsPoint(math32.FromPoint(corner)))
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, corner, key.Meta)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames(), "kept with a modifier")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, corner)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.HasSelected(), "unselected")
+	})
+}
+
+// TestSelectOtherLayer tests clicking an object in a layer other than that
+// of the selection: it is not selected, but it is reported, and the next
+// click selects it.
+func TestSelectOtherLayer(t *testing.T) {
+	var center, rc image.Point
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		cv.SetTool(SelectTool)
+		center = node(t, cv, "ellipse318").AsNodeBase().BBox.Center().ToPoint()
+		rc = node(t, cv, "rect847").AsNodeBase().BBox.Center().ToPoint() // outside of the ellipse bbox
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, center)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames())
+		n, other := cv.SVG.selectContainsPoint(rc, false, true)
+		assert.Nil(t, n)
+		assert.Equal(t, node(t, cv, "rect847"), other)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, rc)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.HasSelected(), "not selected, and the selection is reset")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, rc)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"rect847"}, cv.EditState.SelectedNames(), "the next click selects it")
 	})
 }

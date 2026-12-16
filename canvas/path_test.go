@@ -130,13 +130,16 @@ func TestPathDrag(t *testing.T) {
 
 // TestSelectPath tests selecting a path with the node tool by clicking it.
 func TestSelectPath(t *testing.T) {
-	var pt image.Point
+	var pt, inside image.Point
 	runCanvas(t, "node_paths.svg", func(cv *Canvas) {
 		cv.SetTool(NodeTool)
-		// within the ring of the closed path of a Q (an open path has no
-		// area, so only a click exactly on its line selects it)
+		// on the line of the closed path of a Q, which has no fill:
+		// only its stroke is painted, so within its ring is not on it
 		p := node(t, cv, "path346").(*svg.Path)
-		pt = p.ParentTransform(true).MulPoint(math32.Vec2(167, 135)).ToPoint()
+		xf := p.ParentTransform(true)
+		pt = xf.MulPoint(math32.Vec2(153.9231, 135.6275)).ToPoint()
+		inside = xf.MulPoint(math32.Vec2(167, 135)).ToPoint()
+		assert.Nil(t, cv.SVG.SelectContainsPoint(inside, true, false), "not painted within the ring")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		click(b, pt)
 	}), func(cv *Canvas) {

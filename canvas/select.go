@@ -15,7 +15,6 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/math32"
-	"cogentcore.org/core/paint/ppath/intersect"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/svg"
 	"cogentcore.org/core/tree"
@@ -584,12 +583,25 @@ func (sv *SVG) SelectWithinBBox(bbox math32.Box2, leavesOnly bool) []svg.Node {
 	return rval
 }
 
-// SelectContainsPoint finds the first node that contains the given
-// point in scene coordinates; nil if none. If leavesOnly is set then only nodes
+// SelectTolerance is how close, in pixels, a click must be to what an element
+// paints (its fill or stroke) to select it.
+var SelectTolerance float32 = 3
+
+// SelectContainsPoint finds the topmost node that paints the given
+// point in scene coordinates (see [svg.ContainsPoint]), within
+// [SelectTolerance]; nil if none. If leavesOnly is set then only nodes
 // that have no nodes (leaves, terminal nodes) will be considered.
 // If excludeSel, any leaf nodes that are within the current edit selection are
 // excluded,
 func (sv *SVG) SelectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) svg.Node {
+	n, _ := sv.selectContainsPoint(pt, leavesOnly, excludeSel)
+	return n
+}
+
+// selectContainsPoint is [SVG.SelectContainsPoint], also returning the
+// topmost node that paints the point in a layer other than that of the
+// selection (which is not selectable), if any.
+func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) (rval, other svg.Node) {
 	ptv := math32.FromPoint(pt)
 	es := sv.EditState()
 	var curlay tree.Node
@@ -597,7 +609,6 @@ func (sv *SVG) SelectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) 
 	if fn != nil {
 		curlay = NodeParentLayer(fn)
 	}
-	var rval svg.Node
 	svg.SVGWalkDownNoDefs(sv.Root(), func(n svg.Node, nb *svg.NodeBase) bool {
 		if n == sv.Root().This {
 			return tree.Continue
@@ -625,26 +636,24 @@ func (sv *SVG) SelectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) 
 		}
 		nl := NodeParentLayer(n)
 		if nl != nil {
-			if (curlay != nil && nl != curlay) || LayerIsLocked(nl) || !LayerIsVisible(nl) {
+			if LayerIsLocked(nl) || !LayerIsVisible(nl) {
+				return tree.Break
+			}
+			if curlay != nil && nl != curlay {
+				if svg.ContainsPoint(n, ptv, SelectTolerance) {
+					other = n
+				}
 				return tree.Break
 			}
 		}
-		if !nb.BBox.ContainsPoint(ptv) {
-			return tree.Continue
-		}
-		sz := nb.BBox.Size()
-		p, isPath := n.(*svg.Path)
-		if !isPath || sz.X < 12 || sz.Y < 12 { // small bbox footprint paths are too hard to hit
-			rval = n
+		if svg.ContainsPoint(n, ptv, SelectTolerance) {
+			rval = n // later (topmost) nodes replace earlier ones
 			return tree.Break
 		}
-		xf := p.ParentTransform(true).Inverse()
-		pxf := xf.MulPoint(ptv)
-		if intersect.Contains(p.Data, pxf.X, pxf.Y, p.Paint.Fill.Rule) {
-			rval = n
+		if nb.HasChildren() { // a group that does not contain the point: neither do its children
 			return tree.Break
 		}
 		return tree.Continue
 	})
-	return rval
+	return rval, other
 }

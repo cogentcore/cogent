@@ -13,6 +13,7 @@ import (
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/svg"
 	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
@@ -305,5 +306,64 @@ func TestSelectModes(t *testing.T) {
 		tree.MoveToParent(b, gp)
 		es.Select(b)
 		assert.Equal(t, []string{"rect318"}, es.SelectedNames(), "not both a group and its item")
+	})
+}
+
+// emptyPoint returns a point in the drawing, near its upper left, where
+// nothing is painted.
+func emptyPoint(t *testing.T, cv *Canvas) image.Point {
+	t.Helper()
+	r := cv.SVG.Geom.ContentBBox
+	for y := r.Min.Y + 10; y < r.Max.Y; y += 10 {
+		for x := r.Min.X + 10; x < r.Max.X; x += 10 {
+			pt := image.Pt(x, y)
+			if cv.SVG.SelectContainsPoint(pt, false, false) == nil {
+				return pt
+			}
+		}
+	}
+	t.Fatal("no empty point in the drawing")
+	return image.Point{}
+}
+
+// TestSelectClickOff tests that clicking on nothing unselects everything,
+// but not with a modifier key that extends the selection, and that a box
+// drawn from nothing with that key adds to the selection.
+func TestSelectClickOff(t *testing.T) {
+	var a, off image.Point
+	var bbox math32.Box2
+	var lineName string
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SetTool(SelectTool)
+		off = emptyPoint(t, cv)
+		a = center(node(t, cv, "rect318"))
+		var line svg.Node // the one path, a line (renamed from path81, as namedview81 has its id)
+		svg.SVGWalkDownNoDefs(cv.SVG.Root(), func(n svg.Node, nb *svg.NodeBase) bool {
+			if _, ok := n.(*svg.Path); ok {
+				line = n
+			}
+			return tree.Continue
+		})
+		require.NotNil(t, line)
+		bbox = line.AsNodeBase().BBox
+		lineName = line.AsTree().Name
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, a)
+		waitHandled(b)
+		click(b, off, key.Meta)
+		waitHandled(b)
+		click(b, off, key.Shift)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"rect318"}, cv.EditState.SelectedNames(), "kept with a modifier")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, off)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.HasSelected(), "unselected without one")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, a)
+		waitHandled(b)
+		dragMods(b, bbox.Min.ToPoint().Sub(image.Pt(5, 5)), bbox.Max.ToPoint().Add(image.Pt(5, 5)), key.Meta)
+	}), func(cv *Canvas) {
+		assert.ElementsMatch(t, []string{"rect318", lineName}, cv.EditState.SelectedNames(), "a box adds to the selection")
 	})
 }

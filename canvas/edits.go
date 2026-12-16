@@ -62,6 +62,11 @@ type EditState struct {
 	// which is carried over to the mouse up event to adjudicate between drag and select.
 	MouseDownSel svg.Node
 
+	// BoxExtend is set when the mouse went down on nothing with a select tool
+	// and an extend-selection modifier: the selection is kept, and a drag
+	// then box-selects, adding to it.
+	BoxExtend bool
+
 	// true if a new text item was made while dragging
 	NewTextMade bool
 
