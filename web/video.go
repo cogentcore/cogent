@@ -5,7 +5,6 @@
 package web
 
 import (
-	"cogentcore.org/core/base/profile"
 	"errors"
 	"image"
 	"log/slog"
@@ -13,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"cogentcore.org/core/base/profile"
 
 	"cogentcore.org/cogent/web/script"
 	"cogentcore.org/core/core"
@@ -108,6 +109,12 @@ type pageVideo struct {
 func (pg *Page) attachVideos(content *core.Frame) {
 	seen := map[*html.Node]bool{}
 	content.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+		if _, ok := cw.(*Page); ok {
+			// the videos of the page of a frame are its own: they were
+			// played twice, by it and by this page, as two videos in the
+			// same box, of which only one paused (on npr.org)
+			return tree.Break
+		}
 		box, ok := cw.(*htmlengine.VideoBox)
 		if !ok {
 			return tree.Continue
@@ -304,10 +311,10 @@ func (pv *pageVideo) show(frame *image.RGBA, t time.Duration) {
 		pv.scriptTime() // (as of a video that is not shown)
 		return
 	}
-	profile.Timing("web page lock wait", time.Since(lst))
+	profile.Add("web page lock wait", time.Since(lst))
 	defer func() {
 		pv.page.AsyncUnlock()
-		profile.Timing("web show frame (lock held)", time.Since(lst))
+		profile.Add("web show frame (lock held)", time.Since(lst))
 	}()
 	if box.This == nil { // (deleted, as the page closed)
 		return

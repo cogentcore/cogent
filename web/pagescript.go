@@ -332,15 +332,10 @@ func (ps *pageScripts) render() func() {
 		pageScroll := pg.Geom.Scroll
 		pg.Title = ctx.Title
 		pg.setContent(content)
-		content.Defer(func() {
-			restoreScrolls(content, scrolls)
-			for d := math32.X; d <= math32.Y; d++ {
-				if pg.HasScroll[d] && pg.Geom.Scroll.Dim(d) != pageScroll.Dim(d) {
-					pg.Geom.Scroll.SetDim(d, pageScroll.Dim(d))
-					pg.ScrollUpdateFromGeom(d)
-				}
-			}
-		})
+		// (applied as they are laid out, so that they are not rendered
+		// at their tops first)
+		restoreScrolls(content, scrolls)
+		pg.RestoreScroll(pageScroll)
 		if focused != nil {
 			content.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
 				if n, ok := cwb.Property("node").(*html.Node); ok && n == focused {
@@ -802,7 +797,7 @@ func (ps *pageScripts) setHovered(n *html.Node) {
 }
 
 // restoreScrolls restores the given scroll positions of the elements that
-// scroll in the given content (read again), after its layout.
+// scroll in the given content (read again).
 func restoreScrolls(content *core.Frame, scrolls map[*html.Node]math32.Vector2) {
 	for cw, _ := range content.AllWidgets() {
 		fr := core.AsFrame(cw)
@@ -813,12 +808,10 @@ func restoreScrolls(content *core.Frame, scrolls map[*html.Node]math32.Vector2) 
 		if !ok {
 			continue
 		}
-		for d := math32.X; d <= math32.Y; d++ {
-			if fr.HasScroll[d] {
-				fr.Geom.Scroll.SetDim(d, pos.Dim(d))
-				fr.ScrollUpdateFromGeom(d)
-			}
-		}
+		// (once laid out, for the boxes that were made new, which have no
+		// scrollbars before that: the playlist of the video player of
+		// npr.org went back to its top, and then flickered)
+		fr.RestoreScroll(pos)
 	}
 }
 

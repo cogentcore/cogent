@@ -412,3 +412,79 @@ func TestPageVideoComposed(t *testing.T) {
 	r, g, bl, _ := img.At(box.Min.X+box.Dx()/2, box.Min.Y+5).RGBA()
 	assert.Equal(t, [3]uint32{0xffff, 0, 0}, [3]uint32{r, g, bl}, "the bar over the frame")
 }
+
+// The frames of a video that loops are shown after its first pass (they
+// were black).
+func TestPageVideoLoopFrames(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/short.mp4":
+			http.ServeFile(w, r, "testdata/short.mp4")
+		default:
+			io.WriteString(w, `<html><body><video id="v" autoplay muted loop width="320" src="/short.mp4"></video></body></html>`)
+		}
+	}))
+	defer srv.Close()
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		frame := func() *image.RGBA {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			if vb := videoBoxes(pg)["v"]; vb != nil {
+				return vb.VideoFrame()
+			}
+			return nil
+		}
+		require.True(t, eventually(func() bool { return colorful(frame()) }), "frames shown")
+		// (the video is 1s long: it is in its third pass)
+		for i := range 25 {
+			time.Sleep(100 * time.Millisecond)
+			f := frame()
+			assert.True(t, colorful(f), "frame %d: %v", i, f != nil)
+		}
+	})
+}
+
+// The video of a page in a frame is played by that page only: it was
+// played by the page of the frame and by the page that it is in, as two
+// videos in the same box, of which only one paused.
+func TestPageVideoInFrame(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/short.mp4":
+			http.ServeFile(w, r, "testdata/short.mp4")
+		case "/frame":
+			io.WriteString(w, `<html><body><video id="v" autoplay muted loop width="320" src="/short.mp4"></video></body></html>`)
+		default:
+			// (read again by its script, once the page of the frame is in it)
+			io.WriteString(w, `<html><body><iframe src="/frame" width="400" height="300"></iframe><div id="d"></div>
+				<script>setTimeout(() => { document.getElementById("d").innerHTML = "<p>read again</p>" }, 500)</script></body></html>`)
+		}
+	}))
+	defer srv.Close()
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		videos := func() (top, framed int) {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			for _, fp := range pg.frames {
+				framed += len(fp.videos)
+			}
+			return len(pg.videos), framed
+		}
+		require.True(t, eventually(func() bool { _, f := videos(); return f == 1 }), "played by the page of the frame")
+		require.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "read again") }), "read again")
+		time.Sleep(300 * time.Millisecond)
+		top, framed := videos()
+		assert.Equal(t, 0, top, "not by the page that it is in")
+		assert.Equal(t, 1, framed)
+	})
+}
