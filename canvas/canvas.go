@@ -53,6 +53,12 @@ type Canvas struct {
 	layerTree  *core.Frame
 	layers     *core.Table
 	statusBar  *core.Frame
+
+	// layerSwitchPress is set by a press in the Vis or Lock columns of the
+	// layers table, which selects its row (as any press on a row does), but
+	// must not change the current layer; until the next press or key.
+	layerSwitchPress bool
+
 	// autoSaving is whether an autosave is in progress.
 	autoSaving atomic.Bool
 }
@@ -139,8 +145,23 @@ func (cv *Canvas) Init() {
 						s.Max.Y.Em(12)
 					})
 					w.SetSlice(&cv.EditState.Layers)
+					tree.AddChildInit(w, "grid", func(g *core.ListGrid) {
+						// the grid selects the row of a press anywhere in it that its
+						// cell does not handle (see [Canvas.layerSwitchPress])
+						g.OnFirst(events.MouseDown, func(e events.Event) {
+							cv.layerSwitchPress = cv.pressInLayerSwitches(e.Pos())
+						})
+					})
+					w.OnFirst(events.KeyChord, func(e events.Event) {
+						cv.layerSwitchPress = false // keys select rows too
+					})
 					w.OnSelect(func(e events.Event) {
-						cv.EditState.CurLayer = cv.EditState.Layers[w.SelectedIndex].Name
+						es := &cv.EditState
+						if cv.layerSwitchPress { // only the index and name set the current layer
+							cv.selectCurLayerRow()
+							return
+						}
+						es.CurLayer = es.Layers[w.SelectedIndex].Name
 						cv.tree.Resync()
 					})
 					w.OnChange(func(e events.Event) {

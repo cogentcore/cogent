@@ -7,6 +7,7 @@ package canvas
 import (
 	"image"
 	"testing"
+	"time"
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -242,5 +243,51 @@ func TestSelectOtherLayer(t *testing.T) {
 		click(b, rc)
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"rect847"}, cv.EditState.SelectedNames(), "the next click selects it")
+	})
+}
+
+// TestLayerSwitches tests that clicking the Vis and Lock switches of a
+// layer in the layers table, or beside them, does not make it current,
+// which clicking its name does.
+func TestLayerSwitches(t *testing.T) {
+	var vis, lock, beside, name image.Point
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		cv.SVG.Parent.(*core.Splits).SetSplits(0.4, 0.4, 0.2).NeedsLayout() // all of the layers table
+	}, func(cv *Canvas) {
+		require.Equal(t, "Layer1", cv.EditState.CurLayer)
+		// row 0 is LayerBG: index, name, vis, lock
+		cell := func(i int) math32.Box2 {
+			return math32.B2FromRect(cv.layers.ListGrid.Child(i).(core.Widget).AsWidget().Geom.TotalBBox)
+		}
+		name, vis, lock = cell(1).Center().ToPoint(), cell(2).Center().ToPoint(), cell(3).Center().ToPoint()
+		require.Greater(t, lock.X, vis.X, "the lock column is shown")
+		beside = image.Pt(int(cell(2).Max.X)+2, vis.Y) // between the switches: the grid gets it
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, vis)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.Layers[0].Vis, "LayerBG hidden")
+		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
+		assert.Equal(t, 1, cv.layers.SelectedIndex)
+		assert.Len(t, cv.layers.SelectedIndexes, 1)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, lock)
+		waitHandled(b)
+		click(b, beside)
+	}), func(cv *Canvas) {
+		assert.True(t, cv.EditState.Layers[0].Lock, "LayerBG locked")
+		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
+		assert.Equal(t, 1, cv.layers.SelectedIndex)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval) // not double clicks
+		click(b, vis)
+		waitHandled(b)
+		click(b, lock)
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, name)
+	}), func(cv *Canvas) {
+		assert.True(t, cv.EditState.Layers[0].Vis)
+		assert.False(t, cv.EditState.Layers[0].Lock)
+		assert.Equal(t, "LayerBG", cv.EditState.CurLayer, "the name makes it current")
+		assert.Equal(t, 0, cv.layers.SelectedIndex)
 	})
 }

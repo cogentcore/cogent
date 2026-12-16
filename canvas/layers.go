@@ -6,8 +6,10 @@ package canvas
 
 import (
 	"fmt"
+	"image"
 
 	"cogentcore.org/core/base/reflectx"
+	"cogentcore.org/core/core"
 	"cogentcore.org/core/svg"
 	"cogentcore.org/core/tree"
 )
@@ -147,12 +149,36 @@ func (cv *Canvas) UpdateLayers() {
 			}
 		}
 	}
-	// lyv.ClearSelected() // todo
+	cv.selectCurLayerRow()
+	lyv.Update()
+	cv.tree.Resync()
+}
+
+// selectCurLayerRow selects the row of the current layer in the layers
+// table, and only that one.
+func (cv *Canvas) selectCurLayerRow() {
+	lyv := cv.layers
+	ci := cv.EditState.Layers.LayerIndexByName(cv.EditState.CurLayer)
+	lyv.ResetSelectedIndexes()
+	lyv.SelectedIndex = ci
 	if ci >= 0 {
 		lyv.SelectIndex(ci)
 	}
-	lyv.Update()
-	cv.tree.Resync()
+	lyv.Restyle()
+}
+
+// pressInLayerSwitches returns whether the given press position in the
+// layers table is in its Vis or Lock columns, right of its Name column.
+func (cv *Canvas) pressInLayerSwitches(pos image.Point) bool {
+	for _, c := range cv.layers.ListGrid.Children {
+		if tf, ok := c.(*core.TextField); ok {
+			bb := tf.Geom.TotalBBox
+			if bb.Dx() > 0 {
+				return pos.X > bb.Max.X
+			}
+		}
+	}
+	return false
 }
 
 // AddLayer adds a new layer
