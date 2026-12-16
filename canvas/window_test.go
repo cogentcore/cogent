@@ -115,9 +115,10 @@ func TestAlignView(t *testing.T) {
 		selectNodes(t, cv, "rect847", "rect59")
 	}, func(cv *Canvas) {
 		av := cv.Tab("Align").Child(0).(*AlignView)
-		ch := tree.ChildByType[*core.Chooser](av.Child(0))
-		ch.SetCurrentValue(AlignLast)
-		ch.SendChange()
+		sw := tree.ChildByType[*core.Switches](av.Child(0))
+		require.Len(t, sw.Items, int(AlignAnchorsN))
+		assert.Equal(t, "Last", sw.Items[AlignLast].Text, "no prefix")
+		sw.Child(int(AlignLast)).(*core.Switch).Send(events.Click)
 		assert.Equal(t, AlignLast, av.Anchor)
 		bt := av.Child(1).AsTree().ChildByName(AlignLeft.String()).(*core.Button)
 		bt.Send(events.Click)

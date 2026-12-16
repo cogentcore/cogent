@@ -42,16 +42,8 @@ func (av *AlignView) Init() {
 			w.SetText("<b>Align:  </b>")
 		})
 
-		tree.AddChild(w, func(w *core.Chooser) {
-			w.SetEnum(av.Anchor)
-			w.OnChange(func(e events.Event) {
-				if aval, ok := w.CurrentItem.Value.(AlignAnchors); ok {
-					av.Anchor = aval
-				}
-			})
-			w.Updater(func() {
-				w.SetCurrentValue(av.Anchor)
-			})
+		tree.AddChild(w, func(w *core.Switches) {
+			core.Bind(&av.Anchor, w)
 		})
 	})
 
@@ -239,12 +231,19 @@ func (sv *SVG) GatherAlignPoints() {
 }
 
 // AlignAnchors are ways of anchoring alignment
-type AlignAnchors int32 //enums:enum
+type AlignAnchors int32 //enums:enum -trim-prefix Align
 
 const (
+	// AlignFirst aligns to the first selected item.
 	AlignFirst AlignAnchors = iota
+
+	// AlignLast aligns to the last selected item.
 	AlignLast
+
+	// AlignDrawing aligns to the drawing (the page).
 	AlignDrawing
+
+	// AlignSelectBox aligns to the bounding box of the selection.
 	AlignSelectBox
 )
 

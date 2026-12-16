@@ -52,11 +52,11 @@ var _AlignAnchorsValues = []AlignAnchors{0, 1, 2, 3}
 // AlignAnchorsN is the highest valid value for type AlignAnchors, plus one.
 const AlignAnchorsN AlignAnchors = 4
 
-var _AlignAnchorsValueMap = map[string]AlignAnchors{`AlignFirst`: 0, `AlignLast`: 1, `AlignDrawing`: 2, `AlignSelectBox`: 3}
+var _AlignAnchorsValueMap = map[string]AlignAnchors{`First`: 0, `Last`: 1, `Drawing`: 2, `SelectBox`: 3}
 
-var _AlignAnchorsDescMap = map[AlignAnchors]string{0: ``, 1: ``, 2: ``, 3: ``}
+var _AlignAnchorsDescMap = map[AlignAnchors]string{0: `AlignFirst aligns to the first selected item.`, 1: `AlignLast aligns to the last selected item.`, 2: `AlignDrawing aligns to the drawing (the page).`, 3: `AlignSelectBox aligns to the bounding box of the selection.`}
 
-var _AlignAnchorsMap = map[AlignAnchors]string{0: `AlignFirst`, 1: `AlignLast`, 2: `AlignDrawing`, 3: `AlignSelectBox`}
+var _AlignAnchorsMap = map[AlignAnchors]string{0: `First`, 1: `Last`, 2: `Drawing`, 3: `SelectBox`}
 
 // String returns the string representation of this AlignAnchors value.
 func (i AlignAnchors) String() string { return enums.String(i, _AlignAnchorsMap) }
