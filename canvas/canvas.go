@@ -156,13 +156,11 @@ func (cv *Canvas) Init() {
 						cv.layerSwitchPress = false // keys select rows too
 					})
 					w.OnSelect(func(e events.Event) {
-						es := &cv.EditState
 						if cv.layerSwitchPress { // only the index and name set the current layer
 							cv.selectCurLayerRow()
 							return
 						}
-						es.CurLayer = es.Layers[w.SelectedIndex].Name
-						cv.tree.Resync()
+						cv.SetCurLayerIndex(w.SelectedIndex)
 					})
 					w.OnChange(func(e events.Event) {
 						cv.SyncLayers()
@@ -712,17 +710,24 @@ func (cv *Canvas) UpdateTabs() {
 	pv.UpdateFromNode(&sel.Paint, sel)
 }
 
-// SelectNodeInSVG selects given svg node in SVG drawing
-func (cv *Canvas) SelectNodeInSVG(kn tree.Node, mode events.SelectModes) {
+// SelectNodeInSVG selects given svg node in SVG drawing, returning whether
+// it did: a node in a hidden or locked layer can not be selected, which a
+// snackbar says.
+func (cv *Canvas) SelectNodeInSVG(kn tree.Node, mode events.SelectModes) bool {
 	sii, ok := kn.(svg.Node)
 	if !ok {
-		return
+		return false
+	}
+	if nl := NodeParentLayer(kn); nl != nil && (!LayerIsVisible(nl) || LayerIsLocked(nl)) {
+		core.MessageSnackbar(cv, fmt.Sprintf("%s is in the hidden or locked layer %s: not selected", kn.AsTree().Name, nl.AsTree().Name))
+		return false
 	}
 	sv := cv.SVG
 	es := &cv.EditState
 	es.SelectAction(sii, mode, image.Point{})
 	sv.UpdateSelect()
 	sv.UpdateView()
+	return true
 }
 
 // Undo undoes the last action

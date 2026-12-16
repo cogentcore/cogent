@@ -48,8 +48,14 @@ func TestLayers(t *testing.T) {
 
 		l1 := treeNode(t, cv, "Layer1")
 		l1.LayerToggleLock()
+		l1.LayerToggleVis()
+		assert.False(t, LayerIsLocked(l1.SyncNode), "the current layer can not be locked")
+		assert.True(t, LayerIsVisible(l1.SyncNode), "or hidden")
+		assert.Equal(t, "Layer1", es.CurLayer)
+
+		bg.LayerSetCurrent()
+		l1.LayerToggleLock()
 		assert.True(t, LayerIsLocked(l1.SyncNode))
-		assert.Equal(t, "LayerBG", es.CurLayer, "a locked layer is not current")
 		ebb := node(t, cv, "ellipse318").AsNodeBase().BBox // outside of the rectangle
 		assert.Nil(t, cv.SVG.SelectContainsPoint(image.Pt(int(ebb.Center().X), int(ebb.Max.Y)-5), false, false), "a locked layer can not be selected")
 		l1.LayerToggleVis()
@@ -57,15 +63,29 @@ func TestLayers(t *testing.T) {
 		l1.LayerSetCurrent()
 		assert.False(t, LayerIsLocked(l1.SyncNode), "the current layer is unlocked")
 		assert.True(t, LayerIsVisible(l1.SyncNode), "and visible")
-		l1.LayerToggleVis()
-		l1.LayerToggleVis()
-		assert.True(t, LayerIsVisible(l1.SyncNode))
 
 		es.Layers[1].Vis = false
 		es.Layers[1].Lock = true
 		cv.SyncLayers()
-		assert.False(t, LayerIsVisible(node(t, cv, "Layer1")), "from the layer list")
-		assert.True(t, LayerIsLocked(node(t, cv, "Layer1")))
+		assert.True(t, LayerIsVisible(node(t, cv, "Layer1")), "the current layer, from the layer list")
+		assert.False(t, LayerIsLocked(node(t, cv, "Layer1")))
+		assert.True(t, es.Layers[1].Vis)
+		es.Layers[0].Vis = false
+		es.Layers[0].Lock = true
+		cv.SyncLayers()
+		assert.False(t, LayerIsVisible(node(t, cv, "LayerBG")), "another layer, from the layer list")
+		assert.True(t, LayerIsLocked(node(t, cv, "LayerBG")))
+		cv.SetCurLayerIndex(0)
+		assert.Equal(t, "LayerBG", es.CurLayer)
+		assert.True(t, LayerIsVisible(node(t, cv, "LayerBG")), "made current: shown")
+		assert.False(t, LayerIsLocked(node(t, cv, "LayerBG")), "and unlocked")
+		cv.SetCurLayerIndex(1)
+
+		es.Layers[1].Name = "Renamed"
+		cv.SyncLayers()
+		assert.Equal(t, "Renamed", es.CurLayer, "the current layer renamed")
+		es.Layers[1].Name = "Layer1"
+		cv.SyncLayers()
 
 		cv.AddLayer()
 		assert.Len(t, es.Layers, 3)
@@ -252,7 +272,8 @@ func TestSelectOtherLayer(t *testing.T) {
 
 // TestLayerSwitches tests that clicking the Vis and Lock switches of a
 // layer in the layers table, or beside them, does not make it current,
-// which clicking its name does.
+// which clicking its name does, showing and unlocking it, and that the
+// current layer can not be hidden or locked.
 func TestLayerSwitches(t *testing.T) {
 	var vis, lock, beside, name image.Point
 	runCanvas(t, "seplays.svg", func(cv *Canvas) {
@@ -282,16 +303,48 @@ func TestLayerSwitches(t *testing.T) {
 		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
 		assert.Equal(t, 1, cv.layers.SelectedIndex)
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not double clicks
-		click(b, vis)
-		waitHandled(b)
-		click(b, lock)
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
 		click(b, name)
 	}), func(cv *Canvas) {
-		assert.True(t, cv.EditState.Layers[0].Vis)
-		assert.False(t, cv.EditState.Layers[0].Lock)
 		assert.Equal(t, "LayerBG", cv.EditState.CurLayer, "the name makes it current")
 		assert.Equal(t, 0, cv.layers.SelectedIndex)
+		assert.True(t, cv.EditState.Layers[0].Vis, "which shows it")
+		assert.False(t, cv.EditState.Layers[0].Lock, "and unlocks it")
+		assert.True(t, LayerIsVisible(node(t, cv, "LayerBG")))
+		assert.False(t, LayerIsLocked(node(t, cv, "LayerBG")))
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, lock)
+		waitHandled(b)
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, vis)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.Layers[0].Lock, "the current layer can not be locked")
+		assert.True(t, cv.EditState.Layers[0].Vis, "or hidden")
+		assert.Equal(t, "LayerBG", cv.EditState.CurLayer)
+	})
+}
+
+// TestTreeSelectLayers tests that selecting an element in the tree does not
+// select it in the drawing if its layer is hidden or locked.
+func TestTreeSelectLayers(t *testing.T) {
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		es := &cv.EditState
+		treeNode(t, cv, "LayerBG").LayerSetCurrent()
+		el := treeNode(t, cv, "ellipse318")
+		assert.True(t, el.selectSVG())
+		assert.Equal(t, []string{"ellipse318"}, es.SelectedNames())
+		es.ResetSelected()
+
+		l1 := treeNode(t, cv, "Layer1")
+		l1.LayerToggleLock()
+		require.True(t, LayerIsLocked(l1.SyncNode))
+		assert.False(t, el.selectSVG(), "locked")
+		assert.False(t, es.HasSelected())
+		l1.LayerToggleLock()
+		l1.LayerToggleVis()
+		require.False(t, LayerIsVisible(l1.SyncNode))
+		el.SelectSVG()
+		assert.False(t, es.HasSelected(), "hidden")
 	})
 }

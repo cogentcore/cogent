@@ -121,12 +121,68 @@ func (cv *Canvas) SyncLayersFromSVG() {
 
 // SyncLayers synchronizes the layer list with the current SVG structure: use the tree editor
 // to rearrange layers, and then hit this button to update the layer list here.
+// The current layer can not be hidden or locked: that is undone, with a
+// message saying so.
 func (cv *Canvas) SyncLayers() { //types:add
 	sv := cv.SVG
-	cv.EditState.Layers.SyncLayersToSVG(sv)
-	cv.EditState.Layers.SyncLayersFromSVG(sv)
+	es := &cv.EditState
+	ci := cv.curLayerIndex() // in the drawing: the list may have renamed it
+	if ci >= 0 && ci < len(es.Layers) {
+		if l := es.Layers[ci]; !l.Vis || l.Lock {
+			l.Vis, l.Lock = true, false
+			cv.curLayerSnackbar(l.Name)
+		}
+	}
+	es.Layers.SyncLayersToSVG(sv)
+	if ci >= 0 && ci < len(es.Layers) {
+		es.CurLayer = es.Layers[ci].Name
+	}
+	es.Layers.SyncLayersFromSVG(sv)
 	cv.UpdateLayers()
 	cv.UpdateTree()
+}
+
+// curLayerIndex returns the index of the current layer among the layers
+// of the drawing, or -1 if there is none.
+func (cv *Canvas) curLayerIndex() int {
+	cur := cv.EditState.CurLayer
+	if cur == "" {
+		return -1
+	}
+	li := 0
+	for _, n := range cv.SVG.Root().Children {
+		if !NodeIsLayer(n) {
+			continue
+		}
+		if n.AsTree().Name == cur {
+			return li
+		}
+		li++
+	}
+	return -1
+}
+
+// curLayerSnackbar says that the current layer of the given name
+// can not be hidden or locked.
+func (cv *Canvas) curLayerSnackbar(name string) {
+	core.MessageSnackbar(cv, fmt.Sprintf("The current layer %s can not be hidden or locked: make another layer current first", name))
+}
+
+// SetCurLayerIndex makes the layer of the given index in the layer list
+// current, which unhides and unlocks it.
+func (cv *Canvas) SetCurLayerIndex(i int) {
+	es := &cv.EditState
+	if i < 0 || i >= len(es.Layers) {
+		return
+	}
+	l := es.Layers[i]
+	cv.SetCurLayer(l.Name)
+	if !l.Vis || l.Lock {
+		l.Vis, l.Lock = true, false
+		cv.SyncLayers()
+		return
+	}
+	cv.tree.Resync()
 }
 
 func (cv *Canvas) UpdateLayers() {

@@ -42,8 +42,9 @@ func (tv *Tree) Init() {
 		if tv.HasChildren() {
 			tv.ToggleClose()
 		} else {
-			tv.SelectSVG()
-			tv.EditNode()
+			if tv.selectSVG() {
+				tv.EditNode()
+			}
 		}
 	})
 	tree.AddChildInit(tv.Parts, "text", func(w *core.Text) {
@@ -105,10 +106,16 @@ func (tv *Tree) NewGroup() { //types:add
 	NewSVGElement[svg.Group](cv.SVG, true)
 }
 
-// SelectSVG selects node in SVG
+// SelectSVG selects node in SVG, if it is not in a hidden or locked layer.
 func (tv *Tree) SelectSVG() { //types:add
+	tv.selectSVG()
+}
+
+// selectSVG selects node in SVG, returning whether it did:
+// not in a hidden or locked layer.
+func (tv *Tree) selectSVG() bool {
 	cv := tv.CanvasRoot().Canvas
-	cv.SelectNodeInSVG(tv.SyncNode, events.SelectOne)
+	return cv.SelectNodeInSVG(tv.SyncNode, events.SelectOne)
 }
 
 // LayerIsCurrent returns true if layer is the current active one for creating.
@@ -151,7 +158,8 @@ func NodeIsMetaData(kn tree.Node) bool {
 	return ismd
 }
 
-// LayerToggleLock toggles whether layer is locked or not
+// LayerToggleLock toggles whether layer is locked or not;
+// the current layer can not be locked.
 func (tv *Tree) LayerToggleLock() { //types:add
 	cv := tv.CanvasRoot().Canvas
 	sn := tv.SyncNode
@@ -159,21 +167,28 @@ func (tv *Tree) LayerToggleLock() { //types:add
 	if LayerIsLocked(sn) {
 		np = "false"
 	} else {
-		tv.LayerClearCurrent()
+		if tv.LayerIsCurrent() {
+			cv.curLayerSnackbar(sn.AsTree().Name)
+			return
+		}
 		np = "true"
 	}
 	sn.AsTree().SetProperty("insensitive", np)
 	cv.UpdateLayers()
 }
 
-// LayerToggleVis toggles visibility of the layer
+// LayerToggleVis toggles visibility of the layer;
+// the current layer can not be hidden.
 func (tv *Tree) LayerToggleVis() { //types:add
 	cv := tv.CanvasRoot().Canvas
 	sn := tv.SyncNode
 	np := ""
 	if LayerIsVisible(sn) {
+		if tv.LayerIsCurrent() {
+			cv.curLayerSnackbar(sn.AsTree().Name)
+			return
+		}
 		np = "display:none"
-		tv.LayerClearCurrent()
 	} else {
 		np = "display:inline"
 	}

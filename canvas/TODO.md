@@ -1,7 +1,5 @@
 Bugs:
 
-* layers: active layer cannot be locked!
-
 * diagonal constraint reshape with lower-right control and Control should constrain to aspect ratio,
 but is instead constraining to diagonal movement, which is not the same!
     
