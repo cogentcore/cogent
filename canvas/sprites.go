@@ -189,9 +189,10 @@ func (sv *SVG) Sprite(typ, subtyp Sprites, idx int, trgsz image.Point, init func
 func (sv *SVG) SetSpritePos(sp *core.Sprite, x, y int) {
 	typ, subtyp, _ := SpriteProperties(sp)
 	pos := image.Point{x, y}.Add(sv.Scene.SceneGeom.Pos)
+	var spbb image.Rectangle // the size of a handle
 	switch {
 	case typ == SpNodePoint || typ == SpNodeCtrl:
-		spbb, _ := sv.HandleSpriteSize(1, image.Point{})
+		spbb, _ = sv.HandleSpriteSize(1, image.Point{})
 		pos.X -= spbb.Dx() / 2
 		pos.Y -= spbb.Dy() / 2
 	case subtyp >= SpUpL && subtyp <= SpRtM: // Reshape, Sel BBox
@@ -199,7 +200,7 @@ func (sv *SVG) SetSpritePos(sp *core.Sprite, x, y int) {
 		if typ == SpSelBBox {
 			sc = .8
 		}
-		spbb, _ := sv.HandleSpriteSize(sc, image.Point{})
+		spbb, _ = sv.HandleSpriteSize(sc, image.Point{})
 		if subtyp == SpDnL || subtyp == SpUpL || subtyp == SpLfM {
 			pos.X -= spbb.Dx()
 		}
@@ -207,7 +208,13 @@ func (sv *SVG) SetSpritePos(sp *core.Sprite, x, y int) {
 			pos.Y -= spbb.Dy()
 		}
 	}
-	sp.SetPos(pos)
+	if spbb.Empty() {
+		sp.SetPos(pos)
+		return
+	}
+	// a handle gets its events where it is drawn, from now on: not only
+	// once drawing it sets its size
+	sp.EventBBox = spbb.Add(pos)
 }
 
 // InactivateSprites inactivates sprites of given type; must be locked.

@@ -14,6 +14,7 @@ import (
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/svg"
+	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -124,6 +125,102 @@ func TestDrawOnTop(t *testing.T) {
 	})
 }
 
+// TestDrawBezierCurves tests that Alt-clicks with the bezier tool add cubic
+// curves, even along a straight line, with smooth nodes: the control
+// points on both sides of a node are on a line parallel to the one from
+// the node before it to the node after it.
+func TestDrawBezierCurves(t *testing.T) {
+	pts := []image.Point{{600, 800}, {700, 800}, {800, 800}, {850, 900}, {750, 950}}
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		for _, p := range pts {
+			click(b, p, key.Alt)
+			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		}
+	}), func(cv *Canvas) {
+		require.NotNil(t, cv.EditState.ActivePath)
+		pns := cv.SVG.PathNodes(cv.EditState.ActivePath)
+		var cs []Sprites
+		for _, pn := range pns {
+			cs = append(cs, pn.Cmd)
+		}
+		require.Equal(t, []Sprites{SpMoveTo, SpCubeTo, SpCubeTo, SpCubeTo, SpCubeTo}, cs)
+		for i := 1; i < len(pns)-1; i++ { // the node at the end of pns[i]
+			in := pns[i].End.Sub(pns[i].Cp2).Normal()
+			out := pns[i+1].Cp1.Sub(pns[i+1].Start).Normal()
+			tangent := pns[i+1].End.Sub(pns[i-1].End).Normal()
+			assert.InDelta(t, 1, in.Dot(out), 0.001, "smooth at node %d", i)
+			assert.InDelta(t, 1, out.Dot(tangent), 0.001, "tangent at node %d", i)
+		}
+	})
+}
+
+// TestCloseBezierSmooth tests closing a path drawn with Alt-clicks by an
+// Alt-click on its first node: a curve closes it, smooth at both ends.
+func TestCloseBezierSmooth(t *testing.T) {
+	pts := []image.Point{{600, 800}, {700, 760}, {800, 820}, {760, 920}, {640, 930}, {600, 800}}
+	var np int
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		np = count[*svg.Path](cv)
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		for _, p := range pts {
+			click(b, p, key.Alt)
+			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		}
+	}), func(cv *Canvas) {
+		assert.Nil(t, cv.EditState.ActivePath, "done")
+		require.Equal(t, np+1, count[*svg.Path](cv))
+		var path *svg.Path
+		cv.SVG.SVG.Root.WalkDown(func(n tree.Node) bool {
+			if p, ok := n.(*svg.Path); ok {
+				path = p // the last one
+			}
+			return tree.Continue
+		})
+		pns := cv.SVG.PathNodes(path)
+		var cs []Sprites
+		for _, pn := range pns {
+			cs = append(cs, pn.Cmd)
+		}
+		require.Equal(t, []Sprites{SpMoveTo, SpCubeTo, SpCubeTo, SpCubeTo, SpCubeTo, SpCubeTo, SpClose}, cs)
+		closing := pns[len(pns)-2]
+		assert.Equal(t, pns[0].End, closing.End, "the curve closes the path")
+		smooth := func(in, out *PathNode, msg string) {
+			din := in.End.Sub(in.Cp2).Normal()
+			dout := out.Cp1.Sub(out.Start).Normal()
+			assert.InDelta(t, 1, din.Dot(dout), 0.001, msg)
+		}
+		smooth(pns[len(pns)-3], closing, "smooth at the last node")
+		smooth(closing, pns[1], "smooth at the first node")
+	})
+}
+
+// TestBezierOnePoint tests that a path of only one point, which draws
+// nothing, is not kept when it is closed or the tool is changed.
+func TestBezierOnePoint(t *testing.T) {
+	var np int
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		np = count[*svg.Path](cv)
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, image.Pt(600, 800))
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, image.Pt(600, 800)) // on the first node: close
+	}), func(cv *Canvas) {
+		assert.Nil(t, cv.EditState.ActivePath)
+		assert.Equal(t, np, count[*svg.Path](cv), "a closed path of one point is deleted")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, image.Pt(700, 800), key.Alt)
+	}), func(cv *Canvas) {
+		assert.Equal(t, np+1, count[*svg.Path](cv))
+		cv.SetTool(SelectTool)
+		assert.Equal(t, np, count[*svg.Path](cv), "a path of one point is deleted on a tool change")
+	})
+}
+
 // TestDrawBezier tests drawing a path by clicking with the bezier tool.
 func TestDrawBezier(t *testing.T) {
 	var npath int
@@ -204,5 +301,87 @@ func TestSelectMouse(t *testing.T) {
 	}), func(cv *Canvas) {
 		bb := node(t, cv, "rect318").AsNodeBase().BBox.ToRect()
 		assert.Greater(t, bb.Dx(), bb318.Dx()+20, "resized")
+	})
+}
+
+// TestClosePolygonNearFirst tests that a plain click near the first node,
+// but not within its handle, closes a polygon by a line, instead of adding
+// a node on top of the first one. So does a click on the first node
+// (on its handle, with Shift held, which does nothing more).
+func TestClosePolygonNearFirst(t *testing.T) {
+	testClosePolygon(t, image.Pt(606, 806))
+	testClosePolygon(t, image.Pt(600, 800), key.Shift)
+}
+
+func testClosePolygon(t *testing.T, last image.Point, mods ...key.Modifiers) {
+	pts := []image.Point{{600, 800}, {700, 760}, {800, 820}, {760, 920}}
+	var np int
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		np = count[*svg.Path](cv)
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		for _, p := range pts {
+			click(b, p)
+			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		}
+		click(b, last, mods...)
+	}), func(cv *Canvas) {
+		assert.Nil(t, cv.EditState.ActivePath, "done")
+		require.Equal(t, np+1, count[*svg.Path](cv))
+		var path *svg.Path
+		cv.SVG.SVG.Root.WalkDown(func(n tree.Node) bool {
+			if p, ok := n.(*svg.Path); ok {
+				path = p // the last one
+			}
+			return tree.Continue
+		})
+		var cs []Sprites
+		for _, pn := range cv.SVG.PathNodes(path) {
+			cs = append(cs, pn.Cmd)
+		}
+		assert.Equal(t, []Sprites{SpMoveTo, SpLineTo, SpLineTo, SpLineTo, SpClose}, cs)
+	})
+}
+
+// TestDragClosedFirstNode tests that dragging the first node of a closed
+// polygon moves its close with it, which has no node handle of its own,
+// so that no node is left behind where it was.
+func TestDragClosedFirstNode(t *testing.T) {
+	pts := []image.Point{{600, 800}, {700, 760}, {800, 820}, {760, 920}, {600, 800}}
+	var path *svg.Path
+	var start math32.Vector2
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SetTool(BezierTool)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		for _, p := range pts {
+			click(b, p)
+			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		}
+	}), func(cv *Canvas) {
+		cv.SVG.SVG.Root.WalkDown(func(n tree.Node) bool {
+			if p, ok := n.(*svg.Path); ok {
+				path = p // the last one
+			}
+			return tree.Continue
+		})
+		editPath(t, cv, path.Name)
+		require.Equal(t, []Sprites{SpMoveTo, SpLineTo, SpLineTo, SpLineTo, SpClose}, cmds(cv))
+		start = cv.EditState.PathNodes[0].End
+		sprites := cv.SVG.SpritesLock()
+		sp, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodePoint, SpNone, 4))
+		sprites.Unlock()
+		assert.False(t, ok && sp.Active, "no handle for the close")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, pts[0], image.Pt(560, 740))
+	}), func(cv *Canvas) {
+		pns := cv.SVG.PathNodes(path)
+		require.Len(t, pns, 5)
+		assert.Greater(t, pns[0].End.Sub(start).Length(), float32(20), "the first node moved")
+		assert.Equal(t, pns[0].End, pns[4].End, "the close moved with the first node")
+		cv.SVG.UpdateView()
+		sprites := cv.SVG.SpritesLock()
+		sp, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodePoint, SpNone, 4))
+		sprites.Unlock()
+		assert.False(t, ok && sp.Active, "no handle left behind")
 	})
 }

@@ -148,3 +148,42 @@ func TestSelectPath(t *testing.T) {
 		assert.Contains(t, cmds(cv), SpQuadTo)
 	})
 }
+
+// TestDeleteFirstNode tests that deleting the first node of a path makes
+// the next one its start, and that a path is deleted when fewer than two
+// nodes are left.
+func TestDeleteFirstNode(t *testing.T) {
+	runCanvas(t, "node_paths.svg", func(cv *Canvas) {
+		npath := count[*svg.Path](cv)
+		editPath(t, cv, "path236")
+		es := &cv.EditState
+		second := es.PathNodes[1].End
+		es.SelectNode(0)
+		cv.NodeDelete()
+		require.Equal(t, []Sprites{SpMoveTo, SpCubeTo, SpCubeTo, SpLineTo}, cmds(cv))
+		assert.Equal(t, second, es.PathNodes[0].End, "the second node starts the path")
+		es.SelectNode(0)
+		es.SelectNode(1)
+		es.SelectNode(2)
+		cv.NodeDelete()
+		assert.Nil(t, es.ActivePath, "a path of one node is deleted")
+		assert.Equal(t, npath-1, count[*svg.Path](cv), "deleted")
+		assert.Equal(t, "NodeDelete", cv.Undo())
+	})
+}
+
+// TestNodeSpriteBBox tests that a node sprite gets its events where it is
+// drawn as soon as it is positioned, before it is drawn.
+func TestNodeSpriteBBox(t *testing.T) {
+	runCanvas(t, "node_paths.svg", func(cv *Canvas) {
+		cv.SVG.RemoveNodeSprites()
+		editPath(t, cv, "path236") // no render after this
+		sprites := cv.SVG.SpritesLock()
+		defer sprites.Unlock()
+		sp, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodePoint, SpMoveTo, 0))
+		require.True(t, ok)
+		size, _ := cv.SVG.HandleSpriteSize(1, image.Point{})
+		assert.Equal(t, size.Size(), sp.EventBBox.Size())
+		assert.True(t, cv.EditState.PathNodes[0].TEnd.ToPoint().Add(cv.SVG.Scene.SceneGeom.Pos).In(sp.EventBBox), "at the node")
+	})
+}

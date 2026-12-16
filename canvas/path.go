@@ -104,6 +104,10 @@ func (sv *SVG) UpdateNodeSprites() {
 	es.ActivePath = path
 
 	for i, pn := range es.PathNodes {
+		if pn.Cmd == SpClose { // at the start of its subpath: moved with it
+			InactivateNodePoint(sprites, i)
+			continue
+		}
 		ept := pn.TEnd.ToPoint()
 		sp := sv.Sprite(SpNodePoint, pn.Cmd, i, image.Point{}, func(sp *core.Sprite) {
 			sp.On(events.MouseEnter, func(e events.Event) {
@@ -120,12 +124,9 @@ func (sv *SVG) UpdateNodeSprites() {
 				e.SetHandled()
 				if es.Tool == BezierTool {
 					if i == 0 {
-						es.ActivePath.Data.Close()
-						es.ActivePath = nil
-						sv.UpdateView()
+						sv.CloseActivePath(e.HasAnyModifier(key.Alt))
 					} else if i == len(es.PathNodes)-1 {
-						es.ActivePath = nil
-						sv.UpdateView()
+						sv.EndActivePath()
 					}
 					return
 				}
@@ -369,9 +370,24 @@ func (sv *SVG) PathNodeMove(pidx int, pointOnly bool, dv math32.Vector2, dxf mat
 	_, isSel := es.NodeSelect[pidx]
 	end := dxf.MulPoint(pn.End)
 	switch pn.Cmd {
-	case SpMoveTo, SpLineTo, SpClose:
+	case SpMoveTo:
 		path.Data[pn.Index+1] = end.X
 		path.Data[pn.Index+2] = end.Y
+		// the close of its subpath, if any, ends at its start
+		for _, cn := range es.PathNodesOrig[pidx+1:] {
+			if cn.Cmd == SpMoveTo {
+				break
+			}
+			if cn.Cmd == SpClose {
+				path.Data[cn.Index+1] = end.X
+				path.Data[cn.Index+2] = end.Y
+				break
+			}
+		}
+	case SpLineTo:
+		path.Data[pn.Index+1] = end.X
+		path.Data[pn.Index+2] = end.Y
+	case SpClose: // moved with the start of its subpath
 	case SpQuadTo:
 		path.Data[pn.Index+3] = end.X
 		path.Data[pn.Index+4] = end.Y
@@ -523,6 +539,11 @@ func (cv *Canvas) NodeDelete() { //types:add
 		idx := sls[i]
 		sv.NodeDelete(idx)
 	}
+	es.ResetSelectedNodes()
+	if sv.pathNodeCount(es.ActivePath) < 2 { // it would draw nothing
+		sv.EndActivePath()
+		return
+	}
 	sv.UpdateView()
 }
 
@@ -584,11 +605,53 @@ func (sv *SVG) NodeAdd(ntyp Sprites, p ppath.Path, end, start math32.Vector2) pp
 		cp1 := lend.Add(del.MulScalar(0.25))
 		p.QuadTo(cp1.X, cp1.Y, lend.X, lend.Y)
 	case SpCubeTo:
-		cp1 := lstart.Add(del.MulScalar(0.25))
-		cp2 := lend.Sub(del.MulScalar(0.25))
-		p.CubeTo(cp1.X, cp1.Y, cp2.X, cp2.Y, lend.X, lend.Y)
+		p = smoothCubeTo(p, lstart, lend)
 	}
 	return p
+}
+
+// smoothCubeTo adds a cubic Bezier curve from start, the end of the path,
+// to end, with a smooth node at start: its control points there are on
+// the line through it parallel to the one from the node before it to end
+// (as in a Catmull-Rom spline), a third of the length of the curve on each
+// side away from it, and the control point of the curve before it is set
+// to match. After a line, the curve continues it. The control point at
+// end points to start, until a curve after it is added.
+func smoothCubeTo(p ppath.Path, start, end math32.Vector2) ppath.Path {
+	del := end.Sub(start)
+	cp1 := start.Add(del.MulScalar(1.0 / 3))
+	cp2 := end.Sub(del.MulScalar(1.0 / 3))
+	n := len(p)
+	if n == 0 {
+		return cubeTo(p, cp1, cp2, end)
+	}
+	last := p[n-1]
+	i := n - ppath.CmdLen(last) // the start of the last command
+	if (last != ppath.CubeTo && last != ppath.LineTo) || i < 3 {
+		return cubeTo(p, cp1, cp2, end)
+	}
+	prev := math32.Vec2(p[i-3], p[i-2]) // the node before start
+	dir := end.Sub(prev)
+	if last == ppath.LineTo {
+		dir = start.Sub(prev)
+	}
+	if dir.Length() == 0 {
+		return cubeTo(p, cp1, cp2, end)
+	}
+	dir = dir.Normal()
+	cp1 = start.Add(dir.MulScalar(del.Length() / 3))
+	if last == ppath.CubeTo {
+		pcp2 := start.Sub(dir.MulScalar(start.Sub(prev).Length() / 3))
+		p[n-5], p[n-4] = pcp2.X, pcp2.Y
+	}
+	return cubeTo(p, cp1, cp2, end)
+}
+
+// cubeTo adds a cubic Bezier curve to the path, which stays one even when
+// its control points are on the line between its ends, so that they can be
+// moved: [ppath.Path.CubeTo] makes a line of it then.
+func cubeTo(p ppath.Path, cp1, cp2, end math32.Vector2) ppath.Path {
+	return append(p, ppath.CubeTo, cp1.X, cp1.Y, cp2.X, cp2.Y, end.X, end.Y, ppath.CubeTo)
 }
 
 func (sv *SVG) NodeAppend(ntyp Sprites) {
@@ -648,11 +711,85 @@ func (sv *SVG) NodeReplace(ntyp Sprites, idx int) {
 }
 
 // NodeDelete deletes node from active path at given index.
-// if doing multiple deletes in a loop, go in reverse.
+// The node after a deleted MoveTo starts its subpath instead.
 func (sv *SVG) NodeDelete(idx int) {
 	es := sv.EditState()
-	pn := es.PathNodes[idx]
-	es.ActivePath.Data = slices.Delete(es.ActivePath.Data, pn.Index, pn.EndIndex())
+	pns := es.PathNodes
+	pn := pns[idx]
+	p := es.ActivePath.Data
+	end := pn.EndIndex()
+	if pn.Cmd == SpMoveTo && idx+1 < len(pns) {
+		switch nx := pns[idx+1]; nx.Cmd {
+		case SpClose: // nothing left of the subpath
+			end = nx.EndIndex()
+		case SpMoveTo:
+		default: // the next node starts the subpath
+			move := []float32{ppath.MoveTo, nx.End.X, nx.End.Y, ppath.MoveTo}
+			p = slices.Replace(p, nx.Index, nx.EndIndex(), move...)
+		}
+	}
+	es.ActivePath.Data = slices.Delete(p, pn.Index, end)
+	es.PathNodes = sv.PathNodes(es.ActivePath)
+}
+
+// pathNodeCount returns the number of nodes of the given path, other than
+// closes.
+func (sv *SVG) pathNodeCount(path *svg.Path) int {
+	n := 0
+	for _, pn := range sv.PathNodes(path) {
+		if pn.Cmd != SpClose {
+			n++
+		}
+	}
+	return n
+}
+
+// EndActivePath ends the drawing or editing of the active path, deleting
+// it if it has fewer than 2 nodes, which would draw nothing.
+func (sv *SVG) EndActivePath() {
+	es := sv.EditState()
+	ap := es.ActivePath
+	if ap == nil {
+		return
+	}
+	es.ActivePath = nil
+	es.PathNodes = nil
+	if sv.pathNodeCount(ap) < 2 {
+		es.ResetSelected()
+		ap.AsTree().Delete()
+		sv.Canvas.UpdateTree()
+	}
+	sv.UpdateView()
+}
+
+// CloseActivePath closes the active path drawn with the bezier tool and
+// ends its drawing. If smooth, it is closed by a curve, with smooth nodes
+// at both of its ends, and otherwise by a line.
+func (sv *SVG) CloseActivePath(smooth bool) {
+	es := sv.EditState()
+	ap := es.ActivePath
+	if ap == nil {
+		return
+	}
+	pns := sv.PathNodes(ap)
+	np := len(pns)
+	if smooth && np >= 2 && pns[np-1].Cmd != SpClose {
+		first, last := pns[0].End, pns[np-1].End
+		ap.Data = smoothCubeTo(ap.Data, last, first)
+		if next := pns[1]; next.Cmd == SpCubeTo { // smooth at the first node too
+			if dir := next.End.Sub(last); dir.Length() > 0 {
+				dir = dir.Normal()
+				cp1 := first.Add(dir.MulScalar(next.End.Sub(first).Length() / 3))
+				cp2 := first.Sub(dir.MulScalar(first.Sub(last).Length() / 3))
+				p := ap.Data
+				n := len(p)
+				p[next.Index+1], p[next.Index+2] = cp1.X, cp1.Y
+				p[n-5], p[n-4] = cp2.X, cp2.Y
+			}
+		}
+	}
+	ap.Data.Close()
+	sv.EndActivePath()
 }
 
 // NodeDeleteLast deletes the last node from ActivePath if n > 1.
@@ -667,6 +804,34 @@ func (sv *SVG) NodeDeleteLast() {
 	}
 	sv.NodeDelete(np - 1)
 	sv.UpdateView()
+}
+
+// drawOnNode returns the index of the first or the last node of the
+// active path being drawn, if the snapped draw point pt is on it, or the
+// mouse position pos is within its handle, and -1 otherwise.
+func (sv *SVG) drawOnNode(pt, pos image.Point) int {
+	pns := sv.EditState().PathNodes
+	np := len(pns)
+	if np == 0 {
+		return -1
+	}
+	bb, _ := sv.HandleSpriteSize(1, image.Point{})
+	r := bb.Dx() / 2
+	on := func(i int) bool {
+		npt := pns[i].TEnd.ToPointRound()
+		if npt == pt {
+			return true
+		}
+		d := pos.Sub(npt)
+		return max(d.X, -d.X) <= r && max(d.Y, -d.Y) <= r
+	}
+	switch {
+	case on(0):
+		return 0
+	case on(np - 1):
+		return np - 1
+	}
+	return -1
 }
 
 func (sv *SVG) DrawNodeAdd(ntyp Sprites, pos image.Point) {

@@ -98,10 +98,8 @@ func (sv *SVG) Init() {
 			e.SetHandled()
 		case "Alt+ReturnEnter":
 			e.SetHandled()
-			if es.Tool == BezierTool && es.ActivePath != nil {
-				es.ActivePath.Data.Close()
-				es.ActivePath = nil
-				sv.UpdateView()
+			if es.Tool == BezierTool {
+				sv.CloseActivePath(false)
 			}
 		}
 		if e.IsHandled() {
@@ -111,17 +109,13 @@ func (sv *SVG) Init() {
 		case keymap.Abort:
 			e.SetHandled()
 			if es.Tool == BezierTool {
-				if es.ActivePath != nil && len(es.PathNodes) <= 1 {
-					sv.Canvas.DeleteItems(es.ActivePath)
-				}
 				sv.NodeDeleteLast()
 			}
-			sv.Canvas.SetTool(SelectTool)
+			sv.Canvas.SetTool(SelectTool) // which ends the active path
 		case keymap.Enter:
 			e.SetHandled()
 			if es.Tool == BezierTool {
-				es.ActivePath = nil
-				sv.UpdateView()
+				sv.EndActivePath()
 			}
 		case keymap.Undo:
 			e.SetHandled()
@@ -182,6 +176,20 @@ func (sv *SVG) Init() {
 				newPt = true
 				es.DrawStartPos = pt
 				sv.GatherAlignPoints()
+			}
+			if !newPt {
+				// a click on the first or last node, maybe snapped to it,
+				// but outside of its handle (which gets the click otherwise)
+				switch sv.drawOnNode(pt, e.Pos()) {
+				case 0:
+					sv.CloseActivePath(e.HasAnyModifier(key.Alt))
+					e.SetHandled()
+					return
+				case len(es.PathNodes) - 1:
+					sv.EndActivePath()
+					e.SetHandled()
+					return
+				}
 			}
 			switch {
 			case newPt:

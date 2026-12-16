@@ -1,7 +1,5 @@
 Bugs:
 
-* losing the Alt key in extended drawing sequences, so nodes are not smooth
-
 * duplicating solid element restores gradient in some cases
 
 * grouping can change front / back order -- it is using the selection order instead of the existing order?
@@ -11,8 +9,6 @@ Bugs:
 * more subtle logic about duplicating groups:
     + is it duplicating all the elements within the same group?
     + duplicating single element within group puts it in the group.. not what you expect.
-
-* the first node in a path is getting abandoned and can cause crashing in delete.
 
 * images in svg are not clipping to bounds -- renderer should do this in pimage.
 
