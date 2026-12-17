@@ -1,0 +1,9 @@
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
+<g id="layer1" inkscape:groupmode="layer" inkscape:label="Layer 1" style="display:inline">
+<rect id="rect100" x="10" y="10" width="50" height="50" style="fill:#0000ff"/>
+<g id="g110" style="fill:#ff0000"><circle id="circle120" cx="50" cy="50" r="30"/></g>
+<rect id="rect130" x="40" y="40" width="50" height="50" style="fill:#00ff00"/>
+<g id="g140" transform="translate(10,0)"><rect id="rect150" x="60" y="60" width="50" height="50"/><rect id="rect160" x="80" y="80" width="50" height="50"/></g>
+<rect id="rect170" x="100" y="100" width="50" height="50"/>
+</g>
+</svg>

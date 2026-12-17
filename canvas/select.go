@@ -481,11 +481,10 @@ func (cv *Canvas) SelectUnGroup() { //types:add
 		if !isgp {
 			continue
 		}
-		np := gp.Parent
 		klist := make([]tree.Node, len(gp.Children)) // make a temp copy of list of kids
 		copy(klist, gp.Children)
+		moveInPlaceOf(gp, klist...)
 		for _, k := range klist {
-			tree.MoveToParent(k, np)
 			se := k.(svg.Node)
 			if !gp.Paint.Transform.IsIdentity() {
 				sv.applyParentTransform(se, gp.Paint.Transform) // group no longer there!
@@ -747,8 +746,25 @@ func (sv *SVG) SelectContainsPoint(pt image.Point, leavesOnly, excludeSel bool) 
 // extended (with a modifier key) if extend is set: only a node in the layer
 // of the selection can be added to it, and the topmost node that paints the
 // point in another layer is returned as other, if there is no node to add.
+// A text has priority over the other nodes at the point, as it is small and
+// on top of what it labels. With excludeSel, repeated clicks cycle through
+// the nodes at the point: when all of them have been selected recently, the
+// cycle starts again, from the topmost one that is not selected.
 func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel, extend bool) (rval, other svg.Node) {
+	rval, other = sv.selectContainsPointRecent(pt, leavesOnly, excludeSel, extend)
+	es := sv.EditState()
+	if rval == nil && other == nil && excludeSel && len(es.RecentlySelected) > 0 {
+		es.NewRecents() // around again
+		rval, other = sv.selectContainsPointRecent(pt, leavesOnly, excludeSel, extend)
+	}
+	return rval, other
+}
+
+// selectContainsPointRecent is [SVG.selectContainsPoint], excluding the
+// recently selected nodes with excludeSel.
+func (sv *SVG) selectContainsPointRecent(pt image.Point, leavesOnly, excludeSel, extend bool) (rval, other svg.Node) {
 	ptv := math32.FromPoint(pt)
+	var rtext svg.Node // the topmost text
 	es := sv.EditState()
 	var curlay tree.Node
 	if fn := es.FirstSelectedNode(); fn != nil && extend {
@@ -793,6 +809,9 @@ func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel, exten
 		}
 		if svg.ContainsPoint(n, ptv, SelectTolerance) {
 			rval = n // later (topmost) nodes replace earlier ones
+			if _, istxt := n.(*svg.Text); istxt {
+				rtext = n
+			}
 			return tree.Break
 		}
 		if nb.HasChildren() { // a group that does not contain the point: neither do its children
@@ -800,6 +819,9 @@ func (sv *SVG) selectContainsPoint(pt image.Point, leavesOnly, excludeSel, exten
 		}
 		return tree.Continue
 	})
+	if rtext != nil {
+		rval = rtext
+	}
 	if rval != nil {
 		other = nil
 	}

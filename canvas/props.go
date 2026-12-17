@@ -5,6 +5,7 @@
 package canvas
 
 import (
+	"slices"
 	"strings"
 
 	"cogentcore.org/core/svg"
@@ -121,7 +122,7 @@ func (sv *SVG) DistributeProps() {
 		if par.This == root.This || NodeIsLayer(par) {
 			return tree.Continue
 		}
-		for {
+		for !NodeIsLayer(par) { // not those of its layer (its name, mode)
 			if par.Properties != nil {
 				for k, v := range par.Properties {
 					if exclude(k) {
@@ -204,12 +205,25 @@ func (sv *SVG) UngroupSingletons() {
 		nb := n.AsNodeBase()
 		par := nb.Parent.(svg.Node).AsNodeBase()
 		parPar := par.Parent
-		tree.MoveToParent(nb.This, parPar)
+		moveInPlaceOf(par.This, nb.This)
 		if !par.Paint.Transform.IsIdentity() {
 			nb.ApplyTransform(sv.SVG, par.Paint.Transform)
 		}
 		ppn := parPar.(svg.Node).AsNodeBase()
 		ppn.DeleteChild(par.This)
+	}
+}
+
+// moveInPlaceOf moves the given nodes, in order, from the given group to its
+// parent, where the group is, so that they are drawn as they were: before
+// what follows the group (which [tree.MoveToParent] would put them after).
+func moveInPlaceOf(gp tree.Node, nodes ...tree.Node) {
+	np := gp.AsTree().Parent.AsTree()
+	for _, n := range nodes {
+		idx := gp.AsTree().IndexInParent()
+		tree.MoveToParent(n, np.This)
+		last := len(np.Children) - 1
+		np.Children = slices.Insert(np.Children[:last], idx, n)
 	}
 }
 

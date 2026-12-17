@@ -245,6 +245,10 @@ func (cv *Canvas) SelectNodeInTree(nd tree.Node, mode events.SelectModes) {
 	if tvn != nil {
 		tvn.OpenParents()
 		tvn.SelectEvent(mode)
+		tvn.ScrollToThis()
+		tvn.Defer(func() { // laid out, with its parents open
+			tvn.ScrollToThis()
+		})
 	}
 }
 
