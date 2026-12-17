@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 200 150">
+  <g id="g800">
+    <path id="path801" d="M 10,20 L 40,20 C 60,20 70,50 100,50 Q 130,50 140,20 A 20,20 0 0 1 180,20" style="fill:none;stroke:#000000"/>
+    <path id="path802" d="M 10,80 L 50,80 M 60,80 L 100,80" style="fill:none;stroke:#000000"/>
+    <path id="path803" d="M 120,80 L 160,80 L 140,120" style="fill:none;stroke:#000000"/>
+  </g>
+</svg>

@@ -45,6 +45,11 @@ func (sv *SVG) ManipDone() {
 	es := sv.EditState()
 	boxSelected := false // by the box select tool, which then goes back to the select tool
 	switch {
+	case es.Action == BoxSelect && es.nodeBox: // nodes of the active path
+		es.nodeBox = false
+		bbox := math32.Box2{Min: math32.FromPoint(es.DragStartPos), Max: math32.FromPoint(es.DragPos)}.Canon()
+		sv.InactivateSprites(SpRubberBand)
+		sv.selectNodesInBox(bbox, es.BoxExtend)
 	case es.Action == BoxSelect:
 		bbox := math32.Box2{Min: math32.FromPoint(es.DragStartPos), Max: math32.FromPoint(es.DragPos)}
 		bbox = bbox.Canon()

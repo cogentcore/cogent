@@ -125,6 +125,10 @@ type EditState struct {
 	// each of PathNodes.
 	NodeTypes []NodeTypes
 
+	// nodeBox is whether a press with the node tool off the nodes of the
+	// active path may start a box selecting nodes (see [SVG.nodeBoxPress]).
+	nodeBox bool
+
 	// nodeSelShown is the selection of nodes for which the node toolbar
 	// was styled last, whose buttons are enabled by it.
 	nodeSelShown string

@@ -546,7 +546,7 @@ func (cv *Canvas) nodeSelectEnabledStyler(w core.Widget) {
 }
 
 func (cv *Canvas) MakeNodeToolbar(p *tree.Plan) {
-	// es := &cv.EditState
+	es := &cv.EditState
 	tree.Add(p, func(w *core.Switch) {
 		core.Bind(&Settings.SnapNodes, w)
 		w.SetText("Snap nodes").SetTooltip("Snap movement and sizing of nodes, using overall snap settings")
@@ -571,7 +571,27 @@ func (cv *Canvas) MakeNodeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		cv.nodeSelectEnabledStyler(w)
+		w.SetFunc(cv.NodeToLine).SetIcon(cicons.NodeAdd).SetText("To line")
+		w.SetTooltip("Make the segments to the selected nodes lines")
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		cv.nodeSelectEnabledStyler(w)
 		w.SetFunc(cv.NodeReplaceCubic).SetIcon(cicons.NodeAdd).SetText("To curve")
+		w.SetTooltip("Make the segments to the selected nodes curves (of the same shape, for arcs)")
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		w.FirstStyler(func(s *styles.Style) {
+			s.SetEnabled(es.Tool == NodeTool && cv.joinEnabled())
+		})
+		w.SetFunc(cv.JoinNodes).SetIcon(cicons.NodeJoin).SetText("Join")
+		w.SetTooltip("Join the two selected end nodes into one, halfway between them: the ends of one subpath close it")
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		w.FirstStyler(func(s *styles.Style) {
+			s.SetEnabled(es.Tool == NodeTool && cv.joinEnabled())
+		})
+		w.SetFunc(cv.JoinWithSegment).SetIcon(cicons.NodeJoin).SetText("Join with line")
+		w.SetTooltip("Join the two selected end nodes with a line: the ends of one subpath close it")
 	})
 	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {

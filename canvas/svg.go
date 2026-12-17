@@ -246,6 +246,8 @@ func (sv *SVG) Init() {
 			// on release below, if nothing else happened
 			es.SelectNoDrag = true // will be reset if drag
 			es.DragSelStart(e.Pos())
+		case es.Tool == NodeTool && sob == nil && es.ActivePath != nil:
+			sv.nodeBoxPress(e.Pos(), extend)
 		case sob == nil || es.Tool == SelBoxTool:
 			es.DragStartPos = e.Pos()
 			if (es.Tool == SelectTool || es.Tool == SelBoxTool) && e.SelectMode() != events.SelectOne {
@@ -297,6 +299,11 @@ func (sv *SVG) Init() {
 		}
 		if es.Tool == ArcTool {
 			sv.ArcRelease(e)
+			e.SetHandled()
+			return
+		}
+		if es.Tool == NodeTool && es.nodeBox && !es.InAction() { // a click, not a drag
+			sv.nodeBoxRelease(e.Pos())
 			e.SetHandled()
 			return
 		}
@@ -356,6 +363,11 @@ func (sv *SVG) Init() {
 			e.SetHandled()
 			sv.SVG.Translate.SetAdd(math32.FromPoint(e.PrevDelta()))
 			sv.UpdateView()
+			return
+		}
+		if es.Tool == NodeTool && es.nodeBox { // a box selecting nodes
+			e.SetHandled()
+			sv.SetRubberBand(e.Pos())
 			return
 		}
 		drawing := ToolDrawsByDrag(es.Tool) && !es.InAction() // a new element, not moving the selection
@@ -436,6 +448,11 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.DoubleClick, func(e events.Event) {
 		es := sv.EditState()
+		if es.Tool == NodeTool && es.ActivePath != nil {
+			e.SetHandled()
+			sv.NodeAddAt(e.Pos())
+			return
+		}
 		if es.Tool == GradientTool {
 			e.SetHandled()
 			sv.GradientAddStop(e.Pos())
