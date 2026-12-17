@@ -121,6 +121,14 @@ type EditState struct {
 	// original, pre-manipulation copy of current path node points
 	PathNodesOrig []*PathNode
 
+	// NodeTypes are the types of the nodes of the active path, one for
+	// each of PathNodes.
+	NodeTypes []NodeTypes
+
+	// nodeSelShown is the selection of nodes for which the node toolbar
+	// was styled last, whose buttons are enabled by it.
+	nodeSelShown string
+
 	// selected path nodes
 	NodeSelect map[int]struct{}
 

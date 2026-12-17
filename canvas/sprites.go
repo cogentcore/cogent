@@ -331,7 +331,19 @@ func (sv *SVG) DrawSpriteNodePoint(es *EditState, sp *core.Sprite, bbtyp Sprites
 		}
 		pc.Stroke.Color = colors.Scheme.OnSurface
 		pc.Stroke.Width.Dp(1)
-		pc.Polygon(math32.Vec2(bb.Min.X, ctr.Y), math32.Vec2(ctr.X, bb.Min.Y), math32.Vec2(bb.Max.X, ctr.Y), math32.Vec2(ctr.X, bb.Max.Y))
+		typ := NodeCusp
+		if idx < len(es.NodeTypes) {
+			typ = es.NodeTypes[idx]
+		}
+		switch typ { // the shape of its type, as Inkscape has them
+		case NodeSmooth:
+			in := 0.15 * bb.Size().X
+			pc.Rectangle(bb.Min.X+in, bb.Min.Y+in, bb.Size().X-2*in, bb.Size().Y-2*in)
+		case NodeSymmetric:
+			pc.Circle(ctr.X, ctr.Y, 0.4*bb.Size().X)
+		default:
+			pc.Polygon(math32.Vec2(bb.Min.X, ctr.Y), math32.Vec2(ctr.X, bb.Min.Y), math32.Vec2(bb.Max.X, ctr.Y), math32.Vec2(ctr.X, bb.Max.Y))
+		}
 		pc.Draw()
 	}
 }

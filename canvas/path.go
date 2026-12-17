@@ -5,6 +5,7 @@
 package canvas
 
 import (
+	"fmt"
 	"image"
 	"slices"
 
@@ -108,6 +109,7 @@ func (sv *SVG) UpdateNodeSprites() {
 	sprites := sv.SpritesLock()
 
 	es.PathNodes = sv.PathNodes(path)
+	es.NodeTypes = pathNodeTypes(path, es.PathNodes)
 	es.NNodeSprites = len(es.PathNodes)
 	es.ActivePath = path
 
@@ -225,7 +227,18 @@ func (sv *SVG) UpdateNodeSprites() {
 				sv.UpdateLineAddSprite()
 			}
 		} else {
-			if _, isSel := es.NodeSelect[selIdx]; isSel {
+			// the handles of a curve are shown when its end is selected, and
+			// its first handle when its start is too: the handle after it
+			_, isSel := es.NodeSelect[selIdx]
+			startSel := false
+			if i > 0 {
+				prev := i - 1
+				if st := closingStart(es.PathNodes, prev); st >= 0 {
+					prev = st
+				}
+				_, startSel = es.NodeSelect[prev]
+			}
+			if isSel || (startSel && (pn.Cmd == SpCubeTo || pn.Cmd == SpQuadTo)) {
 				switch pn.Cmd {
 				case SpQuadTo:
 					sp1 := sv.Sprite(SpNodeCtrl, SpQuad1, i, ept, func(sp *core.Sprite) {
@@ -240,6 +253,9 @@ func (sv *SVG) UpdateNodeSprites() {
 					})
 					sp1.Properties["nodePoint"] = spt
 					sv.SetSpritePos(sp1, int(pn.TCp1.X), int(pn.TCp1.Y))
+					if !isSel {
+						break
+					}
 					sp2 := sv.Sprite(SpNodeCtrl, SpCube2, i, ept, func(sp *core.Sprite) {
 						ctrlEvents(sp, i, SpCube2)
 					})
@@ -262,6 +278,19 @@ func (sv *SVG) UpdateNodeSprites() {
 		InactivateNodePoint(sprites, i)
 	}
 	sprites.Unlock()
+	sv.restyleNodeToolbar()
+}
+
+// restyleNodeToolbar restyles the toolbar of the node tool when the
+// selection of nodes changed, which enables its buttons for them.
+func (sv *SVG) restyleNodeToolbar() {
+	es := sv.EditState()
+	sel := fmt.Sprint(es.NodeSelectedList())
+	if sel == es.nodeSelShown || sv.Canvas.modalTools == nil {
+		return
+	}
+	es.nodeSelShown = sel
+	sv.Canvas.modalTools.Restyle()
 }
 
 func (sv *SVG) UpdateLineAddSprite() {
@@ -298,6 +327,7 @@ func (sv *SVG) RemoveNodeSprites() {
 	}
 	es.NNodeSprites = 0
 	es.PathNodes = nil
+	es.NodeTypes = nil
 	es.ActivePath = nil
 	es.PathNodesOrig = nil
 	es.CtrlDragIndex = -1
@@ -377,6 +407,17 @@ func (sv *SVG) SpriteCtrlDrag(idx int, ctyp Sprites, e events.Event) {
 
 	pos := sv.PathCtrlMove(idx, ctyp, dxf)
 	nwc := pos.Add(dv)
+	opp, moved := sv.alignOppositeHandle(idx, ctyp) // of a smooth node
+	if ctyp == SpCube1 || ctyp == SpCube2 {         // where it is (on a line)
+		xf := es.ActivePath.ParentTransform(true)
+		nwc = xf.MulPoint(handlePos(es.ActivePath, es.PathNodesOrig, handleRef{node: idx, typ: ctyp}))
+		if moved {
+			if osp, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodeCtrl, opp.typ, opp.node)); ok {
+				op := xf.MulPoint(opp.pos)
+				sv.SetSpritePos(osp, int(op.X), int(op.Y))
+			}
+		}
+	}
 	spnm := SpriteName(SpNodeCtrl, ctyp, idx)
 	sp, _ := sprites.SpriteByNameNoLock(spnm)
 	sv.SetSpritePos(sp, int(nwc.X), int(nwc.Y))
@@ -530,7 +571,23 @@ func (cv *Canvas) MakeNodeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		cv.nodeSelectEnabledStyler(w)
-		w.SetFunc(cv.NodeReplaceCubic).SetIcon(cicons.NodeSmooth).SetText("Smooth")
+		w.SetFunc(cv.NodeReplaceCubic).SetIcon(cicons.NodeAdd).SetText("To curve")
+	})
+	tree.Add(p, func(w *core.Separator) {})
+	tree.Add(p, func(w *core.FuncButton) {
+		cv.nodeSelectEnabledStyler(w)
+		w.SetFunc(cv.NodeCusp).SetIcon(cicons.NodeCusp).SetText("Cusp")
+		w.SetTooltip("Make the selected nodes corners, whose handles move apart")
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		cv.nodeSelectEnabledStyler(w)
+		w.SetFunc(cv.NodeSmooth).SetIcon(cicons.NodeSmooth).SetText("Smooth")
+		w.SetTooltip("Make the selected nodes smooth: their handles are on a line through them, which moving one of them keeps")
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		cv.nodeSelectEnabledStyler(w)
+		w.SetFunc(cv.NodeSymmetric).SetIcon(cicons.NodeSymmetric).SetText("Symmetric")
+		w.SetTooltip("Make the selected nodes smooth, with handles of the same length, which moving one of them keeps")
 	})
 }
 
