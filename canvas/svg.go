@@ -640,6 +640,13 @@ func (sv *SVG) contextMenuNode(m *core.Scene, nd tree.Node) {
 		}
 	}
 
+	if es.HasSelectedToPath() {
+		added = true
+		core.NewFuncButton(m).SetFunc(cv.SelectToPath).SetText("To Path").
+			SetIcon(icons.LineCurve).
+			SetTooltip("Convert to a path of the same shape, whose nodes can be edited")
+	}
+
 	if added {
 		core.NewSeparator(m)
 	}

@@ -6,11 +6,14 @@ package canvas
 
 import (
 	"image"
+	"strings"
 	"testing"
 
+	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/math32"
+	"cogentcore.org/core/paint/ppath"
 	"cogentcore.org/core/svg"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -185,5 +188,63 @@ func TestNodeSpriteBBox(t *testing.T) {
 		size, _ := cv.SVG.HandleSpriteSize(1, image.Point{})
 		assert.Equal(t, size.Size(), sp.EventBBox.Size())
 		assert.True(t, cv.EditState.PathNodes[0].TEnd.ToPoint().Add(cv.SVG.Scene.SceneGeom.Pos).In(sp.EventBBox), "at the node")
+	})
+}
+
+// TestToPath tests converting rectangles (with a transform and rounded),
+// an ellipse and a circle to paths of the same shape, style and place,
+// whose nodes the node tool edits, and undoing it.
+func TestToPath(t *testing.T) {
+	names := []string{"rect901", "rect902", "ellipse903", "circle904"}
+	bboxes := map[int]math32.Box2{}
+	var fills []string
+	runCanvas(t, "topath.svg", func(cv *Canvas) {
+		selectNodes(t, cv, "path905")
+		assert.False(t, cv.EditState.HasSelectedToPath(), "a path is not converted")
+		selectNodes(t, cv, append(names, "path905")...)
+		assert.True(t, cv.EditState.HasSelectedToPath())
+		for i, nm := range names {
+			n := node(t, cv, nm)
+			bboxes[i] = n.AsNodeBase().BBox
+			fills = append(fills, reflectx.ToString(n.AsTree().Properties["fill"]))
+			assert.NotEmpty(t, fills[i])
+			assert.Positive(t, bboxes[i].Size().X*bboxes[i].Size().Y, "drawn")
+			assert.Equal(t, i, n.AsTree().IndexInParent())
+		}
+		cv.SelectToPath()
+	}, func(cv *Canvas) {
+		assert.Zero(t, count[*svg.Rect](cv))
+		assert.Zero(t, count[*svg.Ellipse](cv))
+		assert.Zero(t, count[*svg.Circle](cv))
+		assert.Equal(t, 5, count[*svg.Path](cv))
+		es := &cv.EditState
+		assert.Len(t, es.Selected, 5, "the paths are selected")
+		lay := node(t, cv, "g12").AsTree()
+		seen := map[string]bool{}
+		for i := range names {
+			p, ok := lay.Children[i].(*svg.Path)
+			require.True(t, ok, "%d is a path in the place of the shape", i)
+			assert.True(t, es.IsSelected(p))
+			nm := p.AsTree().Name
+			assert.False(t, seen[nm], "new unique names")
+			seen[nm] = true
+			assert.True(t, strings.HasPrefix(nm, "path"), nm)
+			assert.Equal(t, fills[i], reflectx.ToString(p.Properties["fill"]), "the same style")
+			bb := p.BBox
+			for _, d := range []float32{bb.Min.X - bboxes[i].Min.X, bb.Min.Y - bboxes[i].Min.Y, bb.Max.X - bboxes[i].Max.X, bb.Max.Y - bboxes[i].Max.Y} {
+				assert.InDelta(t, 0, d, 1.5, "the same shape and place: %v (was %v)", bb, bboxes[i])
+			}
+			for s := p.Data.Scanner(); s.Scan(); {
+				assert.NotEqual(t, ppath.ArcTo, s.Cmd(), "arcs are beziers")
+			}
+		}
+		assert.Equal(t, "rotate(10 100 100)", reflectx.ToString(lay.Children[0].AsTree().Properties["transform"]), "the transform")
+		assert.Equal(t, "path905", lay.Children[4].AsTree().Name)
+		cv.Undo()
+	}, func(cv *Canvas) {
+		for i, nm := range names {
+			assert.Equal(t, i, node(t, cv, nm).AsTree().IndexInParent(), "undone")
+		}
+		assert.Equal(t, 1, count[*svg.Path](cv))
 	})
 }

@@ -7,6 +7,8 @@ package canvas
 import (
 	"fmt"
 	"image"
+	"maps"
+	"slices"
 
 	"cogentcore.org/cogent/canvas/cicons"
 	"cogentcore.org/core/base/reflectx"
@@ -321,6 +323,68 @@ func (cv *Canvas) SelectGroup() { //types:add
 
 	cv.UpdateAll()
 	cv.ChangeMade()
+}
+
+// SelectToPath converts the selected rectangles, ellipses and circles to
+// paths of the same shape, style and transform, in their place, whose
+// nodes can then be edited with the node tool. The curves of rounded
+// corners and ellipses are cubic beziers, which the node tool edits.
+func (cv *Canvas) SelectToPath() { //types:add
+	es := &cv.EditState
+	sl := es.SelectedList(reflectx.Ascending)
+	if !slices.ContainsFunc(sl, canToPath) {
+		return
+	}
+	sv := cv.SVG
+	sv.UndoSave("ToPath", es.SelectedNamesString())
+	es.ResetSelected()
+	for _, n := range sl {
+		if p := sv.nodeToPath(n); p != nil {
+			es.Select(p)
+		} else {
+			es.Select(n)
+		}
+	}
+	cv.UpdateAll()
+	cv.ChangeMade()
+}
+
+// HasSelectedToPath returns whether any of the selected items can be
+// converted to a path by [Canvas.SelectToPath].
+func (es *EditState) HasSelectedToPath() bool {
+	return slices.ContainsFunc(es.SelectedList(reflectx.Ascending), canToPath)
+}
+
+// canToPath returns whether the given node is a shape that
+// [Canvas.SelectToPath] converts to a path.
+func canToPath(n svg.Node) bool {
+	switch n.(type) {
+	case *svg.Rect, *svg.Ellipse, *svg.Circle:
+		return true
+	}
+	return false
+}
+
+// nodeToPath replaces the given shape with a path of the same shape,
+// style and transform, with a new name, and returns it, or nil if it
+// is not a shape that can be converted.
+func (sv *SVG) nodeToPath(n svg.Node) *svg.Path {
+	if !canToPath(n) {
+		return nil
+	}
+	d := svg.NodePath(n)
+	if d == nil { // (an empty shape)
+		return nil
+	}
+	nb := n.AsNodeBase()
+	p := svg.NewPath()
+	nb.Parent.AsTree().InsertChild(p, nb.IndexInParent())
+	p.Properties = maps.Clone(nb.Properties) // style, transform
+	p.Class = nb.Class
+	p.Data = d.ReplaceArcs() // (the node tool edits lines and beziers)
+	sv.SetSVGName(p)
+	nb.Delete()
+	return p
 }
 
 // SelectUnGroup ungroups items from each other
