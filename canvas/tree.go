@@ -14,6 +14,7 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/styles/units"
@@ -42,8 +43,9 @@ func (tv *Tree) Init() {
 		if tv.HasChildren() {
 			tv.ToggleClose()
 		} else {
-			tv.SelectSVG()
-			tv.EditNode()
+			if tv.selectSVG() {
+				tv.EditNode()
+			}
 		}
 	})
 	tree.AddChildInit(tv.Parts, "text", func(w *core.Text) {
@@ -105,10 +107,16 @@ func (tv *Tree) NewGroup() { //types:add
 	NewSVGElement[svg.Group](cv.SVG, true)
 }
 
-// SelectSVG selects node in SVG
+// SelectSVG selects node in SVG, if it is not in a hidden or locked layer.
 func (tv *Tree) SelectSVG() { //types:add
+	tv.selectSVG()
+}
+
+// selectSVG selects node in SVG, returning whether it did:
+// not in a hidden or locked layer.
+func (tv *Tree) selectSVG() bool {
 	cv := tv.CanvasRoot().Canvas
-	cv.SelectNodeInSVG(tv.SyncNode, events.SelectOne)
+	return cv.SelectNodeInSVG(tv.SyncNode, events.SelectOne)
 }
 
 // LayerIsCurrent returns true if layer is the current active one for creating.
@@ -151,7 +159,8 @@ func NodeIsMetaData(kn tree.Node) bool {
 	return ismd
 }
 
-// LayerToggleLock toggles whether layer is locked or not
+// LayerToggleLock toggles whether layer is locked or not;
+// the current layer can not be locked.
 func (tv *Tree) LayerToggleLock() { //types:add
 	cv := tv.CanvasRoot().Canvas
 	sn := tv.SyncNode
@@ -159,21 +168,28 @@ func (tv *Tree) LayerToggleLock() { //types:add
 	if LayerIsLocked(sn) {
 		np = "false"
 	} else {
-		tv.LayerClearCurrent()
+		if tv.LayerIsCurrent() {
+			cv.curLayerNotice(sn.AsTree().Name)
+			return
+		}
 		np = "true"
 	}
 	sn.AsTree().SetProperty("insensitive", np)
 	cv.UpdateLayers()
 }
 
-// LayerToggleVis toggles visibility of the layer
+// LayerToggleVis toggles visibility of the layer;
+// the current layer can not be hidden.
 func (tv *Tree) LayerToggleVis() { //types:add
 	cv := tv.CanvasRoot().Canvas
 	sn := tv.SyncNode
 	np := ""
 	if LayerIsVisible(sn) {
+		if tv.LayerIsCurrent() {
+			cv.curLayerNotice(sn.AsTree().Name)
+			return
+		}
 		np = "display:none"
-		tv.LayerClearCurrent()
 	} else {
 		np = "display:inline"
 	}
@@ -229,6 +245,10 @@ func (cv *Canvas) SelectNodeInTree(nd tree.Node, mode events.SelectModes) {
 	if tvn != nil {
 		tvn.OpenParents()
 		tvn.SelectEvent(mode)
+		tvn.ScrollToThis()
+		tvn.Defer(func() { // laid out, with its parents open
+			tvn.ScrollToThis()
+		})
 	}
 }
 
@@ -279,18 +299,74 @@ func (cv *Canvas) DuplicateSelected() { //types:add
 		return
 	}
 	sv := cv.SVG
+	es := &cv.EditState
 	sv.UndoSave("DuplicateSelected", "")
+	var dups []svg.Node
 	for _, tr := range tvl {
 		ctr := tr.AsCoreTree()
 		ctr.Duplicate()
 		idx := ctr.IndexInParent()
 		nw := ctr.Parent.AsTree().Child(idx + 1).(core.Treer).AsCoreTree()
-		sv.SVG.GradientDuplicateNode(nw.SyncNode.(svg.Node))
+		dup := nw.SyncNode.(svg.Node)
+		sv.newCopyIDs(dup)
+		sv.moveOutOfGroup(dup)
+		dups = append(dups, dup)
+	}
+	es.ResetSelected() // the copies are selected, to move them
+	for _, d := range dups {
+		es.Select(d)
 	}
 	cv.SetStatus("Duplicated selected items")
 	cv.ChangeMade()
+	sv.UpdateSelect()
 	sv.UpdateView()
 	cv.UpdateTree() // defs update
+}
+
+// newCopyIDs gives the given copy of an element, and everything in it, new
+// unique names (ids), and copies of their gradients.
+func (sv *SVG) newCopyIDs(n svg.Node) {
+	n.AsTree().WalkDown(func(k tree.Node) bool {
+		if sn, ok := k.(svg.Node); ok {
+			sv.SetSVGName(sn)
+			sv.SVG.GradientDuplicateNode(sn)
+		}
+		return tree.Continue
+	})
+}
+
+// moveOutOfGroup moves the given copy of an element of a group (not a
+// layer) to the top of the current layer (or the layer of the group, or the
+// drawing), where it stays where it is shown.
+func (sv *SVG) moveOutOfGroup(n svg.Node) {
+	par := n.AsTree().Parent
+	if _, isgp := par.(*svg.Group); !isgp || NodeIsLayer(par) {
+		return
+	}
+	var to tree.Node
+	if cl := sv.EditState().CurLayer; cl != "" {
+		to = sv.Root().ChildByName(cl, 1)
+	}
+	if to == nil {
+		to = NodeParentLayer(par)
+	}
+	if to == nil {
+		to = sv.Root().This
+	}
+	from := n.AsNodeBase().ParentTransform(false)
+	tree.MoveToParent(n, to)
+	sv.applyParentTransform(n, n.AsNodeBase().ParentTransform(false).Inverse().Mul(from))
+}
+
+// applyParentTransform applies the given transform, in the coordinates of
+// the parent of the given node, to the node: [svg.Node.ApplyTransform] takes
+// it within the own transform of the node.
+func (sv *SVG) applyParentTransform(n svg.Node, xf math32.Matrix2) {
+	if xf.IsIdentity() {
+		return
+	}
+	own := n.AsNodeBase().Paint.Transform
+	n.ApplyTransform(sv.SVG, own.Inverse().Mul(xf).Mul(own))
 }
 
 // CopySelected copies selected items in SVG view, using Tree methods.
@@ -333,9 +409,19 @@ func (cv *Canvas) PasteClip() { //types:add
 	tv := cv.tree
 	parent := sv.NewParent(false)
 	pn := tv.FindSyncNode(parent)
+	np := parent.AsTree().NumChildren()
 	pn.PasteChildren(md, events.DropCopy)
+	es := &cv.EditState
+	es.ResetSelected() // the pasted items are selected, to move them
+	for _, k := range parent.AsTree().Children[np:] {
+		if sn, ok := k.(svg.Node); ok {
+			sv.newCopyIDs(sn)
+			es.Select(sn)
+		}
+	}
 	cv.SetStatus("Pasted items from clipboard")
 	cv.ChangeMade()
+	sv.UpdateSelect()
 	cv.UpdateSVG()
 }
 

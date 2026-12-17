@@ -33,6 +33,22 @@ var (
 	AlignTopAnchor icons.Icon
 	//go:embed align-top.svg
 	AlignTop icons.Icon
+	//go:embed distribute-bottom.svg
+	DistributeBottom icons.Icon
+	//go:embed distribute-center.svg
+	DistributeCenter icons.Icon
+	//go:embed distribute-gaps-horiz.svg
+	DistributeGapsHoriz icons.Icon
+	//go:embed distribute-gaps-vert.svg
+	DistributeGapsVert icons.Icon
+	//go:embed distribute-left.svg
+	DistributeLeft icons.Icon
+	//go:embed distribute-middle.svg
+	DistributeMiddle icons.Icon
+	//go:embed distribute-right.svg
+	DistributeRight icons.Icon
+	//go:embed distribute-top.svg
+	DistributeTop icons.Icon
 	//go:embed node-add.svg
 	NodeAdd icons.Icon
 	//go:embed node-break.svg
@@ -69,6 +85,8 @@ var (
 	SelUngroup icons.Icon
 	//go:embed snap.svg
 	Snap icons.Icon
+	//go:embed tool-arc.svg
+	ToolArc icons.Icon
 	//go:embed tool-node.svg
 	ToolNode icons.Icon
 	//go:embed tool-text.svg

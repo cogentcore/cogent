@@ -143,9 +143,8 @@ func (v *Viewer) Init() {
 				tree.AddChild(w, func(w *core.Image) {
 					initViewImage(w)
 					w.Styler(func(s *styles.Style) {
-						s.Position = styles.PositionAbsolute // filling the box
+						s.Position = styles.PositionContainer // filling the box
 						s.Inset.Set(units.Zero())
-						s.InsetSet.Set(true)
 					})
 					v.image = w
 				})

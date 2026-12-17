@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"cogentcore.org/core/base/profile"
+
 	"cogentcore.org/cogent/web/script"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/htmlcore/htmlengine"
@@ -33,9 +35,10 @@ import (
 // otherwise shows its poster, or its first frame; a click on it plays and
 // pauses it.
 
-// maxVideoWidth is the maximum width in pixels to which the frames of a
-// video are decoded before its box is laid out.
-const maxVideoWidth = 1280
+// The frames of a video are decoded at the size of the video, and scaled
+// by the GPU to fit its box as they are drawn (see
+// [htmlengine.VideoBox.SetFrame]): the decoder, on the CPU, does not scale
+// them.
 
 // Audio elements are played the same way, as videos without frames: those
 // with controls are boxes of htmlcore (VideoBox.Audio) with the controls of
@@ -106,6 +109,12 @@ type pageVideo struct {
 func (pg *Page) attachVideos(content *core.Frame) {
 	seen := map[*html.Node]bool{}
 	content.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+		if _, ok := cw.(*Page); ok {
+			// the videos of the page of a frame are its own: they were
+			// played twice, by it and by this page, as two videos in the
+			// same box, of which only one paused (on npr.org)
+			return tree.Break
+		}
 		box, ok := cw.(*htmlengine.VideoBox)
 		if !ok {
 			return tree.Continue
@@ -190,7 +199,6 @@ func (pg *Page) newVideo(n *html.Node, src string) *pageVideo {
 		}
 		pb.Media = m
 		pv.opening(m)
-		pb.Width = pv.frameWidth(m)
 		pv.mu.Lock()
 		if pv.closed {
 			pv.mu.Unlock()
@@ -251,7 +259,7 @@ func (pv *pageVideo) opening(m *video.Media) {
 	pv.size = image.Pt(m.Width, m.Height)
 	box := pv.box
 	pv.mu.Unlock()
-	if box == nil || box.Audio || !pv.page.AsyncLockIfShown() {
+	if box == nil || box.Image == nil || !pv.page.AsyncLockIfShown() {
 		return
 	}
 	defer pv.page.AsyncUnlock()
@@ -259,27 +267,6 @@ func (pv *pageVideo) opening(m *video.Media) {
 		box.SetVideoSize(m.Width, m.Height)
 		box.Update()
 	}
-}
-
-// frameWidth returns the width in pixels to decode the frames of the video
-// at: that at which they fit in its box, or the width of the video up to
-// [maxVideoWidth] before its box is laid out.
-func (pv *pageVideo) frameWidth(m *video.Media) int {
-	pv.mu.Lock()
-	box := pv.box
-	pv.mu.Unlock()
-	w := 0
-	if box != nil && pv.page.AsyncLockIfShown() { // (its geometry is of the lock)
-		sz := box.Geom.Size.Actual.Content
-		if sz.X > 0 && sz.Y > 0 && m.Width > 0 && m.Height > 0 {
-			w = int(min(sz.X, sz.Y*float32(m.Width)/float32(m.Height)))
-		}
-		pv.page.AsyncUnlock()
-	}
-	if w > 0 {
-		return min(w, m.Width)
-	}
-	return min(m.Width, maxVideoWidth)
 }
 
 // attach makes the given box the box of the video, showing the last frame
@@ -296,8 +283,8 @@ func (pv *pageVideo) attach(box *htmlengine.VideoBox) {
 	if size.X > 0 && !box.Audio {
 		box.SetVideoSize(size.X, size.Y)
 	}
-	if frame != nil && box.Image != nil {
-		box.Image.SetImage(frame)
+	if frame != nil && !box.Audio {
+		box.SetFrame(frame)
 	}
 	c := video.NewControls(box)
 	if box.Audio {
@@ -319,11 +306,16 @@ func (pv *pageVideo) show(frame *image.RGBA, t time.Duration) {
 	if closed {
 		return
 	}
-	if box == nil || box.Image == nil || !pv.page.AsyncLockIfShown() {
+	lst := time.Now()
+	if box == nil || box.Audio || box.Image == nil || !pv.page.AsyncLockIfShown() {
 		pv.scriptTime() // (as of a video that is not shown)
 		return
 	}
-	defer pv.page.AsyncUnlock()
+	profile.Add("web page lock wait", time.Since(lst))
+	defer func() {
+		pv.page.AsyncUnlock()
+		profile.Add("web show frame (lock held)", time.Since(lst))
+	}()
 	if box.This == nil { // (deleted, as the page closed)
 		return
 	}
@@ -331,7 +323,7 @@ func (pv *pageVideo) show(frame *image.RGBA, t time.Duration) {
 	// rendered for it while it is covered (as by a dialog of the page),
 	// which it would paint over (it is rendered as a whole, not the page
 	// over it), checked four times a second
-	box.Image.SetImage(frame)
+	box.SetFrame(frame)
 	pv.mu.Lock()
 	if time.Since(pv.coveredChecked) >= 250*time.Millisecond {
 		pv.coveredChecked = time.Now()
@@ -340,6 +332,8 @@ func (pv *pageVideo) show(frame *image.RGBA, t time.Duration) {
 	covered := pv.covered
 	pv.mu.Unlock()
 	if !covered {
+		// (as a widget in it, so that the box is rendered as a whole, with
+		// the widgets over a part of it, see core.renderGrouper)
 		box.Image.NeedsRender()
 	}
 	if c != nil {

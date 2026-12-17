@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="400" height="300" viewBox="0 0 200 150">
+  <g id="g700">
+    <path id="path701" d="M 10,20 L 40,20 C 60,20 70,50 100,50" style="fill:none;stroke:#000000"/>
+    <path id="path702" d="M 50,80 C 50,60 90,60 90,80 C 90,100 50,100 50,80 Z" style="fill:none;stroke:#000000"/>
+    <path id="path703" sodipodi:nodetypes="csc" d="M 120,40 C 130,20 150,20 160,40 C 170,60 190,60 190,40" style="fill:none;stroke:#000000"/>
+  </g>
+</svg>

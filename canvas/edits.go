@@ -62,6 +62,11 @@ type EditState struct {
 	// which is carried over to the mouse up event to adjudicate between drag and select.
 	MouseDownSel svg.Node
 
+	// BoxExtend is set when the mouse went down on nothing with a select tool
+	// and an extend-selection modifier: the selection is kept, and a drag
+	// then box-selects, adding to it.
+	BoxExtend bool
+
 	// true if a new text item was made while dragging
 	NewTextMade bool
 
@@ -115,6 +120,18 @@ type EditState struct {
 
 	// original, pre-manipulation copy of current path node points
 	PathNodesOrig []*PathNode
+
+	// NodeTypes are the types of the nodes of the active path, one for
+	// each of PathNodes.
+	NodeTypes []NodeTypes
+
+	// nodeBox is whether a press with the node tool off the nodes of the
+	// active path may start a box selecting nodes (see [SVG.nodeBoxPress]).
+	nodeBox bool
+
+	// nodeSelShown is the selection of nodes for which the node toolbar
+	// was styled last, whose buttons are enabled by it.
+	nodeSelShown string
 
 	// selected path nodes
 	NodeSelect map[int]struct{}
@@ -193,6 +210,17 @@ func (es *EditState) HasSelected() bool {
 	return len(es.Selected) > 0
 }
 
+// HasSelectedGroup returns whether a group (not a layer) is selected,
+// which can be ungrouped.
+func (es *EditState) HasSelectedGroup() bool {
+	for n := range es.Selected {
+		if _, isgp := n.(*svg.Group); isgp && !NodeIsLayer(n) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsSelected returns the selected status of given slice index
 func (es *EditState) IsSelected(itm svg.Node) bool {
 	if _, ok := es.Selected[itm]; ok {
@@ -240,12 +268,11 @@ func (es *EditState) SelectedList(order reflectx.SortOrder) []svg.Node {
 func (sv *SVG) DepthMap() map[tree.Node]int {
 	m := make(map[tree.Node]int)
 	depth := 0
-	n := tree.Next(sv.This)
-	for n != nil {
+	sv.Root().WalkDown(func(n tree.Node) bool { // the nodes of the drawing
 		m[n] = depth
 		depth++
-		n = tree.Next(n)
-	}
+		return tree.Continue
+	})
 	return m
 }
 

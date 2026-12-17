@@ -47,6 +47,14 @@ const (
 	// SpLineAdd is preview of new line to add
 	SpLineAdd
 
+	// SpGradient shows the handles of the gradients of the selection,
+	// for the gradient tool.
+	SpGradient
+
+	// SpArc shows the handles of the ends of the selected arcs, for the
+	// arc tool.
+	SpArc
+
 	// below are subtypes:
 
 	// Sprite bounding boxes are set as a "bbox" property on sprites
@@ -72,6 +80,9 @@ const (
 	SpQuad1
 	SpCube1
 	SpCube2
+
+	// SpArc1 is the handle of an arc segment, at its middle, which bends it.
+	SpArc1
 )
 
 // SpriteName returns the unique name of the sprite based
@@ -170,6 +181,10 @@ func (sv *SVG) Sprite(typ, subtyp Sprites, idx int, trgsz image.Point, init func
 		sp.Draw = sv.DrawAlignMatch(sp, trgsz)
 	case SpLineAdd:
 		sp.Draw = sv.DrawLineAdd(sp, trgsz)
+	case SpGradient:
+		sp.Draw = sv.DrawGradHandles(sp)
+	case SpArc:
+		sp.Draw = sv.DrawArcHandles(sp)
 	}
 	if init != nil {
 		init(sp)
@@ -189,9 +204,10 @@ func (sv *SVG) Sprite(typ, subtyp Sprites, idx int, trgsz image.Point, init func
 func (sv *SVG) SetSpritePos(sp *core.Sprite, x, y int) {
 	typ, subtyp, _ := SpriteProperties(sp)
 	pos := image.Point{x, y}.Add(sv.Scene.SceneGeom.Pos)
+	var spbb image.Rectangle // the size of a handle
 	switch {
 	case typ == SpNodePoint || typ == SpNodeCtrl:
-		spbb, _ := sv.HandleSpriteSize(1, image.Point{})
+		spbb, _ = sv.HandleSpriteSize(1, image.Point{})
 		pos.X -= spbb.Dx() / 2
 		pos.Y -= spbb.Dy() / 2
 	case subtyp >= SpUpL && subtyp <= SpRtM: // Reshape, Sel BBox
@@ -199,7 +215,7 @@ func (sv *SVG) SetSpritePos(sp *core.Sprite, x, y int) {
 		if typ == SpSelBBox {
 			sc = .8
 		}
-		spbb, _ := sv.HandleSpriteSize(sc, image.Point{})
+		spbb, _ = sv.HandleSpriteSize(sc, image.Point{})
 		if subtyp == SpDnL || subtyp == SpUpL || subtyp == SpLfM {
 			pos.X -= spbb.Dx()
 		}
@@ -207,7 +223,13 @@ func (sv *SVG) SetSpritePos(sp *core.Sprite, x, y int) {
 			pos.Y -= spbb.Dy()
 		}
 	}
-	sp.SetPos(pos)
+	if spbb.Empty() {
+		sp.SetPos(pos)
+		return
+	}
+	// a handle gets its events where it is drawn, from now on: not only
+	// once drawing it sets its size
+	sp.EventBBox = spbb.Add(pos)
 }
 
 // InactivateSprites inactivates sprites of given type; must be locked.
@@ -309,7 +331,19 @@ func (sv *SVG) DrawSpriteNodePoint(es *EditState, sp *core.Sprite, bbtyp Sprites
 		}
 		pc.Stroke.Color = colors.Scheme.OnSurface
 		pc.Stroke.Width.Dp(1)
-		pc.Polygon(math32.Vec2(bb.Min.X, ctr.Y), math32.Vec2(ctr.X, bb.Min.Y), math32.Vec2(bb.Max.X, ctr.Y), math32.Vec2(ctr.X, bb.Max.Y))
+		typ := NodeCusp
+		if idx < len(es.NodeTypes) {
+			typ = es.NodeTypes[idx]
+		}
+		switch typ { // the shape of its type, as Inkscape has them
+		case NodeSmooth:
+			in := 0.15 * bb.Size().X
+			pc.Rectangle(bb.Min.X+in, bb.Min.Y+in, bb.Size().X-2*in, bb.Size().Y-2*in)
+		case NodeSymmetric:
+			pc.Circle(ctr.X, ctr.Y, 0.4*bb.Size().X)
+		default:
+			pc.Polygon(math32.Vec2(bb.Min.X, ctr.Y), math32.Vec2(ctr.X, bb.Min.Y), math32.Vec2(bb.Max.X, ctr.Y), math32.Vec2(ctr.X, bb.Max.Y))
+		}
 		pc.Draw()
 	}
 }

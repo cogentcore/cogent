@@ -53,12 +53,43 @@ type Canvas struct {
 	layerTree  *core.Frame
 	layers     *core.Table
 	statusBar  *core.Frame
+
+	// layerSwitchPress is set by a press in the Vis or Lock columns of the
+	// layers table, which selects its row (as any press on a row does), but
+	// must not change the current layer; until the next press or key.
+	layerSwitchPress bool
+
 	// autoSaving is whether an autosave is in progress.
 	autoSaving atomic.Bool
+
+	// picked is the paint that the color picker picked last, which it
+	// applies (see [Canvas.PickPaint]).
+	picked *PickedPaint
+
+	// gradStop is the stop of a gradient that the gradient tool selected.
+	gradStop *gradStopSel
+
+	// ArcSettings are the settings of the arcs that the arc tool draws,
+	// and of the selected arcs, which its toolbar shows.
+	ArcSettings ArcSettings
+
+	// gradStopInput is whether the color of the selected stop is being
+	// changed by a series of inputs, for which one undo state was saved.
+	gradStopInput bool
+
+	// selectReport is the report of the selection that the status bar
+	// shows last (see [Canvas.ReportSelection]).
+	selectReport string
+
+	// notice is a message about what a selection or a layer change could
+	// not do, which the status bar shows before the report of the selection,
+	// until the next press in the drawing (see [Canvas.Notice]).
+	notice string
 }
 
 func (cv *Canvas) Init() {
 	cv.Frame.Init()
+	cv.ArcSettings.Defaults()
 	// cv.EditState.ConfigDefaultGradient()
 	cv.Styler(func(s *styles.Style) {
 		s.SetAbilities(true, abilities.Droppable) // external drop
@@ -96,6 +127,8 @@ func (cv *Canvas) Init() {
 			switch {
 			case tool == NodeTool:
 				cv.MakeNodeToolbar(p)
+			case tool == ArcTool:
+				cv.MakeArcToolbar(p)
 			default:
 				cv.MakeSelectToolbar(p)
 			}
@@ -139,9 +172,22 @@ func (cv *Canvas) Init() {
 						s.Max.Y.Em(12)
 					})
 					w.SetSlice(&cv.EditState.Layers)
+					tree.AddChildInit(w, "grid", func(g *core.ListGrid) {
+						// the grid selects the row of a press anywhere in it that its
+						// cell does not handle (see [Canvas.layerSwitchPress])
+						g.OnFirst(events.MouseDown, func(e events.Event) {
+							cv.layerSwitchPress = cv.pressInLayerSwitches(e.Pos())
+						})
+					})
+					w.OnFirst(events.KeyChord, func(e events.Event) {
+						cv.layerSwitchPress = false // keys select rows too
+					})
 					w.OnSelect(func(e events.Event) {
-						cv.EditState.CurLayer = cv.EditState.Layers[w.SelectedIndex].Name
-						cv.tree.Resync()
+						if cv.layerSwitchPress { // only the index and name set the current layer
+							cv.selectCurLayerRow()
+							return
+						}
+						cv.SetCurLayerIndex(w.SelectedIndex)
 					})
 					w.OnChange(func(e events.Event) {
 						cv.SyncLayers()
@@ -181,7 +227,6 @@ func (cv *Canvas) Init() {
 			})
 			tree.AddChildAt(w, "tabs", func(w *core.Tabs) {
 				cv.tabs = w
-				w.SetType(core.FunctionalTabs)
 				pt, _ := w.NewTab("Paint")
 				NewPaintSetter(pt).SetCanvas(cv)
 				at, _ := w.NewTab("Align")
@@ -241,8 +286,38 @@ func (cv *Canvas) OpenDrawing(fnm core.Filename) error {
 	return err
 }
 
-// OpenDrawingCheck opens a new .svg drawing, checking for autosave file.
+// OpenDrawingCheck opens a new .svg drawing, first asking whether to save
+// the unsaved changes of the current drawing, if any, and checking for an
+// autosave file.
 func (cv *Canvas) OpenDrawingCheck(fnm core.Filename) error { //types:add
+	if !cv.EditState.Changed {
+		return cv.openDrawingAutosave(fnm)
+	}
+	d := core.NewBody("Unsaved changes")
+	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("There are unsaved changes in %s", fsx.DirAndFile(string(cv.Filename))))
+	d.AddBottomBar(func(bar *core.Frame) {
+		d.AddCancel(bar)
+		d.AddOK(bar).SetText("Open without saving").OnClick(func(e events.Event) {
+			cv.openDrawingAutosave(fnm)
+		})
+		d.AddOK(bar).SetText("Save and open").OnClick(func(e events.Event) {
+			if cv.Filename == "" { // a new drawing: saved as, then opened again
+				cv.SaveDrawing()
+				return
+			}
+			if err := cv.SaveDrawing(); err != nil {
+				core.ErrorSnackbar(cv, err)
+				return
+			}
+			cv.openDrawingAutosave(fnm)
+		})
+	})
+	d.RunDialog(cv)
+	return nil
+}
+
+// openDrawingAutosave opens a new .svg drawing, checking for an autosave file.
+func (cv *Canvas) openDrawingAutosave(fnm core.Filename) error {
 	if !cv.AutosaveCheck(fnm) {
 		return cv.OpenDrawing(fnm)
 	}
@@ -676,7 +751,16 @@ func (cv *Canvas) UpdateTabs() {
 	es := &cv.EditState
 	fsel := es.FirstSelectedNode()
 	if es.SelectIsText {
-		es.Text.SetFromNode(fsel.(*svg.Text))
+		txt := fsel.(*svg.Text)
+		if len(es.Selected) == 1 && cv.UpdateTextSpans(txt) {
+			sv := cv.SVG
+			sv.UpdateView()
+			cv.UpdateTree()
+		}
+		es.Text.SetFromNode(txt)
+		if _, idx := cv.tabs.CurrentTab(); idx != 2 {
+			cv.tabs.SelectTabByName("Text")
+		}
 		return
 	}
 	if fsel == nil {
@@ -691,17 +775,24 @@ func (cv *Canvas) UpdateTabs() {
 	pv.UpdateFromNode(&sel.Paint, sel)
 }
 
-// SelectNodeInSVG selects given svg node in SVG drawing
-func (cv *Canvas) SelectNodeInSVG(kn tree.Node, mode events.SelectModes) {
+// SelectNodeInSVG selects given svg node in SVG drawing, returning whether
+// it did: a node in a hidden or locked layer can not be selected, which the
+// status bar says.
+func (cv *Canvas) SelectNodeInSVG(kn tree.Node, mode events.SelectModes) bool {
 	sii, ok := kn.(svg.Node)
 	if !ok {
-		return
+		return false
+	}
+	if nl := NodeParentLayer(kn); nl != nil && (!LayerIsVisible(nl) || LayerIsLocked(nl)) {
+		cv.Notice(fmt.Sprintf("%s is in the hidden or locked layer %s: not selected", kn.AsTree().Name, nl.AsTree().Name))
+		return false
 	}
 	sv := cv.SVG
 	es := &cv.EditState
 	es.SelectAction(sii, mode, image.Point{})
 	sv.UpdateSelect()
 	sv.UpdateView()
+	return true
 }
 
 // Undo undoes the last action

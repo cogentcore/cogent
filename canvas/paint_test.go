@@ -5,15 +5,16 @@
 package canvas
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/colors"
+	"cogentcore.org/core/colors/gradient"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/svg"
-	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -174,40 +175,6 @@ func TestDashes(t *testing.T) {
 	assert.Contains(t, AllDashNames, nm)
 }
 
-// TestText tests setting the text and its style from the text form.
-func TestText(t *testing.T) {
-	runCanvas(t, "shapes.svg", func(cv *Canvas) {
-		selectNodes(t, cv, "text511")
-		cv.UpdateTabs()
-		es := &cv.EditState
-		assert.True(t, es.SelectIsText)
-		assert.Equal(t, "Text", es.Text.String, "from the node")
-		es.Text.String = "Hello"
-		es.Text.Font.Size.Px(48)
-		es.Text.Update()
-		assert.Equal(t, "Hello", node(t, cv, "tspan162").(*svg.Text).Text)
-		assert.Equal(t, "48px", prop(t, cv, "text511", "font-size"))
-		cv.SetText("") // nothing
-		cv.SetTool(TextTool)
-		cv.UpdateModalToolbar()
-		tf := tree.ChildByType[*core.TextField](cv.modalTools)
-		require.NotNil(t, tf, "the text toolbar")
-		es.Text.String = "World"
-		tf.Update()
-		tf.SendChange()
-		assert.Equal(t, "World", node(t, cv, "tspan162").(*svg.Text).Text)
-		sp := tree.ChildByType[*core.Spinner](cv.modalTools)
-		sp.SetValue(24)
-		sp.SendChange()
-		ch := tree.ChildByType[*core.Chooser](cv.modalTools)
-		ch.SendChange()
-		assert.Equal(t, "24px", prop(t, cv, "text511", "font-size"))
-
-		selectNodes(t, cv, "rect59", "rect318")
-		cv.SetText("several") // only one
-	})
-}
-
 // TestGradients tests the list of gradients and making their icons.
 func TestGradients(t *testing.T) {
 	runCanvas(t, "gradientgp.svg", func(cv *Canvas) {
@@ -237,5 +204,77 @@ func TestGradients(t *testing.T) {
 	runCanvas(t, "shapes.svg", func(cv *Canvas) {
 		assert.Empty(t, cv.EditState.Gradients)
 		assert.NotEmpty(t, cv.DefaultGradient(), "made")
+	})
+}
+
+// TestDuplicateGradients tests duplicating elements with solid fills and
+// with gradients, in a group and out of it, in a drawing where other
+// elements have gradients (one shared): a copy of a solid element stays
+// solid, also when it had a gradient before, and a copy of an element with
+// a gradient gets its own copy of the gradient, with the same stops, which
+// leaves the gradient of the original as it was. Saving and opening the
+// drawing again keeps all of them as they are.
+func TestDuplicateGradients(t *testing.T) {
+	fill := func(n svg.Node) string { return reflectx.ToString(n.AsTree().Properties["fill"]) }
+	isGrad := func(n svg.Node) bool {
+		_, ok := n.AsNodeBase().Paint.Fill.Color.(gradient.Gradient)
+		return ok
+	}
+	type dupd struct{ orig, copy, ofill, cfill string }
+	var dups []dupd
+	names := []string{"rect901", "rect902", "rect5975", "rect903", "rect5971"}
+	wd, _ := os.Getwd()
+	defer os.Chdir(wd) // opening a drawing goes to its directory
+	runCanvas(t, "gradsolid.svg", func(cv *Canvas) {
+		// a gradient made solid, as the paint panel does
+		selectNodes(t, cv, "rect5971")
+		cv.PaintSetter().SetFill(PaintLinear, PaintSolid, "#0000ff")
+		require.Equal(t, "#0000ff", strings.ToLower(fill(node(t, cv, "rect5971"))))
+	}, func(cv *Canvas) {
+		for _, nm := range names {
+			orig := node(t, cv, nm)
+			of := fill(orig)
+			selectNodes(t, cv, nm)
+			cv.DuplicateSelected()
+			sel := cv.EditState.SelectedList(reflectx.Ascending)
+			require.Len(t, sel, 1, nm)
+			cp := sel[0]
+			require.NotEqual(t, orig, cp, nm)
+			assert.Equal(t, of, fill(orig), "the original is unchanged: %s", nm)
+			dups = append(dups, dupd{nm, cp.AsTree().Name, of, fill(cp)})
+		}
+	}, func(cv *Canvas) { // rendered: the paint of the copies is set
+		sv := cv.SSVG()
+		for _, d := range dups {
+			orig, cp := node(t, cv, d.orig), node(t, cv, d.copy)
+			ourl, curl := svg.NameFromURL(d.ofill), svg.NameFromURL(d.cfill)
+			if ourl == "" { // solid
+				assert.Equal(t, d.ofill, d.cfill, "solid copy: %s", d.orig)
+				assert.False(t, isGrad(cp), "no gradient: %s", d.orig)
+				assert.False(t, isGrad(orig), "no gradient: %s", d.orig)
+				continue
+			}
+			require.NotEmpty(t, curl, "a gradient copy: %s", d.orig)
+			assert.NotEqual(t, ourl, curl, "its own gradient: %s", d.orig)
+			og := sv.FindDefByName(ourl).(*svg.Gradient)
+			cg := sv.FindDefByName(curl).(*svg.Gradient)
+			assert.Equal(t, og.StopsName, cg.StopsName, "same stops: %s", d.orig)
+			assert.True(t, isGrad(cp), "a gradient: %s", d.orig)
+			assert.True(t, isGrad(orig), "a gradient: %s", d.orig)
+		}
+		require.NoError(t, cv.SaveDrawingAs(cv.Filename))
+		require.NoError(t, cv.OpenDrawing(cv.Filename))
+	}, func(cv *Canvas) { // as saved
+		for _, d := range dups {
+			for _, nm := range []string{d.orig, d.copy} {
+				n := node(t, cv, nm)
+				if svg.NameFromURL(d.ofill) == "" {
+					assert.Equal(t, d.ofill, fill(n), "solid when opened: %s", nm)
+					assert.False(t, isGrad(n), "no gradient when opened: %s", nm)
+				} else {
+					assert.True(t, isGrad(n), "a gradient when opened: %s", nm)
+				}
+			}
+		}
 	})
 }

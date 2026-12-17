@@ -1,0 +1,95 @@
+<svg
+  width="800px"
+  height="600px"
+  viewBox="0 0 800 600"
+  xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+  xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+  xmlns="http://www.w3.org/2000/svg">
+  <g id="layer1" inkscape:groupmode="layer" inkscape:label="Layer 1">
+    <text
+      xml:space="preserve"
+      style="font-family:sans-serif;fill:#000000;stroke:none"
+      x="50"
+      y="100"
+      id="text100"><tspan
+        sodipodi:role="line"
+        style="font-size:20px"
+        x="50"
+        y="100"
+        id="tspan110">first <tspan
+          style="font-weight:bold"
+          id="tspan120">bold</tspan> word</tspan><tspan
+        sodipodi:role="line"
+        style="font-size:20px"
+        x="50"
+        y="125"
+        id="tspan130">second</tspan><tspan
+        sodipodi:role="line"
+        style="font-size:20px"
+        x="50"
+        y="175"
+        id="tspan140">fourth</tspan></text>
+    <text
+      style="font-size:20px;text-anchor:middle;fill:#000000"
+      x="400"
+      y="100"
+      id="text200"><tspan
+        x="400"
+        y="100"
+        id="tspan210">one</tspan><tspan
+        x="400"
+        y="126"
+        id="tspan220">two <tspan style="font-style:italic" id="tspan230">three</tspan></tspan></text>
+    <text
+      style="font-size:20px;fill:#000000"
+      x="50"
+      y="300"
+      id="text300"><tspan
+        x="50"
+        y="300"
+        id="tspan310">plain <tspan style="fill:#ff0000" id="tspan320">red</tspan> after</tspan><tspan
+        x="50"
+        y="325"
+        id="tspan330">next line</tspan></text>
+    <text
+      style="font-size:20px;fill:#000000"
+      x="400"
+      y="300"
+      id="text400"><tspan
+        x="400"
+        y="300"
+        id="tspan410">a</tspan><tspan
+        x="400"
+        y="325"
+        id="tspan420">b</tspan><tspan
+        x="400"
+        y="390"
+        id="tspan430">c</tspan><tspan
+        x="400"
+        y="415"
+        id="tspan440">d</tspan><tspan
+        style="font-size:30px"
+        x="400"
+        y="450"
+        id="tspan450">e</tspan></text>
+    <text
+      style="font-size:24px;fill:#0000ff"
+      x="50"
+      y="500"
+      id="text500">Plain</text>
+    <text
+      style="font-size:30px;fill:#000000"
+      x="50"
+      y="560"
+      id="text600"><tspan
+        sodipodi:role="line"
+        style="font-size:30px"
+        x="50"
+        y="560"
+        id="tspan610">US<tspan
+          style="font-size:64.99999762%;baseline-shift:super"
+          id="tspan620">-</tspan> x<tspan
+          style="font-size:65%;baseline-shift:sub"
+          id="tspan630">i</tspan></tspan></text>
+  </g>
+</svg>

@@ -51,6 +51,12 @@ type SVG struct {
 	// dragItems are the items being dragged out of the window
 	// (see [SVG.dragOut]), which are deleted when moved.
 	dragItems []svg.Node
+
+	// gradDrag is the current drag of the gradient tool.
+	gradDrag *gradDrag
+
+	// arcDrag is the current drag of the arc tool.
+	arcDrag *arcDrag
 }
 
 func (sv *SVG) Init() {
@@ -96,32 +102,42 @@ func (sv *SVG) Init() {
 		case "t", "T":
 			sv.Canvas.SetTool(TextTool)
 			e.SetHandled()
+		case "g", "G":
+			sv.Canvas.SetTool(GradientTool)
+			e.SetHandled()
+		case "a", "A":
+			sv.Canvas.SetTool(ArcTool)
+			e.SetHandled()
+		case "i", "I":
+			sv.Canvas.SetTool(PickerTool)
+			e.SetHandled()
 		case "Alt+ReturnEnter":
 			e.SetHandled()
-			if es.Tool == BezierTool && es.ActivePath != nil {
-				es.ActivePath.Data.Close()
-				es.ActivePath = nil
-				sv.UpdateView()
+			if es.Tool == BezierTool {
+				sv.CloseActivePath(false)
 			}
 		}
 		if e.IsHandled() {
 			return
 		}
+		if dir, large, ok := arrowMove(e); ok {
+			if sv.ArrowKeyMove(dir, large) {
+				e.SetHandled()
+			}
+			return
+		}
 		switch kf {
 		case keymap.Abort:
 			e.SetHandled()
-			if es.Tool == BezierTool {
-				if es.ActivePath != nil && len(es.PathNodes) <= 1 {
-					sv.Canvas.DeleteItems(es.ActivePath)
-				}
-				sv.NodeDeleteLast()
+			if es.Tool == BezierTool { // erases the path being drawn
+				sv.CancelActivePath()
+				break
 			}
 			sv.Canvas.SetTool(SelectTool)
 		case keymap.Enter:
 			e.SetHandled()
 			if es.Tool == BezierTool {
-				es.ActivePath = nil
-				sv.UpdateView()
+				sv.EndActivePath()
 			}
 		case keymap.Undo:
 			e.SetHandled()
@@ -145,6 +161,7 @@ func (sv *SVG) Init() {
 			e.SetHandled()
 			if es.Tool == BezierTool {
 				sv.NodeDeleteLast()
+			} else if es.Tool == GradientTool && sv.GradientDeleteStop() {
 			} else {
 				sv.Canvas.DeleteSelected()
 			}
@@ -157,18 +174,40 @@ func (sv *SVG) Init() {
 		es := sv.EditState()
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		sv.SetFocusQuiet()
-		var sob svg.Node
+		extend := e.SelectMode() != events.SelectOne // only within the layer of the selection
+		var sob, other svg.Node
 		if es.Tool == NodeTool {
-			sob = sv.SelectContainsPoint(e.Pos(), true, true) // yes leavesonly, yes exclude existing sels
+			sob, other = sv.selectContainsPoint(e.Pos(), true, true, extend) // yes leavesonly, yes exclude existing sels
 		} else {
-			sob = sv.SelectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
+			sob, other = sv.selectContainsPoint(e.Pos(), false, true, extend) // not leavesonly, yes exclude existing sels
+		}
+		sv.Canvas.notice = "" // a new press: the last notice is done
+		if other != nil && isSelTool {
+			sv.Canvas.Notice("Object in a different layer than the selection: not added to it")
 		}
 		es.MouseDownSel = sob
+		es.BoxExtend = false
 
 		// fmt.Println(sv.Styles.Cursor)
 
 		es.SelectNoDrag = false
 		switch {
+		case es.Tool == GradientTool:
+			sv.GradientPress(e)
+			e.SetHandled()
+		case es.Tool == ArcTool:
+			sv.ArcPress(e)
+			e.SetHandled()
+		case es.Tool == PickerTool: // never changes the selection
+			switch {
+			case e.HasAnyModifier(key.Alt):
+				sv.Canvas.ApplyPicked("fill", e.Pos())
+			case e.HasAnyModifier(key.Shift):
+				sv.Canvas.ApplyPicked("stroke", e.Pos())
+			default:
+				sv.Canvas.PickPaint(e.Pos())
+			}
+			e.SetHandled()
 		case es.Tool == BezierTool:
 			pt := sv.DrawPoint(e)
 			newPt := false
@@ -177,6 +216,20 @@ func (sv *SVG) Init() {
 				newPt = true
 				es.DrawStartPos = pt
 				sv.GatherAlignPoints()
+			}
+			if !newPt {
+				// a click on the first or last node, maybe snapped to it,
+				// but outside of its handle (which gets the click otherwise)
+				switch sv.drawOnNode(pt, e.Pos()) {
+				case 0:
+					sv.CloseActivePath(e.HasAnyModifier(key.Alt))
+					e.SetHandled()
+					return
+				case len(es.PathNodes) - 1:
+					sv.EndActivePath()
+					e.SetHandled()
+					return
+				}
 			}
 			switch {
 			case newPt:
@@ -189,13 +242,24 @@ func (sv *SVG) Init() {
 			sv.Canvas.PaintSetter().SetProperties(es.ActivePath)
 			sv.UpdateView()
 			e.SetHandled() // allows control to work here
+		case ToolDrawsByDrag(es.Tool):
+			// drawing a new element has priority: what is under the press is
+			// selected on release (below), if it is not dragged
+			es.SelectNoDrag = true // will be reset if drag
+			es.DragStartPos = e.Pos()
 		case isSelTool && es.HasSelected() && es.SelectBBox.ContainsPoint(math32.FromPoint(e.Pos())):
 			// note: this absorbs potential secondary selections within selection -- handled
 			// on release below, if nothing else happened
 			es.SelectNoDrag = true // will be reset if drag
 			es.DragSelStart(e.Pos())
+		case es.Tool == NodeTool && sob == nil && es.ActivePath != nil:
+			sv.nodeBoxPress(e.Pos(), extend)
 		case sob == nil || es.Tool == SelBoxTool:
 			es.DragStartPos = e.Pos()
+			if (es.Tool == SelectTool || es.Tool == SelBoxTool) && e.SelectMode() != events.SelectOne {
+				es.BoxExtend = true // keep the selection, and add to it
+				break
+			}
 			es.ResetSelected()
 			es.ResetSelectedNodes()
 			sv.RemoveNodeSprites()
@@ -217,6 +281,9 @@ func (sv *SVG) Init() {
 	sv.On(events.MouseMove, func(e events.Event) {
 		sv.Styles.Cursor = cursors.Arrow // default
 		es := sv.EditState()
+		if es.Tool == PickerTool {
+			sv.Styles.Cursor = cursors.Crosshair
+		}
 		if es.Tool == BezierTool {
 			sv.DrawPoint(e)
 			sv.UpdateLineAddSprite()
@@ -231,19 +298,40 @@ func (sv *SVG) Init() {
 			es.DrawPos = e.Pos()
 			return
 		}
+		if es.Tool == GradientTool {
+			sv.GradientRelease(e)
+			e.SetHandled()
+			return
+		}
+		if es.Tool == ArcTool {
+			sv.ArcRelease(e)
+			e.SetHandled()
+			return
+		}
+		if es.Tool == NodeTool && es.nodeBox && !es.InAction() { // a click, not a drag
+			sv.nodeBoxRelease(e.Pos())
+			e.SetHandled()
+			return
+		}
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		sob := es.MouseDownSel
 		if es.SelectNoDrag && isSelTool { // do select on up to allow for drag of selected item on down
 			es.SelectNoDrag = false
 			e.SetHandled()
 			if sob == nil {
-				sob = sv.SelectContainsPoint(e.Pos(), false, false) // don't exclude existing sel
+				sob, _ = sv.selectContainsPoint(e.Pos(), false, false, e.SelectMode() != events.SelectOne) // don't exclude existing sel
 			}
 			if sob != nil {
 				es.SelectAction(sob, e.SelectMode(), e.Pos())
 				sv.UpdateSelect()
 			} else {
-				if es.Tool != SelectTool { // click off = go to select
+				if e.SelectMode() == events.SelectOne { // clicked on nothing within the selection box
+					es.ResetSelected()
+					es.ResetSelectedNodes()
+					sv.RemoveNodeSprites()
+					sv.UpdateSelect()
+				}
+				if es.Tool != SelectTool && !ToolDrawsByDrag(es.Tool) { // click off = go to select
 					sv.Canvas.SetTool(SelectTool)
 				}
 			}
@@ -251,6 +339,20 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.SlideMove, func(e events.Event) {
 		es := sv.EditState()
+		if es.Tool == PickerTool { // nothing is moved or drawn
+			e.SetHandled()
+			return
+		}
+		if es.Tool == GradientTool {
+			e.SetHandled()
+			sv.GradientDragMove(e)
+			return
+		}
+		if es.Tool == ArcTool {
+			e.SetHandled()
+			sv.ArcDragMove(e)
+			return
+		}
 		if es.Tool == BezierTool {
 			e.SetHandled()
 			sv.DrawPoint(e)
@@ -269,7 +371,13 @@ func (sv *SVG) Init() {
 			sv.UpdateView()
 			return
 		}
-		if es.HasSelected() {
+		if es.Tool == NodeTool && es.nodeBox { // a box selecting nodes
+			e.SetHandled()
+			sv.SetRubberBand(e.Pos())
+			return
+		}
+		drawing := ToolDrawsByDrag(es.Tool) && !es.InAction() // a new element, not moving the selection
+		if es.HasSelected() && !es.BoxExtend && !drawing {
 			e.SetHandled()
 			switch {
 			case es.Action == NewElement:
@@ -307,7 +415,17 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.SlideStop, func(e events.Event) {
 		es := sv.EditState()
-		sob := sv.SelectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
+		if es.Tool == GradientTool { // a release after a slide (or MouseUp)
+			e.SetHandled()
+			sv.GradientRelease(e)
+			return
+		}
+		if es.Tool == ArcTool {
+			e.SetHandled()
+			sv.ArcRelease(e)
+			return
+		}
+		sob, _ := sv.selectContainsPoint(e.Pos(), false, true, e.SelectMode() != events.SelectOne) // not leavesonly, yes exclude existing sels
 
 		if es.InAction() {
 			es.SelectNoDrag = false
@@ -320,7 +438,7 @@ func (sv *SVG) Init() {
 			es.SelectNoDrag = false
 			e.SetHandled()
 			if sob == nil {
-				sob = sv.SelectContainsPoint(e.Pos(), false, false) // don't exclude existing sel
+				sob, _ = sv.selectContainsPoint(e.Pos(), false, false, e.SelectMode() != events.SelectOne) // don't exclude existing sel
 			}
 			if sob != nil {
 				es.SelectAction(sob, e.SelectMode(), e.Pos())
@@ -336,6 +454,16 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.DoubleClick, func(e events.Event) {
 		es := sv.EditState()
+		if es.Tool == NodeTool && es.ActivePath != nil {
+			e.SetHandled()
+			sv.NodeAddAt(e.Pos())
+			return
+		}
+		if es.Tool == GradientTool {
+			e.SetHandled()
+			sv.GradientAddStop(e.Pos())
+			return
+		}
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		if !isSelTool {
 			return
@@ -345,6 +473,13 @@ func (sv *SVG) Init() {
 			itm = sv.SelectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
 		}
 		if itm == nil {
+			return
+		}
+		if _, _, ok := isArc(itm); ok { // edited with the arc tool
+			e.SetHandled()
+			es.ResetSelected()
+			es.Select(itm)
+			sv.Canvas.SetTool(ArcTool)
 			return
 		}
 		sv.EditNode(itm)
@@ -597,22 +732,24 @@ func (sv *SVG) contextMenuNode(m *core.Scene, nd tree.Node) {
 
 	core.NewSeparator(m)
 
-	added := false
 	if len(es.Selected) > 1 {
-		added = true
 		core.NewFuncButton(m).SetFunc(cv.SelectGroup).SetText("Group").
 			SetIcon(cicons.SelGroup).SetShortcut("Command+G")
 	} else {
 		if _, isgp := nd.(*svg.Group); isgp {
-			added = true
 			core.NewFuncButton(m).SetFunc(cv.SelectUnGroup).SetText("Ungroup").
 				SetIcon(cicons.SelUngroup).SetShortcut("Command+Shift+G")
 		}
 	}
 
-	if added {
-		core.NewSeparator(m)
+	if es.HasSelectedToPath() {
+		core.NewFuncButton(m).SetFunc(cv.SelectToPath).SetText("To Path").
+			SetIcon(icons.LineCurve).
+			SetTooltip("Convert to a path of the same shape, whose nodes can be edited")
 	}
+
+	core.NewButton(m).SetText("Path").SetIcon(icons.Shapes).SetMenu(cv.makePathMenu)
+	core.NewSeparator(m)
 
 	core.NewFuncButton(m).SetFunc(cv.SelectRotateLeft).SetText("").
 		SetIcon(cicons.SelRotateLeft).SetShortcut("Command+[")

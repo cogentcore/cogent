@@ -115,9 +115,10 @@ func TestAlignView(t *testing.T) {
 		selectNodes(t, cv, "rect847", "rect59")
 	}, func(cv *Canvas) {
 		av := cv.Tab("Align").Child(0).(*AlignView)
-		ch := tree.ChildByType[*core.Chooser](av.Child(0))
-		ch.SetCurrentValue(AlignLast)
-		ch.SendChange()
+		sw := tree.ChildByType[*core.Switches](av.Child(0))
+		require.Len(t, sw.Items, int(AlignAnchorsN))
+		assert.Equal(t, "Last", sw.Items[AlignLast].Text, "no prefix")
+		sw.Child(int(AlignLast)).(*core.Switch).Send(events.Click)
 		assert.Equal(t, AlignLast, av.Anchor)
 		bt := av.Child(1).AsTree().ChildByName(AlignLeft.String()).(*core.Button)
 		bt.Send(events.Click)
@@ -136,5 +137,51 @@ func TestDashChooser(t *testing.T) {
 		pv.dashes.SetCurrentIndex(0)
 		pv.dashes.SendChange()
 		assert.Empty(t, prop(t, cv, "rect59", "stroke-dasharray"))
+	})
+}
+
+// dialogButton returns the button with the given text of the open dialog
+// with the given title, or nil if there is none.
+func dialogButton(title, text string) *core.Button {
+	for _, w := range core.AllRenderWindows {
+		sc := w.MainScene()
+		if sc == nil || sc.Body == nil || sc.Body.Title != title {
+			continue
+		}
+		var bt *core.Button
+		sc.WalkDown(func(n tree.Node) bool {
+			if b, ok := n.(*core.Button); ok && b.Text == text {
+				bt = b
+				return tree.Break
+			}
+			return tree.Continue
+		})
+		return bt
+	}
+	return nil
+}
+
+// TestOpenUnsaved tests that opening a drawing asks first whether to save
+// the unsaved changes of the current one.
+func TestOpenUnsaved(t *testing.T) {
+	wd, _ := os.Getwd()
+	defer os.Chdir(wd) // opening a drawing goes to its directory
+	other := copyTestdata(t, "rectgp.svg")
+	var fn core.Filename
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		fn = cv.Filename
+		cv.EditState.Changed = true
+		cv.OpenDrawingCheck(core.Filename(other))
+	}, func(cv *Canvas) {
+		assert.Equal(t, fn, cv.Filename, "not opened yet")
+		assert.NotNil(t, dialogButton("Unsaved changes", "Cancel"))
+		bt := dialogButton("Unsaved changes", "Open without saving")
+		require.NotNil(t, bt)
+		bt.Send(events.Click)
+	}, func(cv *Canvas) {
+		assert.Equal(t, core.Filename(other), cv.Filename, "opened")
+		assert.False(t, cv.EditState.Changed)
+		cv.OpenDrawingCheck(fn) // no changes: opened at once
+		assert.Equal(t, fn, cv.Filename)
 	})
 }

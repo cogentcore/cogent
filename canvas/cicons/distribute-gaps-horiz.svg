@@ -1,0 +1,7 @@
+<svg width="16mm" height="16mm" viewBox="0 0 16 16">
+  <path style="opacity:0.85" d="M 0.5,5 H 3.5 V 11 H 0.5 Z" />
+  <path style="opacity:0.85" d="M 6.5,3 H 9.5 V 13 H 6.5 Z" />
+  <path style="opacity:0.85" d="M 12.5,4 H 15.5 V 12 H 12.5 Z" />
+  <path style="fill:#009909;fill-opacity:1" d="M 4.0,7 H 6.0 V 9 H 4.0 Z" />
+  <path style="fill:#009909;fill-opacity:1" d="M 10.0,7 H 12.0 V 9 H 10.0 Z" />
+</svg>

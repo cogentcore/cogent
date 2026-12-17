@@ -42,7 +42,7 @@ func videoBoxes(pg *Page) map[string]*htmlengine.VideoBox {
 // colorful returns whether the given image has more than a few colors
 // (a frame of the test video, not a blank image).
 func colorful(img image.Image) bool {
-	if img == nil {
+	if r, ok := img.(*image.RGBA); img == nil || (ok && r == nil) {
 		return false
 	}
 	colors := map[[4]uint32]bool{}
@@ -93,7 +93,7 @@ func TestPageVideo(t *testing.T) {
 			b.AsyncLock()
 			defer b.AsyncUnlock()
 			boxes = videoBoxes(pg)
-			return len(boxes) == 2 && colorful(boxes["auto"].Image.Image) && colorful(boxes["click"].Image.Image)
+			return len(boxes) == 2 && colorful(boxes["auto"].VideoFrame()) && colorful(boxes["click"].VideoFrame())
 		}), "frames shown")
 		b.AsyncLock()
 		auto, click := pg.videos[htmlengine.NodeOf(boxes["auto"])], pg.videos[htmlengine.NodeOf(boxes["click"])]
@@ -208,7 +208,7 @@ func TestPageVideoHLS(t *testing.T) {
 			b.AsyncLock()
 			defer b.AsyncUnlock()
 			box := videoBoxes(pg)["v"]
-			return box != nil && colorful(box.Image.Image)
+			return box != nil && colorful(box.VideoFrame())
 		}), "frames shown")
 
 		// one controls bar, after the parts of the page were read again
@@ -302,7 +302,7 @@ func TestPageVideoMSE(t *testing.T) {
 			b.AsyncLock()
 			defer b.AsyncUnlock()
 			box := videoBoxes(pg)["v"]
-			return box != nil && colorful(box.Image.Image)
+			return box != nil && colorful(box.VideoFrame())
 		}), "frames shown")
 		eval := func(src string) any {
 			v, err := pg.scripts.engine.RunString(src)
@@ -370,5 +370,121 @@ func TestPageVideoCovered(t *testing.T) {
 		})
 		b.AsyncUnlock()
 		assert.True(t, eventually(func() bool { return !isCovered() }), "not covered once the dialog is gone")
+	})
+}
+
+// The frames of a video of a page are drawn in the window by the GPU
+// (scaled to fit the box), under what is over the box in the page.
+func TestPageVideoComposed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/short.mp4":
+			http.ServeFile(w, r, "testdata/short.mp4")
+		default:
+			io.WriteString(w, `<html><body style="margin: 0"><div style="position: relative; width: 400px">
+				<video id="v" autoplay muted loop style="width: 400px; height: 300px" src="/short.mp4"></video>
+				<div style="position: absolute; left: 0; top: 0; width: 400px; height: 40px; background: rgb(255, 0, 0)"></div></div></body></html>`)
+		}
+	}))
+	defer srv.Close()
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	var box image.Rectangle
+	img := core.RenderImage(b, func() { settle(pg) }, func() {
+		require.True(t, eventually(func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			vb := videoBoxes(pg)["v"]
+			if vb == nil || !colorful(vb.VideoFrame()) {
+				return false
+			}
+			box = vb.Geom.ContentBBox
+			return true
+		}), "frames shown")
+	})
+	require.NotNil(t, img)
+	// the frame (of 64x48, scaled up) is in the box, under the red bar
+	below := image.Rect(box.Min.X, box.Min.Y+box.Dy()/4, box.Max.X, box.Max.Y)
+	assert.True(t, colorful(img.SubImage(below)), "the frame in the window")
+	r, g, bl, _ := img.At(box.Min.X+box.Dx()/2, box.Min.Y+5).RGBA()
+	assert.Equal(t, [3]uint32{0xffff, 0, 0}, [3]uint32{r, g, bl}, "the bar over the frame")
+}
+
+// The frames of a video that loops are shown after its first pass (they
+// were black).
+func TestPageVideoLoopFrames(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/short.mp4":
+			http.ServeFile(w, r, "testdata/short.mp4")
+		default:
+			io.WriteString(w, `<html><body><video id="v" autoplay muted loop width="320" src="/short.mp4"></video></body></html>`)
+		}
+	}))
+	defer srv.Close()
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		frame := func() *image.RGBA {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			if vb := videoBoxes(pg)["v"]; vb != nil {
+				return vb.VideoFrame()
+			}
+			return nil
+		}
+		require.True(t, eventually(func() bool { return colorful(frame()) }), "frames shown")
+		// (the video is 1s long: it is in its third pass)
+		for i := range 25 {
+			time.Sleep(100 * time.Millisecond)
+			f := frame()
+			assert.True(t, colorful(f), "frame %d: %v", i, f != nil)
+		}
+	})
+}
+
+// The video of a page in a frame is played by that page only: it was
+// played by the page of the frame and by the page that it is in, as two
+// videos in the same box, of which only one paused.
+func TestPageVideoInFrame(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/short.mp4":
+			http.ServeFile(w, r, "testdata/short.mp4")
+		case "/frame":
+			io.WriteString(w, `<html><body><video id="v" autoplay muted loop width="320" src="/short.mp4"></video></body></html>`)
+		default:
+			// (read again by its script, once the page of the frame is in it)
+			io.WriteString(w, `<html><body><iframe src="/frame" width="400" height="300"></iframe><div id="d"></div>
+				<script>setTimeout(() => { document.getElementById("d").innerHTML = "<p>read again</p>" }, 500)</script></body></html>`)
+		}
+	}))
+	defer srv.Close()
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		videos := func() (top, framed int) {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			for _, fp := range pg.frames {
+				framed += len(fp.videos)
+			}
+			return len(pg.videos), framed
+		}
+		require.True(t, eventually(func() bool { _, f := videos(); return f == 1 }), "played by the page of the frame")
+		require.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "read again") }), "read again")
+		time.Sleep(300 * time.Millisecond)
+		top, framed := videos()
+		assert.Equal(t, 0, top, "not by the page that it is in")
+		assert.Equal(t, 1, framed)
 	})
 }
