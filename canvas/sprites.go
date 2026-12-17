@@ -51,6 +51,10 @@ const (
 	// for the gradient tool.
 	SpGradient
 
+	// SpArc shows the handles of the ends of the selected arcs, for the
+	// arc tool.
+	SpArc
+
 	// below are subtypes:
 
 	// Sprite bounding boxes are set as a "bbox" property on sprites
@@ -179,6 +183,8 @@ func (sv *SVG) Sprite(typ, subtyp Sprites, idx int, trgsz image.Point, init func
 		sp.Draw = sv.DrawLineAdd(sp, trgsz)
 	case SpGradient:
 		sp.Draw = sv.DrawGradHandles(sp)
+	case SpArc:
+		sp.Draw = sv.DrawArcHandles(sp)
 	}
 	if init != nil {
 		init(sp)

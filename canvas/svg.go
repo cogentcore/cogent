@@ -54,6 +54,9 @@ type SVG struct {
 
 	// gradDrag is the current drag of the gradient tool.
 	gradDrag *gradDrag
+
+	// arcDrag is the current drag of the arc tool.
+	arcDrag *arcDrag
 }
 
 func (sv *SVG) Init() {
@@ -101,6 +104,9 @@ func (sv *SVG) Init() {
 			e.SetHandled()
 		case "g", "G":
 			sv.Canvas.SetTool(GradientTool)
+			e.SetHandled()
+		case "a", "A":
+			sv.Canvas.SetTool(ArcTool)
 			e.SetHandled()
 		case "i", "I":
 			sv.Canvas.SetTool(PickerTool)
@@ -182,6 +188,9 @@ func (sv *SVG) Init() {
 		switch {
 		case es.Tool == GradientTool:
 			sv.GradientPress(e)
+			e.SetHandled()
+		case es.Tool == ArcTool:
+			sv.ArcPress(e)
 			e.SetHandled()
 		case es.Tool == PickerTool: // never changes the selection
 			switch {
@@ -286,6 +295,11 @@ func (sv *SVG) Init() {
 			e.SetHandled()
 			return
 		}
+		if es.Tool == ArcTool {
+			sv.ArcRelease(e)
+			e.SetHandled()
+			return
+		}
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		sob := es.MouseDownSel
 		if es.SelectNoDrag && isSelTool { // do select on up to allow for drag of selected item on down
@@ -319,6 +333,11 @@ func (sv *SVG) Init() {
 		if es.Tool == GradientTool {
 			e.SetHandled()
 			sv.GradientDragMove(e)
+			return
+		}
+		if es.Tool == ArcTool {
+			e.SetHandled()
+			sv.ArcDragMove(e)
 			return
 		}
 		if es.Tool == BezierTool {
@@ -383,6 +402,11 @@ func (sv *SVG) Init() {
 			sv.GradientRelease(e)
 			return
 		}
+		if es.Tool == ArcTool {
+			e.SetHandled()
+			sv.ArcRelease(e)
+			return
+		}
 		sob, _ := sv.selectContainsPoint(e.Pos(), false, true, e.SelectMode() != events.SelectOne) // not leavesonly, yes exclude existing sels
 
 		if es.InAction() {
@@ -426,6 +450,13 @@ func (sv *SVG) Init() {
 			itm = sv.SelectContainsPoint(e.Pos(), false, true) // not leavesonly, yes exclude existing sels
 		}
 		if itm == nil {
+			return
+		}
+		if _, _, ok := isArc(itm); ok { // edited with the arc tool
+			e.SetHandled()
+			es.ResetSelected()
+			es.Select(itm)
+			sv.Canvas.SetTool(ArcTool)
 			return
 		}
 		sv.EditNode(itm)

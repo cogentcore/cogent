@@ -155,7 +155,7 @@ func (sv *SVG) UpdateSelect() {
 	case NodeTool:
 		sv.UpdateNodeSprites()
 		sv.RemoveSelSprites()
-	case GradientTool: // the handles of the gradients, not of the selection
+	case GradientTool, ArcTool: // the handles of the gradients or arcs, not of the selection
 		sv.RemoveNodeSprites()
 		sv.RemoveSelSprites()
 	default:
@@ -163,6 +163,7 @@ func (sv *SVG) UpdateSelect() {
 		sv.UpdateSelSprites()
 	}
 	sv.UpdateGradSprite()
+	sv.UpdateArcSprite()
 	sv.Canvas.ReportSelection()
 	sv.NeedsRender()
 }
@@ -252,7 +253,7 @@ func (sv *SVG) UpdateSelSprites() {
 	sv.NeedsRender()
 	es := sv.EditState()
 	es.UpdateSelectBBox()
-	if !es.HasSelected() || es.Tool == GradientTool { // which shows the handles of gradients instead
+	if !es.HasSelected() || es.Tool == GradientTool || es.Tool == ArcTool { // which show their handles instead
 		sv.RemoveSelSprites()
 		return
 	}

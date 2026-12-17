@@ -69,6 +69,10 @@ type Canvas struct {
 	// gradStop is the stop of a gradient that the gradient tool selected.
 	gradStop *gradStopSel
 
+	// ArcSettings are the settings of the arcs that the arc tool draws,
+	// and of the selected arcs, which its toolbar shows.
+	ArcSettings ArcSettings
+
 	// gradStopInput is whether the color of the selected stop is being
 	// changed by a series of inputs, for which one undo state was saved.
 	gradStopInput bool
@@ -85,6 +89,7 @@ type Canvas struct {
 
 func (cv *Canvas) Init() {
 	cv.Frame.Init()
+	cv.ArcSettings.Defaults()
 	// cv.EditState.ConfigDefaultGradient()
 	cv.Styler(func(s *styles.Style) {
 		s.SetAbilities(true, abilities.Droppable) // external drop
@@ -122,6 +127,8 @@ func (cv *Canvas) Init() {
 			switch {
 			case tool == NodeTool:
 				cv.MakeNodeToolbar(p)
+			case tool == ArcTool:
+				cv.MakeArcToolbar(p)
 			default:
 				cv.MakeSelectToolbar(p)
 			}

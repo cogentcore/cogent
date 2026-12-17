@@ -36,19 +36,24 @@ const (
 	// GradientTool edits the gradients of the selection with handles on
 	// them: their axes, radii and stops (see [SVG.GradientPress]).
 	GradientTool
+
+	// ArcTool draws arcs of ellipses, and edits the ends of the selected
+	// arcs with handles on them (see [SVG.ArcPress]).
+	ArcTool
 )
 
 // ToolDoesBasicSelect returns true if tool should do select for clicks
 func ToolDoesBasicSelect(tl Tools) bool {
-	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool && tl != PickerTool && tl != GradientTool
+	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool && tl != PickerTool && tl != GradientTool && tl != ArcTool
 }
 
 // toolKeepsSelection returns whether the given tool keeps the selection
 // when another tool is chosen, and whether choosing it keeps the selection:
 // the select tools, the color picker, which applies to the selection, and
-// the gradient tool, which edits the gradients of the selection.
+// the gradient tool, which edits the gradients of the selection, and the
+// arc tool, which edits the selected arcs.
 func toolKeepsSelection(tl Tools) bool {
-	return tl == SelectTool || tl == SelBoxTool || tl == PickerTool || tl == GradientTool
+	return tl == SelectTool || tl == SelBoxTool || tl == PickerTool || tl == GradientTool || tl == ArcTool
 }
 
 // ToolDrawsByDrag returns whether the given tool draws a new element by
@@ -65,6 +70,7 @@ var ToolHelpMap = map[Tools]string{
 	NodeTool:     "Click to select a path to edit <b>Alt</b> = only move node, not control points, <b>Ctrl</b> = constrain to axis with smallest delta",
 	RectTool:     "Drag to add a new rectangle <b>Ctrl</b> = square",
 	EllipseTool:  "Drag to add a new ellipse <b>Ctrl</b> = circle",
+	ArcTool:      "Drag to add a new arc of an ellipse (<b>Ctrl</b> = of a circle), with the angles and type of the toolbar; drag the ends of the selected arcs to change their angles (<b>Ctrl</b> = in 15° steps), onto each other for the whole ellipse",
 	PickerTool:   "Click to pick the fill or stroke of an item (its stroke if you click on it): <b>Alt</b>+click applies it as a fill, <b>Shift</b>+click as a stroke, to the selection if within it",
 	GradientTool: "Drag across an item to give it a gradient (<b>Shift</b> = its stroke, <b>Ctrl</b> = angles in 15° steps); drag the handles of the selection to move its axis, radii and stops; click a stop to edit its color in the Paint panel (<b>Alt</b>+click applies the color picked with the picker); double-click the line to add a stop, <b>Delete</b> deletes the selected one",
 	BezierTool:   "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines; click the first point to close (<b>Alt</b> = by a curve), <b>Enter</b> or click the last point when done, <b>Esc</b> to erase",
@@ -149,13 +155,24 @@ func (cv *Canvas) MakeTools(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.Button) {
 		w.SetIcon(icons.Circle).SetShortcut("E")
-		w.SetTooltip("Create circles, ellipses, and arcs")
+		w.SetTooltip("Create circles and ellipses")
 		w.OnClick(func(e events.Event) {
 			cv.SetTool(EllipseTool)
 		})
 		w.Styler(func(s *styles.Style) {
 			s.IconSize.Set(units.Em(1.3))
 			s.SetState(cv.EditState.Tool == EllipseTool, states.Selected)
+		})
+	})
+	tree.Add(p, func(w *core.Button) {
+		w.SetIcon(cicons.ToolArc).SetShortcut("A")
+		w.SetTooltip("Create arcs of circles and ellipses (open, slices or chords), and change the angles of their ends")
+		w.OnClick(func(e events.Event) {
+			cv.SetTool(ArcTool)
+		})
+		w.Styler(func(s *styles.Style) {
+			s.IconSize.Set(units.Em(1.3))
+			s.SetState(cv.EditState.Tool == ArcTool, states.Selected)
 		})
 	})
 	tree.Add(p, func(w *core.Button) {

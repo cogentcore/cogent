@@ -69,6 +69,8 @@ var (
 	SelUngroup icons.Icon
 	//go:embed snap.svg
 	Snap icons.Icon
+	//go:embed tool-arc.svg
+	ToolArc icons.Icon
 	//go:embed tool-node.svg
 	ToolNode icons.Icon
 	//go:embed tool-text.svg
