@@ -6,9 +6,11 @@ package canvas
 
 import (
 	"fmt"
+	"html"
 	"image"
 	"maps"
 	"slices"
+	"strings"
 
 	"cogentcore.org/cogent/canvas/cicons"
 	"cogentcore.org/core/base/reflectx"
@@ -156,7 +158,79 @@ func (sv *SVG) UpdateSelect() {
 		sv.RemoveNodeSprites()
 		sv.UpdateSelSprites()
 	}
+	sv.Canvas.ReportSelection()
 	sv.NeedsRender()
+}
+
+// maxSelectReport is the most selected items that the status bar names.
+const maxSelectReport = 5
+
+// ReportSelection shows in the status bar what is selected: the name and type
+// of each selected item, after any notice (see [Canvas.Notice]), as
+// whether a group or an item within it was selected is not always clear
+// in the drawing. It shows the help of the current tool when nothing is
+// selected. It changes the status bar only when the report changes, so that
+// the help of a tool stays until the selection changes.
+func (cv *Canvas) ReportSelection() {
+	es := &cv.EditState
+	report := ""
+	if sels := es.SelectedList(reflectx.Ascending); len(sels) > 0 {
+		names := make([]string, 0, maxSelectReport+1)
+		for i, n := range sels {
+			if i == maxSelectReport {
+				names = append(names, "…")
+				break
+			}
+			names = append(names, cv.itemReport(n))
+		}
+		report = "Selected: " + strings.Join(names, ", ")
+		if len(sels) > 1 {
+			report = fmt.Sprintf("Selected %d: %s", len(sels), strings.Join(names, ", "))
+		}
+	}
+	if cv.notice != "" {
+		if report == "" {
+			report = cv.notice
+		} else {
+			report = cv.notice + ". " + report
+		}
+	}
+	if report == cv.selectReport {
+		return
+	}
+	cv.selectReport = report
+	if report == "" {
+		cv.SetStatus(" " + ToolHelpMap[es.Tool])
+		return
+	}
+	cv.SetStatus(report)
+}
+
+// itemReport returns the name and type of the given item for the status
+// bar, as "<b>name</b> (group of 3)", with its layer if it is not the
+// current one.
+func (cv *Canvas) itemReport(n svg.Node) string {
+	nb := n.AsTree()
+	typ := strings.ToLower(strings.TrimPrefix(fmt.Sprintf("%T", n), "*svg."))
+	switch {
+	case NodeIsLayer(n):
+		typ = "layer"
+	case typ == "group":
+		typ = fmt.Sprintf("group of %d", nb.NumChildren())
+	}
+	s := "<b>" + html.EscapeString(nb.Name) + "</b> (" + typ
+	if nl := NodeParentLayer(n); nl != nil && nl.AsTree().Name != cv.EditState.CurLayer {
+		s += " in layer " + html.EscapeString(nl.AsTree().Name)
+	}
+	return s + ")"
+}
+
+// Notice says in the status bar what a selection or a layer change could
+// not do, before the report of the selection (see [Canvas.ReportSelection]),
+// until the next press in the drawing.
+func (cv *Canvas) Notice(msg string) {
+	cv.notice = msg
+	cv.ReportSelection()
 }
 
 func (sv *SVG) RemoveSelSprites() {

@@ -169,7 +169,7 @@ func (tv *Tree) LayerToggleLock() { //types:add
 		np = "false"
 	} else {
 		if tv.LayerIsCurrent() {
-			cv.curLayerSnackbar(sn.AsTree().Name)
+			cv.curLayerNotice(sn.AsTree().Name)
 			return
 		}
 		np = "true"
@@ -186,7 +186,7 @@ func (tv *Tree) LayerToggleVis() { //types:add
 	np := ""
 	if LayerIsVisible(sn) {
 		if tv.LayerIsCurrent() {
-			cv.curLayerSnackbar(sn.AsTree().Name)
+			cv.curLayerNotice(sn.AsTree().Name)
 			return
 		}
 		np = "display:none"

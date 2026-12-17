@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -365,5 +366,39 @@ func TestSelectClickOff(t *testing.T) {
 		dragMods(b, bbox.Min.ToPoint().Sub(image.Pt(5, 5)), bbox.Max.ToPoint().Add(image.Pt(5, 5)), key.Meta)
 	}), func(cv *Canvas) {
 		assert.ElementsMatch(t, []string{"rect318", lineName}, cv.EditState.SelectedNames(), "a box adds to the selection")
+	})
+}
+
+// status returns the text of the status bar.
+func status(cv *Canvas) string {
+	return cv.StatusText().Text
+}
+
+// TestSelectReport tests that the status bar reports the name and type of
+// what a click selects, a group or an item within it, and shows the help of
+// the tool again when nothing is selected.
+func TestSelectReport(t *testing.T) {
+	var at, empty image.Point
+	runCanvas(t, "rectgp.svg", func(cv *Canvas) {
+		at = center(node(t, cv, "rect318"))
+		empty = emptyPoint(t, cv)
+		assert.NotContains(t, status(cv), "Selected")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		click(b, at)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"g540"}, cv.EditState.SelectedNames())
+		assert.Contains(t, status(cv), "Selected: <b>g540</b> (group of 3)")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		click(b, at)
+	}), func(cv *Canvas) {
+		assert.Equal(t, []string{"rect318"}, cv.EditState.SelectedNames())
+		assert.Contains(t, status(cv), "Selected: <b>rect318</b> (rect)")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		click(b, empty)
+	}), func(cv *Canvas) {
+		assert.False(t, cv.EditState.HasSelected())
+		assert.Contains(t, status(cv), ToolHelpMap[SelectTool])
 	})
 }

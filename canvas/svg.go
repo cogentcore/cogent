@@ -159,8 +159,9 @@ func (sv *SVG) Init() {
 		} else {
 			sob, other = sv.selectContainsPoint(e.Pos(), false, true, extend) // not leavesonly, yes exclude existing sels
 		}
+		sv.Canvas.notice = "" // a new press: the last notice is done
 		if other != nil && isSelTool {
-			core.MessageSnackbar(sv, "Object in a different layer than the selection: not added to it")
+			sv.Canvas.Notice("Object in a different layer than the selection: not added to it")
 		}
 		es.MouseDownSel = sob
 		es.BoxExtend = false

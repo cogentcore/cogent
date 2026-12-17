@@ -322,6 +322,7 @@ func TestLayerSwitches(t *testing.T) {
 		time.Sleep(core.TimingSettings.DoubleClickInterval)
 		click(b, vis)
 	}), func(cv *Canvas) {
+		assert.Contains(t, status(cv), "The current layer LayerBG can not be hidden or locked")
 		assert.False(t, cv.EditState.Layers[0].Lock, "the current layer can not be locked")
 		assert.True(t, cv.EditState.Layers[0].Vis, "or hidden")
 		assert.Equal(t, "LayerBG", cv.EditState.CurLayer)
@@ -337,6 +338,7 @@ func TestTreeSelectLayers(t *testing.T) {
 		el := treeNode(t, cv, "ellipse318")
 		assert.True(t, el.selectSVG())
 		assert.Equal(t, []string{"ellipse318"}, es.SelectedNames())
+		assert.Contains(t, status(cv), "Selected: <b>ellipse318</b> (ellipse in layer Layer1)")
 		es.ResetSelected()
 
 		l1 := treeNode(t, cv, "Layer1")
@@ -344,6 +346,7 @@ func TestTreeSelectLayers(t *testing.T) {
 		require.True(t, LayerIsLocked(l1.SyncNode))
 		assert.False(t, el.selectSVG(), "locked")
 		assert.False(t, es.HasSelected())
+		assert.Contains(t, status(cv), "ellipse318 is in the hidden or locked layer Layer1: not selected")
 		l1.LayerToggleLock()
 		l1.LayerToggleVis()
 		require.False(t, LayerIsVisible(l1.SyncNode))

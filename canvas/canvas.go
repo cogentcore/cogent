@@ -61,6 +61,15 @@ type Canvas struct {
 
 	// autoSaving is whether an autosave is in progress.
 	autoSaving atomic.Bool
+
+	// selectReport is the report of the selection that the status bar
+	// shows last (see [Canvas.ReportSelection]).
+	selectReport string
+
+	// notice is a message about what a selection or a layer change could
+	// not do, which the status bar shows before the report of the selection,
+	// until the next press in the drawing (see [Canvas.Notice]).
+	notice string
 }
 
 func (cv *Canvas) Init() {
@@ -741,15 +750,15 @@ func (cv *Canvas) UpdateTabs() {
 }
 
 // SelectNodeInSVG selects given svg node in SVG drawing, returning whether
-// it did: a node in a hidden or locked layer can not be selected, which a
-// snackbar says.
+// it did: a node in a hidden or locked layer can not be selected, which the
+// status bar says.
 func (cv *Canvas) SelectNodeInSVG(kn tree.Node, mode events.SelectModes) bool {
 	sii, ok := kn.(svg.Node)
 	if !ok {
 		return false
 	}
 	if nl := NodeParentLayer(kn); nl != nil && (!LayerIsVisible(nl) || LayerIsLocked(nl)) {
-		core.MessageSnackbar(cv, fmt.Sprintf("%s is in the hidden or locked layer %s: not selected", kn.AsTree().Name, nl.AsTree().Name))
+		cv.Notice(fmt.Sprintf("%s is in the hidden or locked layer %s: not selected", kn.AsTree().Name, nl.AsTree().Name))
 		return false
 	}
 	sv := cv.SVG

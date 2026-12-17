@@ -130,7 +130,7 @@ func (cv *Canvas) SyncLayers() { //types:add
 	if ci >= 0 && ci < len(es.Layers) {
 		if l := es.Layers[ci]; !l.Vis || l.Lock {
 			l.Vis, l.Lock = true, false
-			cv.curLayerSnackbar(l.Name)
+			cv.curLayerNotice(l.Name)
 		}
 	}
 	es.Layers.SyncLayersToSVG(sv)
@@ -162,10 +162,10 @@ func (cv *Canvas) curLayerIndex() int {
 	return -1
 }
 
-// curLayerSnackbar says that the current layer of the given name
-// can not be hidden or locked.
-func (cv *Canvas) curLayerSnackbar(name string) {
-	core.MessageSnackbar(cv, fmt.Sprintf("The current layer %s can not be hidden or locked: make another layer current first", name))
+// curLayerNotice says in the status bar that the current layer of the
+// given name can not be hidden or locked.
+func (cv *Canvas) curLayerNotice(name string) {
+	cv.Notice(fmt.Sprintf("The current layer %s can not be hidden or locked: make another layer current first", name))
 }
 
 // SetCurLayerIndex makes the layer of the given index in the layer list
