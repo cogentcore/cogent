@@ -1058,4 +1058,5 @@ func (sv *SVG) DrawNodeAdd(ntyp Sprites, pos image.Point) {
 	end := math32.FromPoint(pos)
 	path := es.ActivePath
 	path.Data = sv.NodeAdd(ntyp, path.Data, end, start)
+	sv.gradientsGeomDefault(path) // over all of its nodes
 }
