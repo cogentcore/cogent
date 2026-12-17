@@ -47,6 +47,49 @@ func (i Actions) MarshalText() ([]byte, error) { return []byte(i.String()), nil 
 // UnmarshalText implements the [encoding.TextUnmarshaler] interface.
 func (i *Actions) UnmarshalText(text []byte) error { return enums.UnmarshalText(i, text, "Actions") }
 
+var _DistributesValues = []Distributes{0, 1, 2, 3, 4, 5, 6, 7}
+
+// DistributesN is the highest valid value for type Distributes, plus one.
+const DistributesN Distributes = 8
+
+var _DistributesValueMap = map[string]Distributes{`distribute-lefts`: 0, `distribute-centers`: 1, `distribute-rights`: 2, `distribute-gaps-horiz`: 3, `distribute-tops`: 4, `distribute-middles`: 5, `distribute-bottoms`: 6, `distribute-gaps-vert`: 7}
+
+var _DistributesDescMap = map[Distributes]string{0: `distribute left edges evenly`, 1: `distribute horizontal centers evenly`, 2: `distribute right edges evenly`, 3: `make the horizontal gaps between items the same`, 4: `distribute top edges evenly`, 5: `distribute vertical centers evenly`, 6: `distribute bottom edges evenly`, 7: `make the vertical gaps between items the same`}
+
+var _DistributesMap = map[Distributes]string{0: `distribute-lefts`, 1: `distribute-centers`, 2: `distribute-rights`, 3: `distribute-gaps-horiz`, 4: `distribute-tops`, 5: `distribute-middles`, 6: `distribute-bottoms`, 7: `distribute-gaps-vert`}
+
+// String returns the string representation of this Distributes value.
+func (i Distributes) String() string { return enums.String(i, _DistributesMap) }
+
+// SetString sets the Distributes value from its string representation,
+// and returns an error if the string is invalid.
+func (i *Distributes) SetString(s string) error {
+	return enums.SetString(i, s, _DistributesValueMap, "Distributes")
+}
+
+// Int64 returns the Distributes value as an int64.
+func (i Distributes) Int64() int64 { return int64(i) }
+
+// SetInt64 sets the Distributes value from an int64.
+func (i *Distributes) SetInt64(in int64) { *i = Distributes(in) }
+
+// Desc returns the description of the Distributes value.
+func (i Distributes) Desc() string { return enums.Desc(i, _DistributesDescMap) }
+
+// DistributesValues returns all possible values for the type Distributes.
+func DistributesValues() []Distributes { return _DistributesValues }
+
+// Values returns all possible values for the type Distributes.
+func (i Distributes) Values() []enums.Enum { return enums.Values(_DistributesValues) }
+
+// MarshalText implements the [encoding.TextMarshaler] interface.
+func (i Distributes) MarshalText() ([]byte, error) { return []byte(i.String()), nil }
+
+// UnmarshalText implements the [encoding.TextUnmarshaler] interface.
+func (i *Distributes) UnmarshalText(text []byte) error {
+	return enums.UnmarshalText(i, text, "Distributes")
+}
+
 var _AlignAnchorsValues = []AlignAnchors{0, 1, 2, 3}
 
 // AlignAnchorsN is the highest valid value for type AlignAnchors, plus one.

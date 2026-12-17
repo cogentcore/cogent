@@ -5,6 +5,9 @@
 package canvas
 
 import (
+	"cmp"
+	"slices"
+
 	"cogentcore.org/cogent/canvas/cicons"
 	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
@@ -58,6 +61,26 @@ func (av *AlignView) Init() {
 				w.SetIcon(AlignIcons[al]).SetType(core.ButtonTonal).SetTooltip(al.Desc())
 				w.OnClick(func(e events.Event) {
 					av.Canvas.SVG.Align(av.Anchor, al)
+				})
+			})
+		}
+	})
+
+	tree.AddChild(av, func(w *core.Text) {
+		w.SetText("<b>Distribute:</b>")
+	})
+
+	tree.AddChild(av, func(w *core.Frame) {
+		w.Styler(func(s *styles.Style) {
+			s.Display = styles.Grid
+			s.Columns = 4
+		})
+
+		for _, d := range DistributesValues() {
+			tree.AddChildAt(w, d.String(), func(w *core.Button) {
+				w.SetIcon(DistributeIcons[d]).SetType(core.ButtonTonal).SetTooltip(d.Desc())
+				w.OnClick(func(e events.Event) {
+					av.Canvas.SVG.Distribute(d)
 				})
 			})
 		}
@@ -229,6 +252,103 @@ func (sv *SVG) GatherAlignPoints() {
 		return tree.Continue
 	})
 }
+
+// Distribute spaces the selected items (at least three) evenly, as given,
+// between the first and the last of them in that direction, which stay.
+func (sv *SVG) Distribute(d Distributes) {
+	es := sv.EditState()
+	if len(es.Selected) < 3 {
+		return
+	}
+	dim := math32.X
+	if d >= DistributeTops {
+		dim = math32.Y
+	}
+	// the position of an item to space evenly: an edge or the center
+	pos := func(bb math32.Box2) float32 {
+		switch d {
+		case DistributeLefts, DistributeTops:
+			return bb.Min.Dim(dim)
+		case DistributeRights, DistributeBottoms:
+			return bb.Max.Dim(dim)
+		}
+		return 0.5 * (bb.Min.Dim(dim) + bb.Max.Dim(dim))
+	}
+	type item struct {
+		n  svg.Node
+		bb math32.Box2
+	}
+	var its []item
+	for n := range es.Selected {
+		its = append(its, item{n, n.AsNodeBase().BBox})
+	}
+	slices.SortStableFunc(its, func(a, b item) int {
+		if c := cmp.Compare(pos(a.bb), pos(b.bb)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.n.AsTree().Name, b.n.AsTree().Name)
+	})
+	sv.UndoSave(d.String(), es.SelectedNamesString())
+	n := len(its)
+	first, last := its[0], its[n-1]
+	gaps := d == DistributeGapsHoriz || d == DistributeGapsVert
+	var step, at float32
+	if gaps { // the space between them, of which there is the same
+		total := float32(0)
+		for _, it := range its {
+			total += it.bb.Size().Dim(dim)
+		}
+		step = (last.bb.Max.Dim(dim) - first.bb.Min.Dim(dim) - total) / float32(n-1)
+		at = first.bb.Max.Dim(dim) + step
+	} else {
+		step = (pos(last.bb) - pos(first.bb)) / float32(n-1)
+	}
+	for i, it := range its[1 : n-1] {
+		var del math32.Vector2
+		if gaps {
+			del.SetDim(dim, at-it.bb.Min.Dim(dim))
+			at += it.bb.Size().Dim(dim) + step
+		} else {
+			del.SetDim(dim, pos(first.bb)+float32(i+1)*step-pos(it.bb))
+		}
+		nb := it.n.AsNodeBase()
+		it.n.ApplyTransform(sv.SVG, nb.DeltaTransform(del, math32.Vec2(1, 1), 0, it.bb.Min))
+	}
+	sv.Canvas.ChangeMade()
+	sv.UpdateView()
+}
+
+// Distributes are ways of spacing items evenly.
+type Distributes int32 //enums:enum -transform kebab
+
+const (
+	// distribute left edges evenly
+	DistributeLefts Distributes = iota
+
+	// distribute horizontal centers evenly
+	DistributeCenters
+
+	// distribute right edges evenly
+	DistributeRights
+
+	// make the horizontal gaps between items the same
+	DistributeGapsHoriz
+
+	// distribute top edges evenly
+	DistributeTops
+
+	// distribute vertical centers evenly
+	DistributeMiddles
+
+	// distribute bottom edges evenly
+	DistributeBottoms
+
+	// make the vertical gaps between items the same
+	DistributeGapsVert
+)
+
+// DistributeIcons are the icons of the ways of distributing items.
+var DistributeIcons = map[Distributes]icons.Icon{DistributeLefts: cicons.DistributeLeft, DistributeCenters: cicons.DistributeCenter, DistributeRights: cicons.DistributeRight, DistributeGapsHoriz: cicons.DistributeGapsHoriz, DistributeTops: cicons.DistributeTop, DistributeMiddles: cicons.DistributeMiddle, DistributeBottoms: cicons.DistributeBottom, DistributeGapsVert: cicons.DistributeGapsVert}
 
 // AlignAnchors are ways of anchoring alignment
 type AlignAnchors int32 //enums:enum -trim-prefix Align

@@ -120,6 +120,12 @@ func (sv *SVG) Init() {
 		if e.IsHandled() {
 			return
 		}
+		if dir, large, ok := arrowMove(e); ok {
+			if sv.ArrowKeyMove(dir, large) {
+				e.SetHandled()
+			}
+			return
+		}
 		switch kf {
 		case keymap.Abort:
 			e.SetHandled()
