@@ -10,6 +10,7 @@ import (
 	"maps"
 
 	"cogentcore.org/core/base/reflectx"
+	"cogentcore.org/core/colors/gradient"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/svg"
@@ -87,6 +88,7 @@ func NewSVGElementDrag[T tree.NodeValue](sv *SVG, start, end image.Point) *T {
 	sz = xfi.MulVector(sz)
 	sn.SetNodeSize(sz)
 	sn.BBoxes(sv.SVG, snb.ParentTransform(false))
+	sv.gradientsGeomDefault(sn)
 
 	es.SelectAction(sn, events.SelectOne, end)
 	sv.UpdateView()
@@ -145,6 +147,7 @@ func (sv *SVG) NewPath(start, end image.Point) *svg.Path {
 	n.Data.MoveTo(pos.X, pos.Y)
 	n.Data.LineTo(pos.X+sz.X, pos.Y+sz.Y)
 	n.BBoxes(sv.SVG, n.ParentTransform(false))
+	sv.gradientsGeomDefault(n)
 
 	es.SelectAction(n, events.SelectOne, end)
 	sv.UpdateView()
@@ -158,4 +161,30 @@ func (sv *SVG) NewPath(start, end image.Point) *svg.Path {
 
 	// win.SpriteDragging = SpriteName(SpReshapeBBox, SpDnR, 0)
 	return n
+}
+
+// gradientsGeomDefault sets the geometry of the gradients of the fill
+// and stroke of the given new item to their default for its box, which
+// it did not have when it got them from the Paint panel. Its resizing
+// then transforms them with it.
+func (sv *SVG) gradientsGeomDefault(n svg.Node) {
+	ssv := sv.SVG
+	nb := n.AsNodeBase()
+	for _, prop := range []string{"fill", "stroke"} {
+		gr := ssv.GradientByName(n, svg.NodePropURL(n, prop))
+		if gr == nil {
+			continue
+		}
+		gb := gr.Grad.AsBase()
+		if gb.Units != gradient.UserSpaceOnUse {
+			continue
+		}
+		gb.Transform = math32.Identity2()
+		if prop == "fill" {
+			nb.GradientFill = math32.Identity2()
+		} else {
+			nb.GradientStroke = math32.Identity2()
+		}
+		nb.GradientGeomDefault(ssv, gr.Grad)
+	}
 }

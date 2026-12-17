@@ -248,6 +248,7 @@ func (sv *SVG) arcDraw(ad *arcDrag, pos image.Point, ctrl bool) {
 	a := svg.EllipseArc{Center: b.Center(), Radius: b.Size().MulScalar(0.5).Max(math32.Vec2(0.5, 0.5)), Type: as.Type}
 	a.SetAngles(math32.DegToRad(as.Start), math32.DegToRad(as.End))
 	setArc(ad.path, a)
+	sv.gradientsGeomDefault(ad.path)
 }
 
 // ArcRelease handles the release of the mouse with the arc tool: it ends a

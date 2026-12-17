@@ -303,3 +303,50 @@ func TestGradientNewItem(t *testing.T) {
 		assert.Nil(t, cv.SVG.gradDrag, "the drag is done")
 	})
 }
+
+// TestNewItemGradient tests that an item drawn with a gradient in the
+// Paint panel gets the gradient over its whole box, at its end: radial
+// at its center with half its larger size as its radius, linear from its
+// left to its right.
+func TestNewItemGradient(t *testing.T) {
+	var a, z, a2, z2 image.Point
+	var rect string
+	runCanvas(t, "picker.svg", func(cv *Canvas) {
+		pv := cv.PaintSetter()
+		pv.FillType = PaintRadial
+		pv.FillStops = cv.DefaultGradient()
+		cv.SetTool(RectTool)
+		a = emptyPoint(t, cv)
+		z = a.Add(image.Pt(120, 80))
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, a, z)
+		waitHandled(b)
+	}), func(cv *Canvas) {
+		sels := cv.EditState.SelectedList(reflectx.Ascending)
+		require.Len(t, sels, 1)
+		rect = sels[0].AsTree().Name
+		fill := prop(t, cv, rect, "fill")
+		assert.True(t, strings.HasPrefix(fill, "url(#radialGradient"), fill)
+		bb := sels[0].AsNodeBase().BBox.Translate(math32.FromPoint(cv.Scene.SceneGeom.Pos))
+		near(t, bb.Center(), math32.FromPoint(gradHandlePoint(t, cv, rect, "fill", GradCenter, 0)), "center")
+		near(t, math32.Vec2(bb.Max.X, bb.Center().Y), math32.FromPoint(gradHandlePoint(t, cv, rect, "fill", GradRadiusX, 1)), "radius")
+		pv := cv.PaintSetter()
+		pv.FillType = PaintLinear
+		cv.SetTool(EllipseTool)
+		a2 = a.Add(image.Pt(0, 100))
+		z2 = a2.Add(image.Pt(100, 60))
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, a2, z2)
+		waitHandled(b)
+	}), func(cv *Canvas) {
+		sels := cv.EditState.SelectedList(reflectx.Ascending)
+		require.Len(t, sels, 1)
+		name := sels[0].AsTree().Name
+		assert.NotEqual(t, rect, name)
+		fill := prop(t, cv, name, "fill")
+		assert.True(t, strings.HasPrefix(fill, "url(#linearGradient"), fill)
+		bb := sels[0].AsNodeBase().BBox.Translate(math32.FromPoint(cv.Scene.SceneGeom.Pos))
+		near(t, bb.Min, math32.FromPoint(gradHandlePoint(t, cv, name, "fill", GradStart, 0)), "start")
+		near(t, math32.Vec2(bb.Max.X, bb.Min.Y), math32.FromPoint(gradHandlePoint(t, cv, name, "fill", GradEnd, 1)), "end")
+	})
+}
