@@ -18,6 +18,7 @@ import (
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
+	"cogentcore.org/core/icons"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/svg"
@@ -115,6 +116,12 @@ func (cv *Canvas) MakeSelectToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		cv.selectEnabledStyler(w)
 		w.SetFunc(cv.SelectLowerBottom).SetText("").SetIcon(cicons.SelLowerBottom)
+	})
+	tree.Add(p, func(w *core.Separator) {})
+	tree.Add(p, func(w *core.Button) {
+		cv.selectEnabledStyler(w)
+		w.SetText("Path").SetIcon(icons.Shapes).SetMenu(cv.makePathMenu)
+		w.SetTooltip("Path operations on the selected shapes: union, difference, intersection and exclusion; combine and break apart; reverse, simplify and stroke to path")
 	})
 	tree.Add(p, func(w *core.Separator) {})
 	// tree.Add(p, func(w *core.Text) {

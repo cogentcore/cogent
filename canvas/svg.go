@@ -726,29 +726,24 @@ func (sv *SVG) contextMenuNode(m *core.Scene, nd tree.Node) {
 
 	core.NewSeparator(m)
 
-	added := false
 	if len(es.Selected) > 1 {
-		added = true
 		core.NewFuncButton(m).SetFunc(cv.SelectGroup).SetText("Group").
 			SetIcon(cicons.SelGroup).SetShortcut("Command+G")
 	} else {
 		if _, isgp := nd.(*svg.Group); isgp {
-			added = true
 			core.NewFuncButton(m).SetFunc(cv.SelectUnGroup).SetText("Ungroup").
 				SetIcon(cicons.SelUngroup).SetShortcut("Command+Shift+G")
 		}
 	}
 
 	if es.HasSelectedToPath() {
-		added = true
 		core.NewFuncButton(m).SetFunc(cv.SelectToPath).SetText("To Path").
 			SetIcon(icons.LineCurve).
 			SetTooltip("Convert to a path of the same shape, whose nodes can be edited")
 	}
 
-	if added {
-		core.NewSeparator(m)
-	}
+	core.NewButton(m).SetText("Path").SetIcon(icons.Shapes).SetMenu(cv.makePathMenu)
+	core.NewSeparator(m)
 
 	core.NewFuncButton(m).SetFunc(cv.SelectRotateLeft).SetText("").
 		SetIcon(cicons.SelRotateLeft).SetShortcut("Command+[")
