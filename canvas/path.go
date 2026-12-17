@@ -369,6 +369,9 @@ func (sv *SVG) SpriteNodeDrag(idx int, e events.Event) {
 
 	for i := range es.NodeSelect {
 		sv.PathNodeMove(i, pointOnly, dv, dxf)
+	}
+	fitArcRadii(es.ActivePath.Data, es.PathNodesOrig)
+	for i := range es.NodeSelect {
 		pn := es.PathNodes[i]
 		nwc := pn.TEnd.Add(dv).ToPoint()
 		spnm := SpriteName(SpNodePoint, SpNone, i)
@@ -498,6 +501,28 @@ func (sv *SVG) PathNodeMove(pidx int, pointOnly bool, dv math32.Vector2, dxf mat
 	sp1, ok := sprites.SpriteByNameNoLock(SpriteName(SpNodeCtrl, SpCube1, pidx))
 	if ok {
 		sv.SetSpritePos(sp1, int(pn.TCp1.X+dv.X), int(pn.TCp1.Y+dv.Y))
+	}
+}
+
+// fitArcRadii sets the radii of the arcs of the given path data, whose
+// nodes have been moved from orig, to their radii in orig, scaled up as
+// needed to reach from their start to their end, as SVG does for arcs
+// that do not reach. The data of a path must have arcs that reach (as
+// [ppath.Path.ArcTo] makes them), or they are drawn wrongly.
+func fitArcRadii(p ppath.Path, orig []*PathNode) {
+	for _, pn := range orig {
+		if pn.Cmd != SpArcTo || pn.Index < 3 {
+			continue
+		}
+		i := pn.Index
+		start := math32.Vec2(p[i-3], p[i-2]) // the end of the previous command
+		end := math32.Vec2(p[i+5], p[i+6])
+		rx, ry := pn.Arc.Rx, pn.Arc.Ry
+		if lambda := ppath.EllipseRadiiCorrection(start, rx, ry, pn.Arc.Phi, end); lambda > 1 {
+			rx *= lambda
+			ry *= lambda
+		}
+		p[i+1], p[i+2] = rx, ry
 	}
 }
 

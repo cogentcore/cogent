@@ -103,6 +103,7 @@ func (sv *SVG) moveNodesBy(dv math32.Vector2) bool {
 	for i := range es.NodeSelect {
 		sv.PathNodeMove(i, false, dv, dxf)
 	}
+	fitArcRadii(es.ActivePath.Data, es.PathNodesOrig)
 	sprites.Unlock()
 	es.PathNodesOrig = nil
 	sv.Canvas.ChangeMade()

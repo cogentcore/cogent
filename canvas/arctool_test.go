@@ -197,3 +197,60 @@ func TestArcDoubleClick(t *testing.T) {
 		assert.Equal(t, []*svg.Path{node(t, cv, "path902").(*svg.Path)}, cv.SVG.selectedArcs())
 	})
 }
+
+// TestArcNodeDragReach tests that the radii of an arc whose start is
+// dragged with the node tool beyond their reach are scaled up, as SVG
+// does: the data of a path must have arcs that reach, or they are drawn
+// wrongly (with a line to their end).
+func TestArcNodeDragReach(t *testing.T) {
+	var from, to, start image.Point
+	var name string
+	var rx, ry float32
+	runCanvas(t, "arcs.svg", func(cv *Canvas) {
+		cv.SetTool(ArcTool)
+		from = drawingPoint(t, cv, math32.Vec2(270, 170))
+		to = drawingPoint(t, cv, math32.Vec2(370, 230))
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, from, to)
+		waitHandled(b)
+	}), func(cv *Canvas) {
+		p := newArc(t, cv)
+		name = p.Name
+		_, a, ok := isArc(p)
+		require.True(t, ok)
+		rx, ry = a.Radius.X, a.Radius.Y
+		editPath(t, cv, name)
+		start = cv.SVG.windowPoint(p, cv.EditState.PathNodes[0].End)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, start, start.Add(image.Pt(300, 120)))
+		waitHandled(b)
+	}), func(cv *Canvas) {
+		p := node(t, cv, name).(*svg.Path)
+		pns := cv.SVG.PathNodes(p)
+		require.Len(t, pns, 2, p.Data.ToSVG())
+		arc := pns[1].Arc
+		assert.LessOrEqual(t, ppath.EllipseRadiiCorrection(arc.Start, arc.Rx, arc.Ry, arc.Phi, arc.End), float32(1.0001), "it reaches: %s", p.Data.ToSVG())
+		assert.Greater(t, arc.Rx, rx, "scaled up")
+		assert.InDelta(t, rx/ry, arc.Rx/arc.Ry, 0.01, "in proportion")
+	})
+}
+
+// TestArcToolClick tests that a click with the arc tool on an arc that is
+// not selected selects it, to edit it: its handles are shown.
+func TestArcToolClick(t *testing.T) {
+	runCanvas(t, "arcs.svg", func(cv *Canvas) {
+		cv.SetTool(ArcTool)
+		cv.EditState.ResetSelected()
+		cv.SVG.UpdateSelect()
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		p := node(t, cv, "path902").(*svg.Path)
+		click(b, cv.SVG.windowPoint(p, math32.Vec2(280, 120))) // inside the slice
+		waitHandled(b)
+	}), func(cv *Canvas) {
+		assert.Equal(t, ArcTool, cv.EditState.Tool)
+		assert.Equal(t, []*svg.Path{node(t, cv, "path902").(*svg.Path)}, cv.SVG.selectedArcs())
+		sp, ok := SpriteByName(cv.SVG, SpArc, SpNone, 0)
+		require.True(t, ok, "the handles")
+		assert.True(t, sp.Active, "shown")
+	})
+}
