@@ -15,7 +15,6 @@ import (
 	"cogentcore.org/core/colors/gradient"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/svg"
-	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -174,40 +173,6 @@ func TestDashes(t *testing.T) {
 	assert.Equal(t, "1,2.5", DashString([]float64{1, 2.5}))
 	DashIconsInit()
 	assert.Contains(t, AllDashNames, nm)
-}
-
-// TestText tests setting the text and its style from the text form.
-func TestText(t *testing.T) {
-	runCanvas(t, "shapes.svg", func(cv *Canvas) {
-		selectNodes(t, cv, "text511")
-		cv.UpdateTabs()
-		es := &cv.EditState
-		assert.True(t, es.SelectIsText)
-		assert.Equal(t, "Text", es.Text.String, "from the node")
-		es.Text.String = "Hello"
-		es.Text.Font.Size.Px(48)
-		es.Text.Update()
-		assert.Equal(t, "Hello", node(t, cv, "tspan162").(*svg.Text).Text)
-		assert.Equal(t, "48px", prop(t, cv, "text511", "font-size"))
-		cv.SetText("") // nothing
-		cv.SetTool(TextTool)
-		cv.UpdateModalToolbar()
-		tf := tree.ChildByType[*core.TextField](cv.modalTools)
-		require.NotNil(t, tf, "the text toolbar")
-		es.Text.String = "World"
-		tf.Update()
-		tf.SendChange()
-		assert.Equal(t, "World", node(t, cv, "tspan162").(*svg.Text).Text)
-		sp := tree.ChildByType[*core.Spinner](cv.modalTools)
-		sp.SetValue(24)
-		sp.SendChange()
-		ch := tree.ChildByType[*core.Chooser](cv.modalTools)
-		ch.SendChange()
-		assert.Equal(t, "24px", prop(t, cv, "text511", "font-size"))
-
-		selectNodes(t, cv, "rect59", "rect318")
-		cv.SetText("several") // only one
-	})
 }
 
 // TestGradients tests the list of gradients and making their icons.

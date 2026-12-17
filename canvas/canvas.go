@@ -220,7 +220,6 @@ func (cv *Canvas) Init() {
 			})
 			tree.AddChildAt(w, "tabs", func(w *core.Tabs) {
 				cv.tabs = w
-				w.SetType(core.FunctionalTabs)
 				pt, _ := w.NewTab("Paint")
 				NewPaintSetter(pt).SetCanvas(cv)
 				at, _ := w.NewTab("Align")
@@ -745,7 +744,16 @@ func (cv *Canvas) UpdateTabs() {
 	es := &cv.EditState
 	fsel := es.FirstSelectedNode()
 	if es.SelectIsText {
-		es.Text.SetFromNode(fsel.(*svg.Text))
+		txt := fsel.(*svg.Text)
+		if len(es.Selected) == 1 && cv.UpdateTextSpans(txt) {
+			sv := cv.SVG
+			sv.UpdateView()
+			cv.UpdateTree()
+		}
+		es.Text.SetFromNode(txt)
+		if _, idx := cv.tabs.CurrentTab(); idx != 2 {
+			cv.tabs.SelectTabByName("Text")
+		}
 		return
 	}
 	if fsel == nil {
