@@ -961,10 +961,10 @@ func (ls *Lists) makeItemTools(p *tree.Plan) {
 		// together, as Shift and Command clicks do on desktop
 		w.Updater(func() {
 			if tt := ls.table; tt != nil && tt.SelectMode {
-				w.SetText("Done selecting").SetIcon(icons.Check).
+				w.SetText("Done").SetIcon(icons.Check).
 					SetTooltip("End selecting items by tapping (clicking) them")
 			} else {
-				w.SetText("Select items").SetIcon(icons.Checklist).
+				w.SetText("Select").SetIcon(icons.Checklist).
 					SetTooltip("Select several items by tapping (clicking) them, to move them together; Shift and Command (Control) clicks also do this")
 			}
 		})
