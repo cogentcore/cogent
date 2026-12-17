@@ -39,6 +39,9 @@ type PathNode struct {
 
 	// transformed to scene coordinates:
 	TStart, TEnd, TCp1, TCp2 math32.Vector2
+
+	// Arc is the arc of an arc segment (SpArcTo), whose middle is Cp1.
+	Arc arcSeg
 }
 
 // EndIndex returns the exclusive index for the end of this command:
@@ -79,7 +82,12 @@ func (sv *SVG) PathNodes(path *svg.Path) []*PathNode {
 			pn.Cp2 = scan.CP2()
 			pn.TCp1 = xf.MulPoint(pn.Cp1)
 			pn.TCp2 = xf.MulPoint(pn.Cp2)
-		// todo: arc
+		case ppath.ArcTo:
+			pn.Cmd = SpArcTo
+			rx, ry, phi, large, sweep := scan.Arc()
+			pn.Arc = arcSeg{Start: start, End: end, Rx: rx, Ry: ry, Phi: phi, Large: large, Sweep: sweep}
+			pn.Cp1 = pn.Arc.mid()
+			pn.TCp1 = xf.MulPoint(pn.Cp1)
 		case ppath.Close:
 			pn.Cmd = SpClose
 		}
@@ -237,6 +245,13 @@ func (sv *SVG) UpdateNodeSprites() {
 					})
 					sp2.Properties["nodePoint"] = ept
 					sv.SetSpritePos(sp2, int(pn.TCp2.X), int(pn.TCp2.Y))
+				case SpArcTo: // its middle, which bends it
+					mpt := pn.TCp1.ToPoint()
+					sp1 := sv.Sprite(SpNodeCtrl, SpArc1, i, mpt, func(sp *core.Sprite) {
+						ctrlEvents(sp, i, SpArc1)
+					})
+					sp1.Properties["nodePoint"] = mpt
+					sv.SetSpritePos(sp1, mpt.X, mpt.Y)
 				}
 			}
 		}
@@ -271,6 +286,7 @@ func InactivateNodeCtrls(sprites *core.Sprites, i int) {
 	sprites.InactivateSpriteNoLock(SpriteName(SpNodeCtrl, SpQuad1, i))
 	sprites.InactivateSpriteNoLock(SpriteName(SpNodeCtrl, SpCube1, i))
 	sprites.InactivateSpriteNoLock(SpriteName(SpNodeCtrl, SpCube2, i))
+	sprites.InactivateSpriteNoLock(SpriteName(SpNodeCtrl, SpArc1, i))
 	sprites.InactivateSpriteNoLock(SpriteName(SpLineAdd, SpNone, 0))
 }
 
@@ -399,6 +415,9 @@ func (sv *SVG) PathNodeMove(pidx int, pointOnly bool, dv math32.Vector2, dxf mat
 	case SpLineTo:
 		path.Data[pn.Index+1] = end.X
 		path.Data[pn.Index+2] = end.Y
+	case SpArcTo: // its ellipse is kept, as far as it reaches
+		path.Data[pn.Index+5] = end.X
+		path.Data[pn.Index+6] = end.Y
 	case SpClose: // moved with the start of its subpath
 	case SpQuadTo:
 		path.Data[pn.Index+3] = end.X
@@ -422,7 +441,6 @@ func (sv *SVG) PathNodeMove(pidx int, pointOnly bool, dv math32.Vector2, dxf mat
 				sv.SetSpritePos(sp2, int(pn.TCp2.X+dv.X), int(pn.TCp2.Y+dv.Y))
 			}
 		}
-		// todo: arc
 	}
 	if pointOnly || !isSel || pidx+1 >= len(es.PathNodes) {
 		return
@@ -459,6 +477,11 @@ func (sv *SVG) PathCtrlMove(pidx int, ctyp Sprites, dxf math32.Matrix2) math32.V
 		path.Data[pn.Index+3] = cp2.X
 		path.Data[pn.Index+4] = cp2.Y
 		return pn.TCp2
+	case SpArc1: // the arc through the moved middle, of the same proportions
+		if na, ok := pn.Arc.through(dxf.MulPoint(pn.Cp1)); ok {
+			na.setData(path.Data, pn.Index)
+		}
+		return pn.TCp1
 	}
 	return math32.Vector2{}
 }
@@ -696,11 +719,18 @@ func (sv *SVG) NodeInsert(ntyp Sprites, idx int) {
 	}
 	snd := es.PathNodes[idx]
 	nnd := es.PathNodes[idx+1]
+	path := es.ActivePath
+	if nnd.Cmd == SpArcTo { // the arc in two, at its middle: the same shape
+		h1, h2 := nnd.Arc.split()
+		rest := path.Data[nnd.EndIndex():].Clone()
+		sp := h2.appendTo(h1.appendTo(path.Data[:nnd.Index]))
+		path.Data = append(sp, rest...)
+		return
+	}
 	start := snd.TEnd
 	end := nnd.TEnd
 	del := end.Sub(start)
 	mid := start.Add(del.MulScalar(0.5))
-	path := es.ActivePath
 	sp := path.Data[:nnd.Index]
 	rest := path.Data[nnd.Index:].Clone()
 	sp = sv.NodeAdd(ntyp, sp, mid, start)
@@ -712,6 +742,12 @@ func (sv *SVG) NodeReplace(ntyp Sprites, idx int) {
 	path := es.ActivePath
 	snd := es.PathNodes[idx]
 	if snd.Cmd == ntyp {
+		return
+	}
+	if snd.Cmd == SpArcTo && ntyp == SpCubeTo { // curves of the same shape
+		rest := path.Data[snd.EndIndex():].Clone()
+		sp := append(path.Data[:snd.Index], snd.Arc.cubics()...)
+		path.Data = append(sp, rest...)
 		return
 	}
 	start := snd.TStart
@@ -797,6 +833,9 @@ func (sv *SVG) moveClosingNode(j int, pointOnly, isSel bool, dv math32.Vector2, 
 	case SpLineTo:
 		path.Data[pn.Index+1] = end.X
 		path.Data[pn.Index+2] = end.Y
+	case SpArcTo:
+		path.Data[pn.Index+5] = end.X
+		path.Data[pn.Index+6] = end.Y
 	case SpQuadTo:
 		path.Data[pn.Index+3] = end.X
 		path.Data[pn.Index+4] = end.Y

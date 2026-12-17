@@ -248,3 +248,104 @@ func TestToPath(t *testing.T) {
 		assert.Equal(t, 1, count[*svg.Path](cv))
 	})
 }
+
+// TestPathArc tests editing the arc segments of paths with the node tool:
+// their middle handles bend them, inserting a node splits one in two of
+// the same shape, Smooth makes curves of the same shape of one, and they
+// are saved as arcs.
+func TestPathArc(t *testing.T) {
+	var p *svg.Path
+	var mid image.Point
+	runCanvas(t, "arcs.svg", func(cv *Canvas) {
+		p = editPath(t, cv, "path901")
+		require.Equal(t, []Sprites{SpMoveTo, SpArcTo}, cmds(cv))
+		pn := cv.EditState.PathNodes[1]
+		assert.InDelta(t, 150, pn.Cp1.X, 0.01, "the middle of the arc")
+		assert.InDelta(t, 50, pn.Cp1.Y, 0.01)
+		assert.Contains(t, p.Data.ToSVG(), "A", "saved as an arc")
+
+		a := pn.Arc
+		same, ok := a.through(pn.Cp1)
+		require.True(t, ok)
+		assert.InDelta(t, 100, same.Rx, 0.01)
+		assert.Equal(t, a.Large, same.Large)
+		assert.Equal(t, a.Sweep, same.Sweep)
+
+		flat, ok := a.through(math32.Vec2(150, 100))
+		require.True(t, ok)
+		assert.InDelta(t, 125, flat.Rx, 0.01)
+		assert.Equal(t, ppath.SmallArc, flat.Large)
+		assert.Equal(t, a.Sweep, flat.Sweep)
+		assert.InDelta(t, 100, flat.mid().Y, 0.01, "through the point")
+
+		big, ok := a.through(math32.Vec2(150, -50))
+		require.True(t, ok)
+		assert.InDelta(t, 125, big.Rx, 0.01)
+		assert.Equal(t, ppath.LargeArc, big.Large, "past the center: the large arc")
+		assert.InDelta(t, -50, big.mid().Y, 0.01)
+
+		under, ok := a.through(math32.Vec2(150, 200))
+		require.True(t, ok)
+		assert.NotEqual(t, a.Sweep, under.Sweep, "on the other side")
+		assert.InDelta(t, 200, under.mid().Y, 0.01)
+
+		_, ok = a.through(math32.Vec2(150, 150))
+		assert.False(t, ok, "on a line")
+
+		mid = pn.TCp1.ToPoint()
+		assert.True(t, svg.ContainsPoint(p, pn.TCp1, 2), "hit on the arc")
+		ctr := pn.TStart.Add(pn.TEnd).MulScalar(0.5)
+		assert.False(t, svg.ContainsPoint(p, ctr, 2), "not inside: not filled")
+		pie := node(t, cv, "path902").(*svg.Path)
+		assert.True(t, svg.ContainsPoint(pie, pie.BBox.Center(), 0), "a filled arc")
+		assert.Greater(t, pie.BBox.Size().X, float32(90), "the bounding box of the arc")
+	}, func(cv *Canvas) {
+		// a rotated ellipse keeps its proportions and rotation
+		editPath(t, cv, "path903")
+		pn := cv.EditState.PathNodes[1]
+		require.Equal(t, SpArcTo, pn.Cmd)
+		e, ok := pn.Arc.through(pn.Cp1.Add(math32.Vec2(0, 10)))
+		require.True(t, ok)
+		assert.InDelta(t, pn.Arc.Rx/pn.Arc.Ry, e.Rx/e.Ry, 0.01)
+		assert.InDelta(t, pn.Arc.Phi, e.Phi, 0.001)
+		pt := pn.Cp1.Add(math32.Vec2(0, 10))
+		ctr, rx, ry, _, _ := e.center()
+		sin, cos := math32.Sincos(-e.Phi)
+		d := pt.Sub(ctr)
+		d = math32.Vec2(cos*d.X-sin*d.Y, sin*d.X+cos*d.Y)
+		assert.InDelta(t, 1, (d.X*d.X)/(rx*rx)+(d.Y*d.Y)/(ry*ry), 0.01, "through the point")
+
+		editPath(t, cv, "path901")
+		cv.EditState.NodeSelectAction(1, events.SelectOne)
+		cv.SVG.UpdateView()
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, mid, mid.Add(image.Pt(0, 40)))
+	}), func(cv *Canvas) {
+		pn := cv.EditState.PathNodes[1]
+		assert.Equal(t, SpArcTo, pn.Cmd)
+		assert.InDelta(t, float32(mid.Y+40), pn.TCp1.Y, 3, "bent through the drop")
+		assert.InDelta(t, 250, pn.End.X, 0.01, "the ends stay")
+		assert.Equal(t, "CtrlMove", cv.Undo())
+
+		editPath(t, cv, "path901")
+		cv.EditState.NodeSelectAction(0, events.SelectOne)
+		cv.InsertLineNode() // after the first: splits the arc
+		cv.SVG.UpdateView()
+		require.Equal(t, []Sprites{SpMoveTo, SpArcTo, SpArcTo}, cmds(cv))
+		pns := cv.EditState.PathNodes
+		assert.InDelta(t, 150, pns[1].End.X, 0.01, "at its middle")
+		assert.InDelta(t, 50, pns[1].End.Y, 0.01)
+		assert.InDelta(t, 100, pns[1].Arc.Rx, 0.01, "the same circle")
+		assert.InDelta(t, 100, pns[2].Arc.Rx, 0.01)
+
+		cv.EditState.NodeSelectAction(2, events.SelectOne)
+		cv.NodeReplaceCubic()
+		cv.SVG.UpdateView()
+		cs := cmds(cv)
+		assert.Equal(t, []Sprites{SpMoveTo, SpArcTo}, cs[:2])
+		assert.Equal(t, SpCubeTo, cs[len(cs)-1], "curves of the same shape")
+		last := cv.EditState.PathNodes[len(cs)-1]
+		assert.InDelta(t, 250, last.End.X, 0.01)
+		assert.InDelta(t, 150, last.End.Y, 0.01)
+	})
+}

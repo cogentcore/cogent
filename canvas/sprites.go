@@ -76,6 +76,9 @@ const (
 	SpQuad1
 	SpCube1
 	SpCube2
+
+	// SpArc1 is the handle of an arc segment, at its middle, which bends it.
+	SpArc1
 )
 
 // SpriteName returns the unique name of the sprite based
