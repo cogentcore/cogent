@@ -236,7 +236,7 @@ func TestZoom(t *testing.T) {
 		sc = cv.SSVG().Scale
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		sysEvents(b).MouseMove(pt)
-		sysEvents(b).Scroll(pt, math32.Vec2(0, -10))
+		sysEvents(b).Scroll(pt, math32.Vec2(0, -10), 0)
 	}), func(cv *Canvas) {
 		assert.NotEqual(t, sc, cv.SSVG().Scale, "zoomed")
 		core.ButtonByText(cv.Scene, "Zoom page").Send(events.Click)

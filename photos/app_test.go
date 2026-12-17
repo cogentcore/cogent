@@ -335,7 +335,7 @@ func TestYearToggle(t *testing.T) {
 		bb := a.tags.ListGrid.Geom.ContentBBox
 		b.AsyncUnlock()
 		for range 4 { // scrolled down
-			b.Scene.RenderWindow().SystemWindow.Events().Scroll(bb.Min.Add(bb.Size().Div(2)), math32.Vec2(0, 30))
+			b.Scene.RenderWindow().SystemWindow.Events().Scroll(bb.Min.Add(bb.Size().Div(2)), math32.Vec2(0, 30), 0)
 			time.Sleep(100 * time.Millisecond)
 		}
 		// until its branch, down in the tree, is shown in full (the scroll
