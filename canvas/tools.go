@@ -32,18 +32,23 @@ const (
 	// PickerTool picks the fill or stroke of an item, which it applies as
 	// a fill or stroke to others (see [Canvas.PickPaint]).
 	PickerTool
+
+	// GradientTool edits the gradients of the selection with handles on
+	// them: their axes, radii and stops (see [SVG.GradientPress]).
+	GradientTool
 )
 
 // ToolDoesBasicSelect returns true if tool should do select for clicks
 func ToolDoesBasicSelect(tl Tools) bool {
-	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool && tl != PickerTool
+	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool && tl != PickerTool && tl != GradientTool
 }
 
 // toolKeepsSelection returns whether the given tool keeps the selection
 // when another tool is chosen, and whether choosing it keeps the selection:
-// the select tools, and the color picker, which applies to the selection.
+// the select tools, the color picker, which applies to the selection, and
+// the gradient tool, which edits the gradients of the selection.
 func toolKeepsSelection(tl Tools) bool {
-	return tl == SelectTool || tl == SelBoxTool || tl == PickerTool
+	return tl == SelectTool || tl == SelBoxTool || tl == PickerTool || tl == GradientTool
 }
 
 // ToolDrawsByDrag returns whether the given tool draws a new element by
@@ -55,13 +60,14 @@ func ToolDrawsByDrag(tl Tools) bool {
 
 // ToolHelpMap contains a set of help strings for different tools.
 var ToolHelpMap = map[Tools]string{
-	SelectTool:  "Click to select items: keep clicking to go deeper",
-	SelBoxTool:  "Drag a box to select elements within",
-	NodeTool:    "Click to select a path to edit <b>Alt</b> = only move node, not control points, <b>Ctrl</b> = constrain to axis with smallest delta",
-	RectTool:    "Drag to add a new rectangle <b>Ctrl</b> = square",
-	EllipseTool: "Drag to add a new ellipse <b>Ctrl</b> = circle",
-	PickerTool:  "Click to pick the fill or stroke of an item (its stroke if you click on it): <b>Alt</b>+click applies it as a fill, <b>Shift</b>+click as a stroke, to the selection if within it",
-	BezierTool:  "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines; click the first point to close (<b>Alt</b> = by a curve), <b>Enter</b> or click the last point when done, <b>Esc</b> to erase",
+	SelectTool:   "Click to select items: keep clicking to go deeper",
+	SelBoxTool:   "Drag a box to select elements within",
+	NodeTool:     "Click to select a path to edit <b>Alt</b> = only move node, not control points, <b>Ctrl</b> = constrain to axis with smallest delta",
+	RectTool:     "Drag to add a new rectangle <b>Ctrl</b> = square",
+	EllipseTool:  "Drag to add a new ellipse <b>Ctrl</b> = circle",
+	PickerTool:   "Click to pick the fill or stroke of an item (its stroke if you click on it): <b>Alt</b>+click applies it as a fill, <b>Shift</b>+click as a stroke, to the selection if within it",
+	GradientTool: "Drag across an item to give it a gradient (<b>Shift</b> = its stroke, <b>Ctrl</b> = angles in 15° steps); drag the handles of the selection to move its axis, radii and stops; click a stop to edit its color in the Paint panel (<b>Alt</b>+click applies the color picked with the picker); double-click the line to add a stop, <b>Delete</b> deletes the selected one",
+	BezierTool:   "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines; click the first point to close (<b>Alt</b> = by a curve), <b>Enter</b> or click the last point when done, <b>Esc</b> to erase",
 }
 
 // SetTool sets the current active tool
@@ -84,6 +90,7 @@ func (cv *Canvas) SetTool(tl Tools) {
 		es.ResetSelectedNodes()
 	}
 	cv.EditState.Tool = tl
+	cv.gradStop = nil
 	cv.SetStatus(" " + ToolHelpMap[tl])
 	cv.tools.Restyle()
 	cv.tools.Restyle() // needs 2 for some reason
@@ -182,6 +189,17 @@ func (cv *Canvas) MakeTools(p *tree.Plan) {
 		w.Styler(func(s *styles.Style) {
 			s.IconSize.Set(units.Em(1.3))
 			s.SetState(cv.EditState.Tool == PickerTool, states.Selected)
+		})
+	})
+	tree.Add(p, func(w *core.Button) {
+		w.SetIcon(icons.Gradient).SetShortcut("G")
+		w.SetTooltip("Edit the gradients of the selection: drag across an item for a new one (Shift: its stroke), drag the handles to move the axis, radii and stops, click a stop to set its color, double-click the line to add one")
+		w.OnClick(func(e events.Event) {
+			cv.SetTool(GradientTool)
+		})
+		w.Styler(func(s *styles.Style) {
+			s.IconSize.Set(units.Em(1.3))
+			s.SetState(cv.EditState.Tool == GradientTool, states.Selected)
 		})
 	})
 }

@@ -51,6 +51,9 @@ type SVG struct {
 	// dragItems are the items being dragged out of the window
 	// (see [SVG.dragOut]), which are deleted when moved.
 	dragItems []svg.Node
+
+	// gradDrag is the current drag of the gradient tool.
+	gradDrag *gradDrag
 }
 
 func (sv *SVG) Init() {
@@ -96,6 +99,12 @@ func (sv *SVG) Init() {
 		case "t", "T":
 			sv.Canvas.SetTool(TextTool)
 			e.SetHandled()
+		case "g", "G":
+			sv.Canvas.SetTool(GradientTool)
+			e.SetHandled()
+		case "i", "I":
+			sv.Canvas.SetTool(PickerTool)
+			e.SetHandled()
 		case "Alt+ReturnEnter":
 			e.SetHandled()
 			if es.Tool == BezierTool {
@@ -140,6 +149,7 @@ func (sv *SVG) Init() {
 			e.SetHandled()
 			if es.Tool == BezierTool {
 				sv.NodeDeleteLast()
+			} else if es.Tool == GradientTool && sv.GradientDeleteStop() {
 			} else {
 				sv.Canvas.DeleteSelected()
 			}
@@ -170,6 +180,9 @@ func (sv *SVG) Init() {
 
 		es.SelectNoDrag = false
 		switch {
+		case es.Tool == GradientTool:
+			sv.GradientPress(e)
+			e.SetHandled()
 		case es.Tool == PickerTool: // never changes the selection
 			switch {
 			case e.HasAnyModifier(key.Alt):
@@ -268,6 +281,11 @@ func (sv *SVG) Init() {
 			es.DrawPos = e.Pos()
 			return
 		}
+		if es.Tool == GradientTool {
+			sv.GradientRelease(e)
+			e.SetHandled()
+			return
+		}
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		sob := es.MouseDownSel
 		if es.SelectNoDrag && isSelTool { // do select on up to allow for drag of selected item on down
@@ -296,6 +314,11 @@ func (sv *SVG) Init() {
 		es := sv.EditState()
 		if es.Tool == PickerTool { // nothing is moved or drawn
 			e.SetHandled()
+			return
+		}
+		if es.Tool == GradientTool {
+			e.SetHandled()
+			sv.GradientDragMove(e)
 			return
 		}
 		if es.Tool == BezierTool {
@@ -355,6 +378,11 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.SlideStop, func(e events.Event) {
 		es := sv.EditState()
+		if es.Tool == GradientTool { // a release after a slide (or MouseUp)
+			e.SetHandled()
+			sv.GradientRelease(e)
+			return
+		}
 		sob, _ := sv.selectContainsPoint(e.Pos(), false, true, e.SelectMode() != events.SelectOne) // not leavesonly, yes exclude existing sels
 
 		if es.InAction() {
@@ -384,6 +412,11 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.DoubleClick, func(e events.Event) {
 		es := sv.EditState()
+		if es.Tool == GradientTool {
+			e.SetHandled()
+			sv.GradientAddStop(e.Pos())
+			return
+		}
 		isSelTool := (es.Tool == SelectTool) || ToolDoesBasicSelect(es.Tool)
 		if !isSelTool {
 			return

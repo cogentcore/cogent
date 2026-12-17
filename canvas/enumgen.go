@@ -172,6 +172,49 @@ func (i *BBoxPoints) UnmarshalText(text []byte) error {
 	return enums.UnmarshalText(i, text, "BBoxPoints")
 }
 
+var _GradHandlesValues = []GradHandles{0, 1, 2, 3, 4, 5, 6}
+
+// GradHandlesN is the highest valid value for type GradHandles, plus one.
+const GradHandlesN GradHandles = 7
+
+var _GradHandlesValueMap = map[string]GradHandles{`start`: 0, `end`: 1, `center`: 2, `radiusx`: 3, `radiusy`: 4, `focal`: 5, `stop`: 6}
+
+var _GradHandlesDescMap = map[GradHandles]string{0: `GradStart is the start of the axis of a linear gradient, where its first stop is.`, 1: `GradEnd is the end of the axis of a linear gradient, where its last stop is.`, 2: `GradCenter is the center of a radial gradient, where its first stop is. Dragging it moves the whole gradient, and with Shift only its focus.`, 3: `GradRadiusX is the end of the horizontal radius of a radial gradient, where its last stop is.`, 4: `GradRadiusY is the end of the vertical radius of a radial gradient.`, 5: `GradFocal is the focus of a radial gradient, when it is not its center.`, 6: `GradStop is a stop between the ends of a gradient.`}
+
+var _GradHandlesMap = map[GradHandles]string{0: `start`, 1: `end`, 2: `center`, 3: `radiusx`, 4: `radiusy`, 5: `focal`, 6: `stop`}
+
+// String returns the string representation of this GradHandles value.
+func (i GradHandles) String() string { return enums.String(i, _GradHandlesMap) }
+
+// SetString sets the GradHandles value from its string representation,
+// and returns an error if the string is invalid.
+func (i *GradHandles) SetString(s string) error {
+	return enums.SetString(i, s, _GradHandlesValueMap, "GradHandles")
+}
+
+// Int64 returns the GradHandles value as an int64.
+func (i GradHandles) Int64() int64 { return int64(i) }
+
+// SetInt64 sets the GradHandles value from an int64.
+func (i *GradHandles) SetInt64(in int64) { *i = GradHandles(in) }
+
+// Desc returns the description of the GradHandles value.
+func (i GradHandles) Desc() string { return enums.Desc(i, _GradHandlesDescMap) }
+
+// GradHandlesValues returns all possible values for the type GradHandles.
+func GradHandlesValues() []GradHandles { return _GradHandlesValues }
+
+// Values returns all possible values for the type GradHandles.
+func (i GradHandles) Values() []enums.Enum { return enums.Values(_GradHandlesValues) }
+
+// MarshalText implements the [encoding.TextMarshaler] interface.
+func (i GradHandles) MarshalText() ([]byte, error) { return []byte(i.String()), nil }
+
+// UnmarshalText implements the [encoding.TextUnmarshaler] interface.
+func (i *GradHandles) UnmarshalText(text []byte) error {
+	return enums.UnmarshalText(i, text, "GradHandles")
+}
+
 var _MarkerColorsValues = []MarkerColors{0, 1, 2}
 
 // MarkerColorsN is the highest valid value for type MarkerColors, plus one.
@@ -301,16 +344,16 @@ func (i *StandardSizes) UnmarshalText(text []byte) error {
 	return enums.UnmarshalText(i, text, "StandardSizes")
 }
 
-var _SpritesValues = []Sprites{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26}
+var _SpritesValues = []Sprites{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}
 
 // SpritesN is the highest valid value for type Sprites, plus one.
-const SpritesN Sprites = 27
+const SpritesN Sprites = 28
 
-var _SpritesValueMap = map[string]Sprites{`none`: 0, `reshape-b-box`: 1, `sel-b-box`: 2, `node-point`: 3, `node-ctrl`: 4, `rubber-band`: 5, `align-match`: 6, `line-add`: 7, `up-l`: 8, `up-c`: 9, `up-r`: 10, `dn-l`: 11, `dn-c`: 12, `dn-r`: 13, `lf-m`: 14, `rt-m`: 15, `move-to`: 16, `line-to`: 17, `cube-to`: 18, `quad-to`: 19, `arc-to`: 20, `close`: 21, `start`: 22, `end`: 23, `quad1`: 24, `cube1`: 25, `cube2`: 26}
+var _SpritesValueMap = map[string]Sprites{`none`: 0, `reshape-b-box`: 1, `sel-b-box`: 2, `node-point`: 3, `node-ctrl`: 4, `rubber-band`: 5, `align-match`: 6, `line-add`: 7, `gradient`: 8, `up-l`: 9, `up-c`: 10, `up-r`: 11, `dn-l`: 12, `dn-c`: 13, `dn-r`: 14, `lf-m`: 15, `rt-m`: 16, `move-to`: 17, `line-to`: 18, `cube-to`: 19, `quad-to`: 20, `arc-to`: 21, `close`: 22, `start`: 23, `end`: 24, `quad1`: 25, `cube1`: 26, `cube2`: 27}
 
-var _SpritesDescMap = map[Sprites]string{0: `SpNone is used for subtypes`, 1: `SpReshapeBBox is a reshape bbox -- the overall active selection BBox for active manipulation`, 2: `SpSelBBox is a selection bounding box -- display only`, 3: `SpNodePoint is a main coordinate point for path node`, 4: `SpNodeCtrl is a control coordinate point for path node`, 5: `SpRubberBand is the draggable selection box`, 6: `SpAlignMatch is an alignment match (n of these),`, 7: `SpLineAdd is preview of new line to add`, 8: `Sprite bounding boxes are set as a &#34;bbox&#34; property on sprites`, 9: ``, 10: ``, 11: ``, 12: ``, 13: ``, 14: ``, 15: ``, 16: `Node points`, 17: ``, 18: ``, 19: ``, 20: ``, 21: ``, 22: ``, 23: ``, 24: ``, 25: ``, 26: ``}
+var _SpritesDescMap = map[Sprites]string{0: `SpNone is used for subtypes`, 1: `SpReshapeBBox is a reshape bbox -- the overall active selection BBox for active manipulation`, 2: `SpSelBBox is a selection bounding box -- display only`, 3: `SpNodePoint is a main coordinate point for path node`, 4: `SpNodeCtrl is a control coordinate point for path node`, 5: `SpRubberBand is the draggable selection box`, 6: `SpAlignMatch is an alignment match (n of these),`, 7: `SpLineAdd is preview of new line to add`, 8: `SpGradient shows the handles of the gradients of the selection, for the gradient tool.`, 9: `Sprite bounding boxes are set as a &#34;bbox&#34; property on sprites`, 10: ``, 11: ``, 12: ``, 13: ``, 14: ``, 15: ``, 16: ``, 17: `Node points`, 18: ``, 19: ``, 20: ``, 21: ``, 22: ``, 23: ``, 24: ``, 25: ``, 26: ``, 27: ``}
 
-var _SpritesMap = map[Sprites]string{0: `none`, 1: `reshape-b-box`, 2: `sel-b-box`, 3: `node-point`, 4: `node-ctrl`, 5: `rubber-band`, 6: `align-match`, 7: `line-add`, 8: `up-l`, 9: `up-c`, 10: `up-r`, 11: `dn-l`, 12: `dn-c`, 13: `dn-r`, 14: `lf-m`, 15: `rt-m`, 16: `move-to`, 17: `line-to`, 18: `cube-to`, 19: `quad-to`, 20: `arc-to`, 21: `close`, 22: `start`, 23: `end`, 24: `quad1`, 25: `cube1`, 26: `cube2`}
+var _SpritesMap = map[Sprites]string{0: `none`, 1: `reshape-b-box`, 2: `sel-b-box`, 3: `node-point`, 4: `node-ctrl`, 5: `rubber-band`, 6: `align-match`, 7: `line-add`, 8: `gradient`, 9: `up-l`, 10: `up-c`, 11: `up-r`, 12: `dn-l`, 13: `dn-c`, 14: `dn-r`, 15: `lf-m`, 16: `rt-m`, 17: `move-to`, 18: `line-to`, 19: `cube-to`, 20: `quad-to`, 21: `arc-to`, 22: `close`, 23: `start`, 24: `end`, 25: `quad1`, 26: `cube1`, 27: `cube2`}
 
 // String returns the string representation of this Sprites value.
 func (i Sprites) String() string { return enums.String(i, _SpritesMap) }
@@ -342,16 +385,16 @@ func (i Sprites) MarshalText() ([]byte, error) { return []byte(i.String()), nil 
 // UnmarshalText implements the [encoding.TextUnmarshaler] interface.
 func (i *Sprites) UnmarshalText(text []byte) error { return enums.UnmarshalText(i, text, "Sprites") }
 
-var _ToolsValues = []Tools{0, 1, 2, 3, 4, 5, 6, 7}
+var _ToolsValues = []Tools{0, 1, 2, 3, 4, 5, 6, 7, 8}
 
 // ToolsN is the highest valid value for type Tools, plus one.
-const ToolsN Tools = 8
+const ToolsN Tools = 9
 
-var _ToolsValueMap = map[string]Tools{`SelectTool`: 0, `SelBoxTool`: 1, `NodeTool`: 2, `RectTool`: 3, `EllipseTool`: 4, `BezierTool`: 5, `TextTool`: 6, `PickerTool`: 7}
+var _ToolsValueMap = map[string]Tools{`SelectTool`: 0, `SelBoxTool`: 1, `NodeTool`: 2, `RectTool`: 3, `EllipseTool`: 4, `BezierTool`: 5, `TextTool`: 6, `PickerTool`: 7, `GradientTool`: 8}
 
-var _ToolsDescMap = map[Tools]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: `PickerTool picks the fill or stroke of an item, which it applies as a fill or stroke to others (see [Canvas.PickPaint]).`}
+var _ToolsDescMap = map[Tools]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: `PickerTool picks the fill or stroke of an item, which it applies as a fill or stroke to others (see [Canvas.PickPaint]).`, 8: `GradientTool edits the gradients of the selection with handles on them: their axes, radii and stops (see [SVG.GradientPress]).`}
 
-var _ToolsMap = map[Tools]string{0: `SelectTool`, 1: `SelBoxTool`, 2: `NodeTool`, 3: `RectTool`, 4: `EllipseTool`, 5: `BezierTool`, 6: `TextTool`, 7: `PickerTool`}
+var _ToolsMap = map[Tools]string{0: `SelectTool`, 1: `SelBoxTool`, 2: `NodeTool`, 3: `RectTool`, 4: `EllipseTool`, 5: `BezierTool`, 6: `TextTool`, 7: `PickerTool`, 8: `GradientTool`}
 
 // String returns the string representation of this Tools value.
 func (i Tools) String() string { return enums.String(i, _ToolsMap) }

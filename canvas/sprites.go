@@ -47,6 +47,10 @@ const (
 	// SpLineAdd is preview of new line to add
 	SpLineAdd
 
+	// SpGradient shows the handles of the gradients of the selection,
+	// for the gradient tool.
+	SpGradient
+
 	// below are subtypes:
 
 	// Sprite bounding boxes are set as a "bbox" property on sprites
@@ -170,6 +174,8 @@ func (sv *SVG) Sprite(typ, subtyp Sprites, idx int, trgsz image.Point, init func
 		sp.Draw = sv.DrawAlignMatch(sp, trgsz)
 	case SpLineAdd:
 		sp.Draw = sv.DrawLineAdd(sp, trgsz)
+	case SpGradient:
+		sp.Draw = sv.DrawGradHandles(sp)
 	}
 	if init != nil {
 		init(sp)

@@ -151,13 +151,18 @@ func (sv *SVG) UpdateSelect() {
 	es := sv.EditState()
 	sv.Canvas.UpdateTabs()
 	sv.Canvas.UpdateModalToolbar()
-	if es.Tool == NodeTool {
+	switch es.Tool {
+	case NodeTool:
 		sv.UpdateNodeSprites()
 		sv.RemoveSelSprites()
-	} else {
+	case GradientTool: // the handles of the gradients, not of the selection
+		sv.RemoveNodeSprites()
+		sv.RemoveSelSprites()
+	default:
 		sv.RemoveNodeSprites()
 		sv.UpdateSelSprites()
 	}
+	sv.UpdateGradSprite()
 	sv.Canvas.ReportSelection()
 	sv.NeedsRender()
 }
@@ -247,7 +252,7 @@ func (sv *SVG) UpdateSelSprites() {
 	sv.NeedsRender()
 	es := sv.EditState()
 	es.UpdateSelectBBox()
-	if !es.HasSelected() {
+	if !es.HasSelected() || es.Tool == GradientTool { // which shows the handles of gradients instead
 		sv.RemoveSelSprites()
 		return
 	}

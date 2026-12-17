@@ -15,6 +15,7 @@ import (
 	"cogentcore.org/core/colors/gradient"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/units"
 	"cogentcore.org/core/svg"
@@ -56,6 +57,10 @@ type PaintSetter struct {
 	dashes *core.Chooser
 
 	strokeGrads, fillGrads *core.Table
+
+	// strokeStop and fillStop are the colors of the stop of a gradient of
+	// the stroke or fill that the gradient tool selected.
+	strokeStop, fillStop color.Color
 }
 
 func (pv *PaintSetter) Init() {
@@ -270,20 +275,26 @@ func (pv *PaintSetter) Init() {
 			})
 		})
 
-		tree.AddChild(w, func(w *core.Table) {
-			pv.strokeGrads = w
-			w.SetSlice(&pv.Canvas.EditState.Gradients)
-			w.OnSelect(func(e events.Event) {
-				pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
-				pv.SetStroke(pv.StrokeType, pv.StrokeType, pv.StrokeStops)
+		tree.AddChild(w, func(w *core.Frame) {
+			w.Styler(func(s *styles.Style) {
+				s.Direction = styles.Column
 			})
-			w.OnChange(func(e events.Event) {
-				pv.Canvas.UpdateGradients()
-				if w.SelectedIndex >= 0 {
+			pv.makeStopColor(w, "stroke")
+			tree.AddChild(w, func(w *core.Table) {
+				pv.strokeGrads = w
+				w.SetSlice(&pv.Canvas.EditState.Gradients)
+				w.OnSelect(func(e events.Event) {
 					pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
 					pv.SetStroke(pv.StrokeType, pv.StrokeType, pv.StrokeStops)
-				}
-				w.Update()
+				})
+				w.OnChange(func(e events.Event) {
+					pv.Canvas.UpdateGradients()
+					if w.SelectedIndex >= 0 {
+						pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
+						pv.SetStroke(pv.StrokeType, pv.StrokeType, pv.StrokeStops)
+					}
+					w.Update()
+				})
 			})
 		})
 	})
@@ -352,20 +363,26 @@ func (pv *PaintSetter) Init() {
 			})
 		})
 
-		tree.AddChild(w, func(w *core.Table) {
-			pv.fillGrads = w
-			w.SetSlice(&pv.Canvas.EditState.Gradients)
-			w.OnSelect(func(e events.Event) {
-				pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
-				pv.SetFill(pv.FillType, pv.FillType, pv.FillStops)
+		tree.AddChild(w, func(w *core.Frame) {
+			w.Styler(func(s *styles.Style) {
+				s.Direction = styles.Column
 			})
-			w.OnChange(func(e events.Event) {
-				pv.Canvas.UpdateGradients()
-				if w.SelectedIndex >= 0 {
+			pv.makeStopColor(w, "fill")
+			tree.AddChild(w, func(w *core.Table) {
+				pv.fillGrads = w
+				w.SetSlice(&pv.Canvas.EditState.Gradients)
+				w.OnSelect(func(e events.Event) {
 					pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
 					pv.SetFill(pv.FillType, pv.FillType, pv.FillStops)
-				}
-				w.Update()
+				})
+				w.OnChange(func(e events.Event) {
+					pv.Canvas.UpdateGradients()
+					if w.SelectedIndex >= 0 {
+						pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
+						pv.SetFill(pv.FillType, pv.FillType, pv.FillStops)
+					}
+					w.Update()
+				})
 			})
 		})
 
@@ -842,3 +859,57 @@ const (
 	PaintRadial
 	PaintInherit
 )
+
+// makeStopColor adds a color picker for the color of the stop of a gradient
+// of the given property (fill or stroke) that the gradient tool selected,
+// shown only while one is.
+func (pv *PaintSetter) makeStopColor(p *core.Frame, prop string) {
+	clr := &pv.fillStop
+	if prop == "stroke" {
+		clr = &pv.strokeStop
+	}
+	tree.AddChildAt(p, prop+"-stop", func(w *core.Frame) {
+		w.Styler(func(s *styles.Style) {
+			s.Direction = styles.Column
+			gs := pv.Canvas.gradStop
+			if gs == nil || gs.prop != prop || pv.Canvas.EditState.Tool != GradientTool {
+				s.Display = styles.DisplayNone
+			}
+		})
+		tree.AddChild(w, func(w *core.Text) {
+			w.Updater(func() {
+				if gs := pv.Canvas.gradStop; gs != nil {
+					w.SetText(fmt.Sprintf("<b>Stop %d</b> of the selected gradient:", gs.index+1))
+				}
+			})
+		})
+		tree.AddChild(w, func(w *core.ColorPicker) {
+			w.HandleValueOnInput()
+			w.Updater(func() {
+				if *clr != nil {
+					w.SetColor(*clr)
+				}
+			})
+			w.OnInput(func(e events.Event) {
+				*clr = w.Color
+				pv.Canvas.SetGradStopColor(w.Color, false)
+			})
+			w.OnChange(func(e events.Event) {
+				*clr = w.Color
+				pv.Canvas.SetGradStopColor(w.Color, true)
+			})
+		})
+	})
+}
+
+// takeStop shows the color of the given stop of a gradient of the given
+// property (fill or stroke), which the gradient tool selected, to edit it.
+func (pv *PaintSetter) takeStop(prop string, st *gradient.Stop) {
+	c := colors.WithA(colors.AsRGBA(st.Color), uint8(math32.Round(255*st.Opacity*float32(colors.AsRGBA(st.Color).A)/255)))
+	if prop == "stroke" {
+		pv.strokeStop = c
+	} else {
+		pv.fillStop = c
+	}
+	pv.Update()
+}

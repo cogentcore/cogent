@@ -66,6 +66,13 @@ type Canvas struct {
 	// applies (see [Canvas.PickPaint]).
 	picked *PickedPaint
 
+	// gradStop is the stop of a gradient that the gradient tool selected.
+	gradStop *gradStopSel
+
+	// gradStopInput is whether the color of the selected stop is being
+	// changed by a series of inputs, for which one undo state was saved.
+	gradStopInput bool
+
 	// selectReport is the report of the selection that the status bar
 	// shows last (see [Canvas.ReportSelection]).
 	selectReport string
