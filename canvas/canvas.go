@@ -415,6 +415,9 @@ func (cv *Canvas) ExportPNG(width, height float32) error { //types:add
 	fext := filepath.Ext(string(cv.Filename))
 	onm := strings.TrimSuffix(string(cv.Filename), fext) + ".png"
 	err := cv.SSVG().SaveImageSize(onm, width, height)
+	if err == nil {
+		downloadOnWeb(onm)
+	}
 	return err
 }
 
@@ -437,7 +440,33 @@ func (cv *Canvas) ExportPDF(dpi float32, inkscape bool) error { //types:add
 	sz.X = ctx.ToDots(sv.PhysicalWidth.Value, sv.PhysicalWidth.Unit)
 	sz.Y = ctx.ToDots(sv.PhysicalHeight.Value, sv.PhysicalHeight.Unit)
 	nsv := sv.CloneSVG(sz)
-	return nsv.SavePDF(onm)
+	err := nsv.SavePDF(onm)
+	if err == nil {
+		downloadOnWeb(onm)
+	}
+	return err
+}
+
+// Download saves the drawing and downloads it from the browser to the
+// device (on the web, where files are saved in the browser).
+func (cv *Canvas) Download() error { //types:add
+	if cv.Filename == "" {
+		cv.Filename = "drawing.svg"
+	}
+	if err := cv.SaveDrawingAs(cv.Filename); err != nil {
+		return err
+	}
+	downloadOnWeb(string(cv.Filename))
+	return nil
+}
+
+// downloadOnWeb downloads the given file from the browser to the device,
+// on the web, where files are saved in the browser.
+func downloadOnWeb(path string) {
+	if core.TheApp.Platform() != system.Web {
+		return
+	}
+	core.TheApp.OpenURL(fsx.FileURL(path))
 }
 
 func (cv *Canvas) ExportPDFInkscape(dpi float32) error {
@@ -547,6 +576,13 @@ func (cv *Canvas) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(cv.SaveDrawingAs).SetText("Save as").SetIcon(icons.SaveAs)
 	})
+
+	if core.TheApp.Platform() == system.Web {
+		tree.Add(p, func(w *core.FuncButton) {
+			w.SetFunc(cv.Download).SetIcon(icons.Download).
+				SetTooltip("Save the drawing and download it to your device")
+		})
+	}
 
 	tree.Add(p, func(w *core.Button) {
 		w.SetText("Export").SetIcon(icons.ExportNotes).SetMenu(func(m *core.Scene, pos image.Point) {
