@@ -170,6 +170,16 @@ func (sv *SVG) Init() {
 
 		es.SelectNoDrag = false
 		switch {
+		case es.Tool == PickerTool: // never changes the selection
+			switch {
+			case e.HasAnyModifier(key.Alt):
+				sv.Canvas.ApplyPicked("fill", e.Pos())
+			case e.HasAnyModifier(key.Shift):
+				sv.Canvas.ApplyPicked("stroke", e.Pos())
+			default:
+				sv.Canvas.PickPaint(e.Pos())
+			}
+			e.SetHandled()
 		case es.Tool == BezierTool:
 			pt := sv.DrawPoint(e)
 			newPt := false
@@ -241,6 +251,9 @@ func (sv *SVG) Init() {
 	sv.On(events.MouseMove, func(e events.Event) {
 		sv.Styles.Cursor = cursors.Arrow // default
 		es := sv.EditState()
+		if es.Tool == PickerTool {
+			sv.Styles.Cursor = cursors.Crosshair
+		}
 		if es.Tool == BezierTool {
 			sv.DrawPoint(e)
 			sv.UpdateLineAddSprite()
@@ -281,6 +294,10 @@ func (sv *SVG) Init() {
 	})
 	sv.On(events.SlideMove, func(e events.Event) {
 		es := sv.EditState()
+		if es.Tool == PickerTool { // nothing is moved or drawn
+			e.SetHandled()
+			return
+		}
 		if es.Tool == BezierTool {
 			e.SetHandled()
 			sv.DrawPoint(e)

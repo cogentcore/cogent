@@ -342,16 +342,16 @@ func (i Sprites) MarshalText() ([]byte, error) { return []byte(i.String()), nil 
 // UnmarshalText implements the [encoding.TextUnmarshaler] interface.
 func (i *Sprites) UnmarshalText(text []byte) error { return enums.UnmarshalText(i, text, "Sprites") }
 
-var _ToolsValues = []Tools{0, 1, 2, 3, 4, 5, 6}
+var _ToolsValues = []Tools{0, 1, 2, 3, 4, 5, 6, 7}
 
 // ToolsN is the highest valid value for type Tools, plus one.
-const ToolsN Tools = 7
+const ToolsN Tools = 8
 
-var _ToolsValueMap = map[string]Tools{`SelectTool`: 0, `SelBoxTool`: 1, `NodeTool`: 2, `RectTool`: 3, `EllipseTool`: 4, `BezierTool`: 5, `TextTool`: 6}
+var _ToolsValueMap = map[string]Tools{`SelectTool`: 0, `SelBoxTool`: 1, `NodeTool`: 2, `RectTool`: 3, `EllipseTool`: 4, `BezierTool`: 5, `TextTool`: 6, `PickerTool`: 7}
 
-var _ToolsDescMap = map[Tools]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``}
+var _ToolsDescMap = map[Tools]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: `PickerTool picks the fill or stroke of an item, which it applies as a fill or stroke to others (see [Canvas.PickPaint]).`}
 
-var _ToolsMap = map[Tools]string{0: `SelectTool`, 1: `SelBoxTool`, 2: `NodeTool`, 3: `RectTool`, 4: `EllipseTool`, 5: `BezierTool`, 6: `TextTool`}
+var _ToolsMap = map[Tools]string{0: `SelectTool`, 1: `SelBoxTool`, 2: `NodeTool`, 3: `RectTool`, 4: `EllipseTool`, 5: `BezierTool`, 6: `TextTool`, 7: `PickerTool`}
 
 // String returns the string representation of this Tools value.
 func (i Tools) String() string { return enums.String(i, _ToolsMap) }

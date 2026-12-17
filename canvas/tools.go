@@ -28,11 +28,22 @@ const (
 	EllipseTool
 	BezierTool
 	TextTool
+
+	// PickerTool picks the fill or stroke of an item, which it applies as
+	// a fill or stroke to others (see [Canvas.PickPaint]).
+	PickerTool
 )
 
 // ToolDoesBasicSelect returns true if tool should do select for clicks
 func ToolDoesBasicSelect(tl Tools) bool {
-	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool
+	return tl != SelectTool && tl != NodeTool && tl != SelBoxTool && tl != PickerTool
+}
+
+// toolKeepsSelection returns whether the given tool keeps the selection
+// when another tool is chosen, and whether choosing it keeps the selection:
+// the select tools, and the color picker, which applies to the selection.
+func toolKeepsSelection(tl Tools) bool {
+	return tl == SelectTool || tl == SelBoxTool || tl == PickerTool
 }
 
 // ToolDrawsByDrag returns whether the given tool draws a new element by
@@ -49,6 +60,7 @@ var ToolHelpMap = map[Tools]string{
 	NodeTool:    "Click to select a path to edit <b>Alt</b> = only move node, not control points, <b>Ctrl</b> = constrain to axis with smallest delta",
 	RectTool:    "Drag to add a new rectangle <b>Ctrl</b> = square",
 	EllipseTool: "Drag to add a new ellipse <b>Ctrl</b> = circle",
+	PickerTool:  "Click to pick the fill or stroke of an item (its stroke if you click on it): <b>Alt</b>+click applies it as a fill, <b>Shift</b>+click as a stroke, to the selection if within it",
 	BezierTool:  "Click to add points (don't drag) <b>Alt</b> = add curve nodes, otherwise lines; click the first point to close (<b>Alt</b> = by a curve), <b>Enter</b> or click the last point when done, <b>Esc</b> to erase",
 }
 
@@ -62,13 +74,12 @@ func (cv *Canvas) SetTool(tl Tools) {
 	if es.Tool == BezierTool {
 		cv.SVG.EndActivePath()
 	}
-	selTool := func(t Tools) bool { return t == SelectTool || t == SelBoxTool }
 	switch {
-	case es.Tool == NodeTool && selTool(tl): // keeps the selected object
+	case es.Tool == NodeTool && toolKeepsSelection(tl): // keeps the selected object
 		es.ResetSelectedNodes()
-	case selTool(es.Tool) && tl == NodeTool:
+	case toolKeepsSelection(es.Tool) && tl == NodeTool:
 		cv.keepFirstSelected()
-	case !selTool(es.Tool):
+	case !toolKeepsSelection(es.Tool):
 		es.ResetSelected()
 		es.ResetSelectedNodes()
 	}
@@ -160,6 +171,17 @@ func (cv *Canvas) MakeTools(p *tree.Plan) {
 		w.Styler(func(s *styles.Style) {
 			s.IconSize.Set(units.Em(1.3))
 			s.SetState(cv.EditState.Tool == TextTool, states.Selected)
+		})
+	})
+	tree.Add(p, func(w *core.Button) {
+		w.SetIcon(icons.Colorize).SetShortcut("I")
+		w.SetTooltip("Pick the fill or stroke of an item, and apply it to others: Alt+click as a fill, Shift+click as a stroke")
+		w.OnClick(func(e events.Event) {
+			cv.SetTool(PickerTool)
+		})
+		w.Styler(func(s *styles.Style) {
+			s.IconSize.Set(units.Em(1.3))
+			s.SetState(cv.EditState.Tool == PickerTool, states.Selected)
 		})
 	})
 }

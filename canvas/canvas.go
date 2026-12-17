@@ -62,6 +62,10 @@ type Canvas struct {
 	// autoSaving is whether an autosave is in progress.
 	autoSaving atomic.Bool
 
+	// picked is the paint that the color picker picked last, which it
+	// applies (see [Canvas.PickPaint]).
+	picked *PickedPaint
+
 	// selectReport is the report of the selection that the status bar
 	// shows last (see [Canvas.ReportSelection]).
 	selectReport string
