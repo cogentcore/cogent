@@ -6,6 +6,7 @@ package mail
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"cogentcore.org/core/core"
@@ -70,7 +71,15 @@ func TestAttachmentCounts(t *testing.T) {
 		Settings.ListViews.SetFlag(true, ViewAttachments)
 		a.Update()
 		assert.NotSame(t, list, a.list, "a new list with the column, when it is switched on")
-		assert.Equal(t, icons.AttachFile, a.list.HeaderIcons["Attachments"], "a paperclip in its header")
+		var head *core.Button
+		for w := range a.list.AllWidgets() {
+			if bt, ok := w.(*core.Button); ok && strings.HasPrefix(bt.Name, "head-") && strings.HasSuffix(bt.Name, "-Attachments") {
+				head = bt
+			}
+		}
+		require.NotNil(t, head, "the header of the column")
+		assert.Equal(t, icons.AttachFile, head.Icon, "a paperclip in its header")
+		assert.Empty(t, head.Text)
 	}))
 }
 

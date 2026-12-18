@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"image"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -689,7 +690,11 @@ func (a *App) initTags(w *core.TreeTable) {
 	w.SetReadOnly(true)
 	w.ReadOnlyKeyNav = true
 	w.FitWidth = true // the names in the width of the sidebar
-	w.HeaderIcons = map[string]icons.Icon{"Photos": icons.Photo}
+	w.SetHeaderFunc(func(field reflect.StructField, header *core.Button) {
+		if field.Name == "Photos" { // a narrow column, with its label in the tooltip
+			header.SetIcon(icons.Photo).SetText("")
+		}
+	})
 	w.ReadOnlyDrag = true // for moving tags into groups (see App.moveTagRows)
 	w.ContextMenus = nil
 	w.AddContextMenu(a.tagMenu)

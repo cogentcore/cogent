@@ -628,9 +628,9 @@ func newestFirst(x, y *messageRow) int {
 func (a *App) initList(w *core.TreeTable) {
 	w.SetReadOnly(true)
 	w.ReadOnlyKeyNav = true
-	w.ReadOnlyMultiSelect = true                                                                  // several selected rows are shown as selected
-	w.ShowField = a.listField                                                                     // before the items
-	w.HeaderIcons = map[string]icons.Icon{"Attachments": icons.AttachFile, "Starred": icons.Star} // narrow columns
+	w.ReadOnlyMultiSelect = true                                                                              // several selected rows are shown as selected
+	w.ShowField = a.listField                                                                                 // before the items
+	w.HeaderFunc = headerIcons(map[string]icons.Icon{"Attachments": icons.AttachFile, "Starred": icons.Star}) // narrow columns
 	w.FitWidth = a.compactList()
 	w.ContextMenus = nil // only that of the messages
 	w.AddContextMenu(a.messageMenu)
@@ -1108,5 +1108,16 @@ func searchKey(email, key string) string {
 func (a *App) FocusSearch() { //types:add
 	if a.searchField != nil {
 		a.searchField.SetFocus()
+	}
+}
+
+// headerIcons returns a [core.Table.HeaderFunc] that shows the given icons
+// in the headers of the columns of the fields with their names instead of
+// their labels, which are in their tooltips, as for narrow columns.
+func headerIcons(icns map[string]icons.Icon) func(field reflect.StructField, header *core.Button) {
+	return func(field reflect.StructField, header *core.Button) {
+		if ic, ok := icns[field.Name]; ok {
+			header.SetIcon(ic).SetText("")
+		}
 	}
 }
