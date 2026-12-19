@@ -18,6 +18,7 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
 	"cogentcore.org/core/icons"
+	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/text/text"
 	"cogentcore.org/core/tree"
 )
@@ -64,6 +65,23 @@ type SettingsData struct { //types:add
 
 	// if set, the current customized set of language options (see Edit Lang Opts) is saved / loaded along with other settings -- if not set, then you always are using the default compiled-in standard set (which will be updated)
 	SaveLangOpts bool
+
+	// Keys are the keyboard shortcuts of the commands of Cogent Code, by
+	// their chords, which can be key sequences of two chords (as Control+X
+	// o). They are in addition to the standard key functions of the key map
+	// in the core settings, whose chords they do not use by default (see
+	// [DefaultKeys]).
+	Keys KeyMap
+
+	// KeysKnown are the commands whose default keyboard shortcuts have been
+	// added to [SettingsData.Keys], so that those of commands added in later
+	// versions are added, but not again those that were removed.
+	KeysKnown []KeyFunctions `display:"-"`
+
+	// KeysMap is the key map in the core settings that the key sequences of
+	// [SettingsData.Keys] are for, whose first chords are updated when it
+	// changes (see [SettingsData.updateKeysMap]).
+	KeysMap keymap.MapName `display:"-"`
 
 	// executable paths for language servers, keyed by server id (gopls, typescript-language-server, pyright-langserver, pylsp, rust-analyzer, clangd, bash-language-server, vscode-json-language-server) -- paths or names to search in PATH if not an absolute path -- empty by default, meaning just search the PATH for the standard executable
 	LSExecs map[string]string `display:"-"`
@@ -125,6 +143,7 @@ func (se *SettingsData) Open() error {
 
 // Apply settings updates things according with settings
 func (se *SettingsData) Apply() { //types:add
+	se.addDefaultKeys()
 }
 
 func (se *SettingsData) MakeToolbar(p *tree.Plan) {

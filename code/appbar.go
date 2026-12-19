@@ -85,8 +85,7 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 		})
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Lookup).SetIcon(icons.Bolt).
-			SetShortcut(KeyLookup.Chord())
+		w.SetFunc(cv.Lookup).SetIcon(icons.Bolt).SetKey(keymap.Complete)
 	})
 
 	tree.Add(p, func(w *core.Separator) {})
@@ -212,7 +211,6 @@ func (cv *Code) OverflowMenu(m *core.Scene, pos image.Point) {
 		core.NewFuncButton(m).SetFunc(cv.ReplaceInActive).SetText("Replace in file").
 			SetIcon(icons.FindReplace)
 
-		core.NewButton(m).SetText("Show completions").SetIcon(icons.CheckCircle).SetKey(keymap.Complete)
 		core.NewButton(m).SetText("Lookup symbol").SetIcon(icons.Search).SetKey(keymap.Lookup)
 		core.NewButton(m).SetText("Jump to line").SetIcon(icons.GoToLine).SetKey(keymap.Jump)
 

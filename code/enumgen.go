@@ -92,6 +92,49 @@ func (i *Locations) UnmarshalText(text []byte) error {
 	return enums.UnmarshalText(i, text, "Locations")
 }
 
+var _KeyFunctionsValues = []KeyFunctions{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}
+
+// KeyFunctionsN is the highest valid value for type KeyFunctions, plus one.
+const KeyFunctionsN KeyFunctions = 25
+
+var _KeyFunctionsValueMap = map[string]KeyFunctions{`NextPanel`: 0, `PrevPanel`: 1, `FileOpen`: 2, `BufSelect`: 3, `BufClone`: 4, `BufSave`: 5, `BufSaveAs`: 6, `BufClose`: 7, `ExecCmd`: 8, `RectCopy`: 9, `RectCut`: 10, `RectPaste`: 11, `RegCopy`: 12, `RegPaste`: 13, `CommentOut`: 14, `Indent`: 15, `Jump`: 16, `SetSplit`: 17, `BuildProject`: 18, `RunProject`: 19, `Problems`: 20, `NextProblem`: 21, `SignatureHelp`: 22, `ExpandSelection`: 23, `ShrinkSelection`: 24}
+
+var _KeyFunctionsDescMap = map[KeyFunctions]string{0: `move to next panel to the right`, 1: `move to prev panel to the left`, 2: `open a new file in active texteditor`, 3: `select an open buffer to edit in active texteditor`, 4: `open active file in other view`, 5: `save active texteditor buffer to its file`, 6: `save as active texteditor buffer to its file`, 7: `close active texteditor buffer`, 8: `execute a command on active texteditor buffer`, 9: `copy rectangle`, 10: `cut rectangle`, 11: `paste rectangle`, 12: `copy selection to named register`, 13: `paste selection from named register`, 14: `comment out region`, 15: `indent region`, 16: `jump to line (as [keymap.Jump])`, 17: `set named splitter config`, 18: `build overall project`, 19: `run overall project`, 20: `report problems with open files.`, 21: `move to next problem (if problems tab open).`, 22: `show signature help for the callable at the cursor`, 23: `expand the selection to the next larger syntactic element`, 24: `shrink the selection to the next smaller syntactic element`}
+
+var _KeyFunctionsMap = map[KeyFunctions]string{0: `NextPanel`, 1: `PrevPanel`, 2: `FileOpen`, 3: `BufSelect`, 4: `BufClone`, 5: `BufSave`, 6: `BufSaveAs`, 7: `BufClose`, 8: `ExecCmd`, 9: `RectCopy`, 10: `RectCut`, 11: `RectPaste`, 12: `RegCopy`, 13: `RegPaste`, 14: `CommentOut`, 15: `Indent`, 16: `Jump`, 17: `SetSplit`, 18: `BuildProject`, 19: `RunProject`, 20: `Problems`, 21: `NextProblem`, 22: `SignatureHelp`, 23: `ExpandSelection`, 24: `ShrinkSelection`}
+
+// String returns the string representation of this KeyFunctions value.
+func (i KeyFunctions) String() string { return enums.String(i, _KeyFunctionsMap) }
+
+// SetString sets the KeyFunctions value from its string representation,
+// and returns an error if the string is invalid.
+func (i *KeyFunctions) SetString(s string) error {
+	return enums.SetString(i, s, _KeyFunctionsValueMap, "KeyFunctions")
+}
+
+// Int64 returns the KeyFunctions value as an int64.
+func (i KeyFunctions) Int64() int64 { return int64(i) }
+
+// SetInt64 sets the KeyFunctions value from an int64.
+func (i *KeyFunctions) SetInt64(in int64) { *i = KeyFunctions(in) }
+
+// Desc returns the description of the KeyFunctions value.
+func (i KeyFunctions) Desc() string { return enums.Desc(i, _KeyFunctionsDescMap) }
+
+// KeyFunctionsValues returns all possible values for the type KeyFunctions.
+func KeyFunctionsValues() []KeyFunctions { return _KeyFunctionsValues }
+
+// Values returns all possible values for the type KeyFunctions.
+func (i KeyFunctions) Values() []enums.Enum { return enums.Values(_KeyFunctionsValues) }
+
+// MarshalText implements the [encoding.TextMarshaler] interface.
+func (i KeyFunctions) MarshalText() ([]byte, error) { return []byte(i.String()), nil }
+
+// UnmarshalText implements the [encoding.TextUnmarshaler] interface.
+func (i *KeyFunctions) UnmarshalText(text []byte) error {
+	return enums.UnmarshalText(i, text, "KeyFunctions")
+}
+
 var _LangBackendsValues = []LangBackends{0, 1}
 
 // LangBackendsN is the highest valid value for type LangBackends, plus one.
