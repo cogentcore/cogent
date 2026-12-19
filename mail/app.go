@@ -307,6 +307,10 @@ type App struct {
 	// scrolling it to the top when another one is shown.
 	readShown *CacheMessage
 
+	// readZoom is the zoom of the read panel, set by the zoom keys with
+	// the mouse over it (see [zoomMessages]); 0 is 1.
+	readZoom float32
+
 	// sidebar is the panel of the mailboxes and the status, and listPanel
 	// is that of the list of messages (see [App.updateMail]).
 	sidebar, listPanel *core.Frame
@@ -408,6 +412,7 @@ func (a *App) Init() {
 				s.Direction = styles.Column
 				// it takes the focus, to scroll the message with the keys
 				s.SetAbilities(true, abilities.Focusable)
+				s.Zoom = a.readZoom
 			})
 			w.Updater(func() {
 				if a.readMessage != a.readShown { // a new message: from its top

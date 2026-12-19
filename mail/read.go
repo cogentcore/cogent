@@ -28,6 +28,8 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/htmlcore"
 	"cogentcore.org/core/icons"
+	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
@@ -119,6 +121,36 @@ func (dmf *DisplayMessageFrame) Init() {
 			}
 		})
 	})
+}
+
+// zoomMessages handles the zoom keys ([keymap.ZoomIn] and [keymap.ZoomOut],
+// as Control+= and Control+-) when the mouse is over the given panel of
+// messages, returning whether it did: they zoom its messages alone, by
+// steps of 10%, setting the zoom (0 is 1) that its styler sets
+// ([styles.Style.Zoom]), instead of the whole window.
+func zoomMessages(e events.Event, panel core.Widget, zoom *float32) bool {
+	kf := keymap.Of(e.KeyChord())
+	if (kf != keymap.ZoomIn && kf != keymap.ZoomOut) || panel == nil || !panel.AsWidget().UnderMouse() {
+		return false
+	}
+	e.SetHandled()
+	z := *zoom
+	if z <= 0 {
+		z = 1
+	}
+	if kf == keymap.ZoomIn {
+		z += 0.1
+	} else {
+		z -= 0.1
+	}
+	z = math32.Clamp(math32.Round(z*10)/10, 0.3, 5)
+	*zoom = z
+	pw := panel.AsWidget()
+	pw.StyleTree()
+	pw.NeedsLayout()
+	// (no snackbar of the zoom, as for the window: the keys would go to it,
+	// a popup, and zoom the window instead)
+	return true
 }
 
 // messageImages is the cache of the decoded images of the messages, shared

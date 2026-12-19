@@ -241,6 +241,9 @@ func (a *App) mailKeys(e events.Event) {
 		}
 		return
 	}
+	if zoomMessages(e, a.readPanel, &a.readZoom) {
+		return
+	}
 	if kf == keymap.MultiA || kf == keymap.MultiB {
 		e.SetHandled()
 		a.keySeq1 = kc
