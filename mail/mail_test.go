@@ -24,6 +24,7 @@ import (
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/tree"
 	"github.com/cogentcore/go-imap/v2"
@@ -1940,4 +1941,34 @@ func TestSearchFoundMessage(t *testing.T) {
 		assert.Contains(t, rowMessages(a.selectedRows[0]), found, "its row, or that of its conversation")
 		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex))
 	}))
+}
+
+// TestPullRefresh tests that a pull down of the list of messages at its
+// top, as of two fingers on a trackpad, syncs the messages now.
+func TestPullRefresh(t *testing.T) {
+	b, a := newTestApp(t, newIMAP(t))
+	core.RenderImage(b, func() {
+		require.NoError(t, a.cacheMessages())
+	}, core.Locked(b, func() {
+		a.Update()
+	}), func() {
+		select {
+		case <-a.syncNow: // (any from before)
+		default:
+		}
+		b.AsyncLock()
+		bb := a.list.ListGrid.Geom.TotalBBox
+		b.AsyncUnlock()
+		pt := bb.Min.Add(image.Pt(20, 20))
+		src := b.Scene.RenderWindow().SystemWindow.Events()
+		for range 6 {
+			src.Scroll(pt, math32.Vec2(0, -30), 0)
+			time.Sleep(15 * time.Millisecond)
+		}
+		select {
+		case <-a.syncNow:
+		case <-time.After(2 * time.Second):
+			t.Error("the pull does not sync")
+		}
+	})
 }

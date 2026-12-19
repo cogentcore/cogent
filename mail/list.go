@@ -699,6 +699,9 @@ func (a *App) initList(w *core.TreeTable) {
 		}
 		a.openMessageWindow(mr)
 	})
+	// a pull down of the messages at their top syncs them now, as is
+	// common on mobile (by a slide of a touch, or a scroll on a trackpad)
+	w.OnRefresh(a.SyncNow)
 	a.list = w
 }
 
