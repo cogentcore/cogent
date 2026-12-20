@@ -13,7 +13,6 @@ import (
 	"cogentcore.org/core/base/fileinfo"
 	"cogentcore.org/core/base/vcs"
 	"cogentcore.org/core/core"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/textpos"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -150,7 +149,7 @@ func TestCodeSettings(t *testing.T) {
 			require.NotNil(t, save)
 			AvailableSplitsChanged = true
 			save.Restyle()
-			assert.False(t, save.StateIs(states.Disabled), "enabled when changed")
+			assert.False(t, save.IsDisabled(), "enabled when changed")
 		})
 	})
 }

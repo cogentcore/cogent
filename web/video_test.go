@@ -363,7 +363,7 @@ func TestPageVideoCovered(t *testing.T) {
 		b.AsyncLock()
 		pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
 			if htmlengine.NodeOf(cw) != nil && htmlengine.GetAttr(htmlengine.NodeOf(cw), "id") == "dialog" {
-				cwb.SetState(true, states.Invisible)
+				cwb.SetState(false, states.Displayable)
 				cwb.NeedsRender()
 			}
 			return tree.Continue

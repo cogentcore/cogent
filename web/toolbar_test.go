@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"cogentcore.org/core/core"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
 )
@@ -57,11 +56,11 @@ func TestToolbar(t *testing.T) {
 	})
 	if assert.NotNil(t, back) && assert.NotNil(t, addr) {
 		assert.Equal(t, "https://example.com/", addr.Text())
-		assert.True(t, back.StateIs(states.Disabled), "no page to go back to")
+		assert.True(t, back.IsDisabled(), "no page to go back to")
 	}
 	if assert.NotNil(t, forward) && assert.NotNil(t, reload) {
-		assert.True(t, forward.StateIs(states.Disabled), "no page to go forward to")
-		assert.False(t, reload.StateIs(states.Disabled))
+		assert.True(t, forward.IsDisabled(), "no page to go forward to")
+		assert.False(t, reload.IsDisabled())
 		assert.Equal(t, "Reload this page", reload.Tooltip)
 	}
 }

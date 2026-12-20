@@ -13,7 +13,6 @@ import (
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/lines"
 	"cogentcore.org/core/text/terminal"
 	"cogentcore.org/core/text/textcore"
@@ -78,7 +77,7 @@ func (cv *Code) FocusOnPanel(panel int) bool {
 func focusWithin(w core.Widget) bool {
 	var foc core.Widget
 	for cw, cwb := range w.AsWidget().AllWidgets() {
-		if cwb.IsDisplayable() && !cwb.StateIs(states.Disabled) && cwb.AbilityIs(abilities.Focusable) {
+		if cwb.IsDisplayable() && !cwb.IsDisabled() && cwb.AbilityIs(abilities.Focusable) {
 			foc = cw
 			break
 		}
@@ -176,7 +175,7 @@ func (cv *Code) RecycleTabTextEditor(name string, buf *lines.Lines) *textcore.Ed
 	txv.ContextMenus = nil // with the keys
 	txv.AddContextMenu(func(m *core.Scene, pos image.Point) {
 		core.NewButton(m).SetText("Copy").SetIcon(icons.ContentCopy).
-			SetKey(keymap.Copy).SetState(!txv.HasSelection(), states.Disabled).
+			SetKey(keymap.Copy).SetEnabled(txv.HasSelection()).
 			OnClick(func(e events.Event) {
 				txv.Copy(core.SelectReset)
 			})

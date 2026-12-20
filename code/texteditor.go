@@ -14,7 +14,6 @@ import (
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/text"
 	"cogentcore.org/core/text/textcore"
 	"cogentcore.org/core/text/textpos"
@@ -229,7 +228,7 @@ func (ed *TextEditor) ShowContextMenu(e events.Event) {
 
 func (ed *TextEditor) ContextMenu(m *core.Scene, pos image.Point) {
 	core.NewButton(m).SetText("Copy").SetIcon(icons.ContentCopy).
-		SetKey(keymap.Copy).SetState(!ed.HasSelection(), states.Disabled).
+		SetKey(keymap.Copy).SetEnabled(ed.HasSelection()).
 		OnClick(func(e events.Event) {
 			ed.Copy(core.SelectReset)
 		})
@@ -242,12 +241,12 @@ func (ed *TextEditor) ContextMenu(m *core.Scene, pos image.Point) {
 	}
 
 	core.NewButton(m).SetText("Cut").SetIcon(icons.ContentCopy).
-		SetKey(keymap.Cut).SetState(!ed.HasSelection(), states.Disabled).
+		SetKey(keymap.Cut).SetEnabled(ed.HasSelection()).
 		OnClick(func(e events.Event) {
 			ed.Cut()
 		})
 	core.NewButton(m).SetText("Paste").SetIcon(icons.ContentPaste).
-		SetKey(keymap.Paste).SetState(ed.Clipboard().IsEmpty(), states.Disabled).
+		SetKey(keymap.Paste).SetEnabled(!ed.Clipboard().IsEmpty()).
 		OnClick(func(e events.Event) {
 			ed.Paste()
 		})

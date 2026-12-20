@@ -14,7 +14,6 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/math32"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/svg"
 	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
@@ -474,11 +473,11 @@ func TestUngroupButton(t *testing.T) {
 		selectNodes(t, cv, "rect59") // in the group
 		cv.UpdateModalToolbar()
 	}, func(cv *Canvas) {
-		assert.True(t, button(cv).StateIs(states.Disabled), "a path is selected")
+		assert.True(t, button(cv).IsDisabled(), "a path is selected")
 		selectNodes(t, cv, "g540")
 		cv.UpdateModalToolbar()
 	}, func(cv *Canvas) {
-		assert.False(t, button(cv).StateIs(states.Disabled), "a group is selected")
+		assert.False(t, button(cv).IsDisabled(), "a group is selected")
 	})
 }
 

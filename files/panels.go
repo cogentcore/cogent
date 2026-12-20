@@ -9,7 +9,6 @@ import (
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/styles/abilities"
-	"cogentcore.org/core/styles/states"
 )
 
 // panels returns the panels among which the keyboard focus moves, in
@@ -102,7 +101,7 @@ func focusPanel(w core.Widget) bool {
 func focusWithin(w core.Widget) bool {
 	var foc core.Widget
 	for cw, cwb := range w.AsWidget().AllWidgets() {
-		if cwb.IsDisplayable() && !cwb.StateIs(states.Disabled) && cwb.AbilityIs(abilities.Focusable) {
+		if cwb.IsDisplayable() && !cwb.IsDisabled() && cwb.AbilityIs(abilities.Focusable) {
 			foc = cw
 			break
 		}

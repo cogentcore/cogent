@@ -355,7 +355,7 @@ func (a *App) focusPanel(w core.Widget) bool {
 // (or the widget itself), returning false if there is none.
 func focusWithin(w core.Widget) bool {
 	for cw, cwb := range w.AsWidget().AllWidgets() {
-		if cwb.IsDisplayable() && !cwb.StateIs(states.Disabled) && cwb.AbilityIs(abilities.Focusable) {
+		if cwb.IsDisplayable() && !cwb.IsDisabled() && cwb.AbilityIs(abilities.Focusable) {
 			cw.AsWidget().SetFocusQuiet()
 			return true
 		}
