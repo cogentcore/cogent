@@ -58,7 +58,7 @@ func (av *AlignView) Init() {
 
 		for _, al := range AlignsValues() {
 			tree.AddChildAt(w, al.String(), func(w *core.Button) {
-				w.SetIcon(AlignIcons[al]).SetType(core.ButtonTonal).SetTooltip(al.Desc())
+				w.SetIcon(AlignIcons[al]).SetType(core.ButtonTonal).SetTooltip(al.Doc())
 				w.OnClick(func(e events.Event) {
 					av.Canvas.SVG.Align(av.Anchor, al)
 				})
@@ -78,7 +78,7 @@ func (av *AlignView) Init() {
 
 		for _, d := range DistributesValues() {
 			tree.AddChildAt(w, d.String(), func(w *core.Button) {
-				w.SetIcon(DistributeIcons[d]).SetType(core.ButtonTonal).SetTooltip(d.Desc())
+				w.SetIcon(DistributeIcons[d]).SetType(core.ButtonTonal).SetTooltip(d.Doc())
 				w.OnClick(func(e events.Event) {
 					av.Canvas.SVG.Distribute(d)
 				})

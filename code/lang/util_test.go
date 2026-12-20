@@ -38,5 +38,5 @@ func TestDiagSeverity(t *testing.T) {
 	s.SetInt64(DiagErr.Int64())
 	assert.Equal(t, DiagErr, s)
 	assert.Len(t, s.Values(), len(DiagSeverityValues()))
-	_ = s.Desc()
+	_ = s.Doc()
 }
