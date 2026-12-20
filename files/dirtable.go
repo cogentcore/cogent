@@ -24,7 +24,6 @@ import (
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/tree"
 )
 
@@ -71,8 +70,8 @@ func (dt *DirTable) Init() {
 		case keymap.Accept, keymap.Open:
 			e.SetHandled()
 			dt.openSelected()
-		case keymap.Delete, keymap.Backspace, keymap.DeleteWord, keymap.BackspaceWord:
-			// (BackspaceWord is Command+Backspace on macOS, as in the Finder)
+		case keymap.Delete, keymap.Backspace, keymap.DeleteWord, keymap.BackspaceWord, keymap.BackspaceLine:
+			// (BackspaceLine is Command+Backspace on macOS, as in the Finder)
 			if fis := dt.SelectedFiles(); len(fis) > 0 {
 				e.SetHandled()
 				dt.deleteFiles(fis)
@@ -324,7 +323,7 @@ func (dt *DirTable) contextMenu(m *core.Scene, pos image.Point) {
 	fi := dt.SelectedFile()
 	core.NewButton(m).SetText("Open").SetIcon(icons.Open).
 		SetTooltip("Open the selected directory, or the selected file in its default app").
-		SetState(fi == nil, states.Disabled).
+		SetEnabled(fi != nil).
 		OnClick(func(e events.Event) {
 			dt.openSelected()
 		})
