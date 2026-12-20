@@ -74,9 +74,8 @@ type GoogleBackup struct {
 	Mod   time.Time
 	Bytes int64
 
-	// Doc is the description of the photo there. It is saved as Desc, as
-	// it was named before, for existing backups.
-	Doc string `json:"Desc,omitempty"`
+	// Doc is the description of the photo there.
+	Doc string `json:",omitempty"`
 
 	// Albums are the IDs of the albums it is in there.
 	Albums []string `json:",omitempty"`
