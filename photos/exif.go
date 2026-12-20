@@ -136,8 +136,8 @@ func (ph *Photo) parseExif(raw []byte, filename string) {
 				ph.Orient = Orientations(entryInt(e))
 			}
 		case "ImageDescription":
-			if ph.Desc == "" {
-				ph.Desc = strings.TrimSpace(strings.Trim(val, "\x00"))
+			if ph.Doc == "" {
+				ph.Doc = strings.TrimSpace(strings.Trim(val, "\x00"))
 			}
 		case "Make":
 			ph.Make = strings.TrimSpace(strings.Trim(val, "\x00"))

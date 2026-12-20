@@ -54,7 +54,7 @@ type searchDoc struct {
 
 // newSearchDoc returns the [searchDoc] of the given photo.
 func newSearchDoc(ph *Photo) *searchDoc {
-	doc := &searchDoc{Desc: ph.Desc, Date: ph.DateTaken}
+	doc := &searchDoc{Desc: ph.Doc, Date: ph.DateTaken}
 	var tags []string
 	for _, t := range ph.Tags { // the groups and the name
 		for _, p := range strings.Split(t, tagSep) {

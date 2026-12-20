@@ -766,8 +766,8 @@ func (lib *Library) importTakeout(ctx context.Context, res *TakeoutResult, tmp s
 		if ph.GPS.IsZero() { // as it was removed
 			ph.GPS = it.meta.gps()
 		}
-		if ph.Desc == "" && it.meta != nil {
-			ph.Desc = strings.TrimSpace(it.meta.Description)
+		if ph.Doc == "" && it.meta != nil {
+			ph.Doc = strings.TrimSpace(it.meta.Description)
 		}
 		if albumTags {
 			for _, a := range it.albums {

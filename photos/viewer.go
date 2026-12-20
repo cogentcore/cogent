@@ -203,8 +203,8 @@ func (v *Viewer) infoText() string {
 		}
 		parts = append(parts, strings.Join(tags, ", "))
 	}
-	if ph.Desc != "" {
-		parts = append(parts, ph.Desc)
+	if ph.Doc != "" {
+		parts = append(parts, ph.Doc)
 	}
 	sz := ph.DisplaySize()
 	if sz.X > 0 {

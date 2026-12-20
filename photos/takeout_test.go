@@ -141,7 +141,7 @@ func TestTakeout(t *testing.T) {
 	assert.Equal(t, 5, res.Imported)
 	assert.Equal(t, n+5+1, lib.Len(), "with the original of the edit")
 	rome := byTitle["IMG_2002.JPG"].ph
-	assert.Equal(t, "the Colosseum", rome.Desc)
+	assert.Equal(t, "the Colosseum", rome.Doc)
 	assert.InDelta(t, 41.89, rome.GPS.Lat, 1e-6)
 	assert.True(t, rome.HasTag("Rome Trip"))
 	// with no date in its file, it is dated by the time of the export, in

@@ -169,7 +169,7 @@ func convertCompletion(lt []rune, posLine, posChar int, seed string, item Comple
 		Text:  text,
 		Label: item.Label,
 		Icon:  symbolToken(int(item.Kind)).Icon(), // kinds share numbering
-		Desc:  completionDesc(item),
+		Doc:   completionDesc(item),
 	}
 	return cp, &complete.Edit{NewText: text, ForwardDelete: fd, CursorAdjust: adj}
 }

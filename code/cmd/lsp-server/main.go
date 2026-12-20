@@ -76,7 +76,7 @@ func List(c *Config) error {
 		}
 		if remote {
 			if len(st.Methods) > 0 {
-				fmt.Printf("%-*s  %-18s %s%s\n", idw, st.ID, strings.Join(st.Langs, ","), st.Methods[0].Desc, opt)
+				fmt.Printf("%-*s  %-18s %s%s\n", idw, st.ID, strings.Join(st.Langs, ","), st.Methods[0].Doc, opt)
 			} else {
 				fmt.Printf("%-*s  %-18s no automated install for this platform%s\n", idw, st.ID, strings.Join(st.Langs, ","), opt)
 			}
@@ -92,9 +92,9 @@ func List(c *Config) error {
 		}
 		missing++
 		if len(st.Methods) > 0 {
-			fmt.Printf("%-*s  %-18s missing    %s%s\n", idw, st.ID, strings.Join(st.Langs, ","), st.Methods[0].Desc, opt)
+			fmt.Printf("%-*s  %-18s missing    %s%s\n", idw, st.ID, strings.Join(st.Langs, ","), st.Methods[0].Doc, opt)
 			for _, m := range st.Methods[1:] {
-				fmt.Printf("%-*s  %-18s or         %s\n", idw, "", "", m.Desc)
+				fmt.Printf("%-*s  %-18s or         %s\n", idw, "", "", m.Doc)
 			}
 		} else {
 			fmt.Printf("%-*s  %-18s missing    no automated install for this platform%s\n", idw, st.ID, strings.Join(st.Langs, ","), opt)
@@ -147,9 +147,9 @@ func Install(c *Config) error {
 			continue
 		}
 		anyMethod = true
-		fmt.Printf("  %s: %s\n", sc.ID, ms[0].Desc)
+		fmt.Printf("  %s: %s\n", sc.ID, ms[0].Doc)
 		for _, m := range ms[1:] {
-			fmt.Printf("      fallback: %s\n", m.Desc)
+			fmt.Printf("      fallback: %s\n", m.Doc)
 		}
 	}
 	if !anyMethod {
@@ -174,7 +174,7 @@ func Install(c *Config) error {
 			failed = append(failed, sc.ID)
 			continue
 		}
-		fmt.Printf("%s: installed via %s\n", sc.ID, m.Desc)
+		fmt.Printf("%s: installed via %s\n", sc.ID, m.Doc)
 		done = append(done, sc)
 	}
 	if c.TestAfter && len(done) > 0 {

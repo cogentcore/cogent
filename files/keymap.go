@@ -38,7 +38,7 @@ const (
 // [keymap.AvailableMaps], with the same names. Key sequences start with
 // a [keymap.MultiA] or [keymap.MultiB] chord, such as Control+X.
 var StandardKeyMaps = keymap.Maps{
-	{Name: "MacStandard", Desc: "Standard Mac KeyMap", Map: keymap.Map{
+	{Name: "MacStandard", Doc: "Standard Mac KeyMap", Map: keymap.Map{
 		"Control+Tab":         KeyNextPanel,
 		"Control+Shift+Tab":   KeyPrevPanel,
 		"Control+X o":         KeyNextPanel,
@@ -48,7 +48,7 @@ var StandardKeyMaps = keymap.Maps{
 		"Control+X v":         KeySetSplit,
 		"Control+X Control+V": KeySetSplit,
 	}},
-	{Name: "MacEmacs", Desc: "Mac with emacs-style navigation -- emacs wins in conflicts", Map: keymap.Map{
+	{Name: "MacEmacs", Doc: "Mac with emacs-style navigation -- emacs wins in conflicts", Map: keymap.Map{
 		"Control+Tab":         KeyNextPanel,
 		"Control+Shift+Tab":   KeyPrevPanel,
 		"Control+X o":         KeyNextPanel,
@@ -58,7 +58,7 @@ var StandardKeyMaps = keymap.Maps{
 		"Control+X v":         KeySetSplit,
 		"Control+X Control+V": KeySetSplit,
 	}},
-	{Name: "LinuxEmacs", Desc: "Linux with emacs-style navigation -- emacs wins in conflicts", Map: keymap.Map{
+	{Name: "LinuxEmacs", Doc: "Linux with emacs-style navigation -- emacs wins in conflicts", Map: keymap.Map{
 		"Control+Tab":         KeyNextPanel,
 		"Control+Shift+Tab":   KeyPrevPanel,
 		"Control+X o":         KeyNextPanel,
@@ -68,7 +68,7 @@ var StandardKeyMaps = keymap.Maps{
 		"Control+X v":         KeySetSplit,
 		"Control+X Control+V": KeySetSplit,
 	}},
-	{Name: "LinuxStandard", Desc: "Standard Linux key map", Map: keymap.Map{
+	{Name: "LinuxStandard", Doc: "Standard Linux key map", Map: keymap.Map{
 		"Control+Tab":         KeyNextPanel,
 		"Control+Shift+Tab":   KeyPrevPanel,
 		"Control+E o":         KeyNextPanel,
@@ -78,7 +78,7 @@ var StandardKeyMaps = keymap.Maps{
 		"Control+E v":         KeySetSplit,
 		"Control+E Control+V": KeySetSplit,
 	}},
-	{Name: "WindowsStandard", Desc: "Standard Windows key map", Map: keymap.Map{
+	{Name: "WindowsStandard", Doc: "Standard Windows key map", Map: keymap.Map{
 		"Control+Tab":         KeyNextPanel,
 		"Control+Shift+Tab":   KeyPrevPanel,
 		"Control+E o":         KeyNextPanel,
@@ -88,7 +88,7 @@ var StandardKeyMaps = keymap.Maps{
 		"Control+E v":         KeySetSplit,
 		"Control+E Control+V": KeySetSplit,
 	}},
-	{Name: "ChromeStd", Desc: "Standard chrome-browser and linux-under-chrome bindings", Map: keymap.Map{
+	{Name: "ChromeStd", Doc: "Standard chrome-browser and linux-under-chrome bindings", Map: keymap.Map{
 		"Control+Tab":         KeyNextPanel,
 		"Control+Shift+Tab":   KeyPrevPanel,
 		"Control+E o":         KeyNextPanel,

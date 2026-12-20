@@ -60,23 +60,23 @@ func (is *InstallSpec) Methods(goos string) []InstallMethod {
 		byTool["go"] = InstallMethod{
 			Tool: "go",
 			Args: []string{"install", is.GoModule + "@latest"},
-			Desc: "go install " + is.GoModule + "@latest",
+			Doc:  "go install " + is.GoModule + "@latest",
 		}
 	}
 	if len(is.Npm) > 0 && available("npm", goos) {
 		args := append([]string{"install", "-g"}, is.Npm...)
-		byTool["npm"] = InstallMethod{Tool: "npm", Args: args, Desc: "npm " + strings.Join(args, " ")}
+		byTool["npm"] = InstallMethod{Tool: "npm", Args: args, Doc: "npm " + strings.Join(args, " ")}
 	}
 	if is.Pip != "" {
 		switch {
 		case available("pipx", goos):
-			byTool["pip"] = InstallMethod{Tool: "pipx", Args: []string{"install", is.Pip}, Desc: "pipx install " + is.Pip}
+			byTool["pip"] = InstallMethod{Tool: "pipx", Args: []string{"install", is.Pip}, Doc: "pipx install " + is.Pip}
 		case available("pip", goos):
-			byTool["pip"] = InstallMethod{Tool: "pip", Args: []string{"install", "--user", is.Pip}, Desc: "pip install --user " + is.Pip}
+			byTool["pip"] = InstallMethod{Tool: "pip", Args: []string{"install", "--user", is.Pip}, Doc: "pip install --user " + is.Pip}
 		}
 	}
 	if is.Brew != "" && (goos == "darwin" || goos == "linux") && available("brew", goos) {
-		byTool["brew"] = InstallMethod{Tool: "brew", Args: []string{"install", is.Brew}, Desc: "brew install " + is.Brew}
+		byTool["brew"] = InstallMethod{Tool: "brew", Args: []string{"install", is.Brew}, Doc: "brew install " + is.Brew}
 	}
 	if is.Apt != "" && goos == "linux" && available("apt-get", goos) {
 		tool := "apt-get"
@@ -85,7 +85,7 @@ func (is *InstallSpec) Methods(goos string) []InstallMethod {
 			tool = "sudo"
 			args = append([]string{"apt-get"}, args...)
 		}
-		byTool["apt"] = InstallMethod{Tool: tool, Args: args, Desc: tool + " " + strings.Join(args, " ")}
+		byTool["apt"] = InstallMethod{Tool: tool, Args: args, Doc: tool + " " + strings.Join(args, " ")}
 	}
 	var ms []InstallMethod
 	for _, t := range methodPriority(goos) {
@@ -134,8 +134,8 @@ type ServerStatus struct {
 	// ID is the server ID.
 	ID string
 
-	// Desc is the human-readable description.
-	Desc string
+	// Doc is the human-readable description.
+	Doc string
 
 	// Langs are the language names it supports.
 	Langs []string
@@ -170,7 +170,7 @@ func (rg *Registry) Statuses(goos string, probe bool) []*ServerStatus {
 	for _, sc := range rg.Servers {
 		st := &ServerStatus{
 			ID:       sc.ID,
-			Desc:     sc.Desc,
+			Doc:      sc.Doc,
 			Optional: sc.Optional,
 		}
 		for _, ln := range sc.Langs {
@@ -265,12 +265,12 @@ func Install(sc *ServerConfig, goos string) (*InstallMethod, error) {
 	var lastErr error
 	for i := range ms {
 		m := &ms[i]
-		fmt.Printf("installing %s: %s\n", sc.ID, m.Desc)
+		fmt.Printf("installing %s: %s\n", sc.ID, m.Doc)
 		cmd := exec.Command(m.Tool, m.Args...)
 		cmd.Stdout = os.Stderr
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
-			lastErr = fmt.Errorf("%s: %w", m.Desc, err)
+			lastErr = fmt.Errorf("%s: %w", m.Doc, err)
 			fmt.Fprintf(os.Stderr, "failed: %v\n", lastErr)
 			continue
 		}

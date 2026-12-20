@@ -198,7 +198,7 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 			Text:  gotoDefCompletion,
 			Label: "Go to definition: " + locString(ls.cv, *loc),
 			Icon:  icons.JumpToElement,
-			Desc:  tip,
+			Doc:   tip,
 		})
 	}
 	if sym := symbolAt(ln, pos); sym != "" {
@@ -206,7 +206,7 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 			Text:  findRefsCompletion,
 			Label: "Find references: " + sym,
 			Icon:  icons.ManageSearch,
-			Desc:  "List all references to " + sym + " in the References tab",
+			Doc:   "List all references to " + sym + " in the References tab",
 		})
 	}
 	if md != "" {
@@ -214,7 +214,7 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 			Text:  docsCompletion,
 			Label: "Docs: " + docsSummary(tip),
 			Icon:  icons.Description,
-			Desc:  tip,
+			Doc:   tip,
 		})
 	}
 	ls.mu.Lock()

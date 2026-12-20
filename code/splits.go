@@ -27,7 +27,7 @@ type Split struct {
 	Name string
 
 	// brief description
-	Desc string
+	Doc string
 
 	// splitter panel proportions
 	Splits [4]float32 `min:"0" max:"1" step:".05"`
@@ -83,7 +83,7 @@ func (lt *Splits) SplitByName(name SplitName) (*Split, int, bool) {
 
 // Add adds a new splitter setting, returns split and index
 func (lt *Splits) Add(name, desc string, splits []float32, tabsUnder bool) (*Split, int) {
-	sp := &Split{Name: name, Desc: desc, TabsUnder: tabsUnder}
+	sp := &Split{Name: name, Doc: desc, TabsUnder: tabsUnder}
 	copy(sp.Splits[:], splits)
 	*lt = append(*lt, sp)
 	return sp, len(*lt) - 1
