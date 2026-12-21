@@ -28,5 +28,5 @@ func main() {
 	b.AddTopBar(func(bar *core.Frame) {
 		core.NewToolbar(bar).Maker(br.MakeToolbar)
 	})
-	b.RunMainWindow()
+	b.NewWindow().SetBorderless(true).RunMain()
 }

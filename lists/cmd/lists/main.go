@@ -29,5 +29,5 @@ func main() {
 		dir = os.Args[1]
 	}
 	lists.NewApp(b, dir, false)
-	b.NewWindow().SetHideOnClose(true).RunMain()
+	b.NewWindow().SetHideOnClose(true).SetBorderless(true).RunMain()
 }

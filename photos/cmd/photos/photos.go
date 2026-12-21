@@ -35,5 +35,5 @@ func main() {
 	b.OnShow(func(e events.Event) {
 		a.Start()
 	})
-	b.RunMainWindow()
+	b.NewWindow().SetBorderless(true).RunMain()
 }

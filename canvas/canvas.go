@@ -736,7 +736,7 @@ func NewWindow(fnm string) *Canvas {
 		}
 	})
 
-	b.RunWindow()
+	b.NewWindow().SetBorderless(true).Run()
 
 	return cv
 }

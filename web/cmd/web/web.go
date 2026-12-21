@@ -40,5 +40,5 @@ func main() {
 		br.NewTab(web.LocationURL(u))
 	}
 	br.Tabs.SelectTabIndex(0)
-	b.RunMainWindow()
+	b.NewWindow().SetBorderless(true).RunMain()
 }
