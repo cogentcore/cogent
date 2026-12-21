@@ -217,8 +217,8 @@ func (si *searchIndex) search(search string) (map[string]bool, error) {
 
 // searchFields are the fields that can be searched on their own, as
 // field:words, by their names in lower case.
-var searchFields = map[string]string{"tag": "Tags", "tags": "Tags", "desc": "Doc",
-	"description": "Doc", "when": "When", "year": "When", "month": "When",
+var searchFields = map[string]string{"tag": "Tags", "tags": "Tags", "doc": "Doc",
+	"desc": "Doc", "description": "Doc", "when": "When", "year": "When", "month": "When",
 	"camera": "Camera", "kind": "Kind", "name": "Name", "file": "Name"}
 
 // query returns the query for the given search: all of its terms must

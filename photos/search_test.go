@@ -14,13 +14,13 @@ import (
 )
 
 // TestSearchDoc tests searching the descriptions of the photos, with the
-// desc: and description: fields too.
+// doc: field too (and desc: and description:).
 func TestSearchDoc(t *testing.T) {
 	si, err := openSearch(filepath.Join(t.TempDir(), searchDir))
 	require.NoError(t, err)
 	defer si.Close()
 	require.NoError(t, si.add(&Photo{Name: "a", Doc: "sunset over the lake"}, &Photo{Name: "b", Doc: "mountains"}))
-	for _, s := range []string{"lake", "desc:lake", "description:sunset"} {
+	for _, s := range []string{"lake", "doc:lake", "desc:lake", "description:sunset"} {
 		got, err := si.search(s)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]bool{"a": true}, got, s)
