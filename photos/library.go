@@ -7,7 +7,6 @@ package photos
 import (
 	"bytes"
 	"cmp"
-	"cogentcore.org/core/base/imagex/heic"
 	"errors"
 	"fmt"
 	"image"
@@ -21,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"cogentcore.org/core/base/imagex/heic"
 )
 
 // The files of a library, in its directory (see [Library.Dir]):

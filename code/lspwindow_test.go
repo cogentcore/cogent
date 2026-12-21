@@ -5,15 +5,16 @@
 package code
 
 import (
-	"cogentcore.org/core/styles"
-	"cogentcore.org/core/styles/units"
-	"cogentcore.org/core/tree"
 	"image"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/units"
+	"cogentcore.org/core/tree"
 
 	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/core"
