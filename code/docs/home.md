@@ -32,7 +32,7 @@ Each project has its own settings, which you edit with the **Settings** button i
 * **BuildCommand**, **RunCommand**, and **RunExec**: what the **Build** and **Run** buttons do (see [Build, run, and debug](#build-run-and-debug)).
 * **Debug**: parameters for the debugger.
 
-The overall settings for the app, in the **Settings** item of the app menu, include the settings for all Cogent Core apps (such as the key map and theme) and the Code settings: options for each language, the commands of the Command menu, the saved split layouts, and the saved registers.
+The overall settings for the app, in the **Settings** item of the app menu, include the settings for all Cogent Core apps (such as the key map and theme) and the Code settings: options for each language, the commands of the Command menu, and the saved registers.
 
 ## Layout
 
@@ -42,7 +42,7 @@ The Code window has three main areas, separated by splitters:
 * **Two editors** (middle): either editor can show any open file, including two places in the same file. The active editor is the one with the keyboard focus; the toolbar actions such as Save act on it. A typical way of working is to switch between the two editors and choose which file each shows, rather than using tabs of files.
 * **Tabs** (right): all of the panels, and the output of commands. These include Find, Symbols, Spell, Problems, References, Preview, Debug, the console, terminals, and a tab for each command you run. Closing the tab of a running command stops it.
 
-The **Splits** menu in the toolbar sets the sizes and arrangement of these areas: you can choose a saved layout, save the current one, or edit the saved ones.
+The **Splits** menu in the toolbar sets the sizes and arrangement of these areas: you can choose a named layout (such as `Wide`, with the tabs to the right of the editors, or `Compact`, with the tabs under them), save the current one with a name, or delete one that you saved. The context menu of the splitters (right-click) has the same layouts. Double-click on a splitter to collapse the smaller area beside it, and again to expand it. The layout is saved automatically for each screen, for all projects, and restored when a window is on that screen: for example, you can use `Wide` on a big monitor and `Compact` on a laptop.
 
 The **Preview** tab shows a live rendering of the Markdown, HTML, or SVG file in the active editor, updated as you edit.
 

@@ -26,7 +26,7 @@ The toolbar has these items:
 
 - **Up**: shows the parent folder in the current directory tab.
 - **Terminal**: opens a new terminal in the folder of the current directory tab.
-- **Layout chooser**: picks a layout of the panels (see Settings below).
+- **Layout chooser**: picks a layout of the panels (see Layouts below).
 - **More menu** (the three dots): the standard Cogent Core items, such as Search, Help, Settings, and Window (New window, Close window, Quit).
 
 ### Terminals and the console
@@ -108,16 +108,19 @@ Other useful keys:
 
 `Command` is the Command key on macOS and the Control key on other platforms. You can see and change all of the key maps in the Cogent Core settings.
 
+## Layouts
+
+The panels have these layouts, which you can choose with the toolbar chooser, the layout key, or the context menu of the dividers between the panels (right-click):
+
+- `Wide` (the default): the file tree, the directory tabs, and the command tabs side by side.
+- `Compact`: the command tabs under the directory tabs, for smaller screens.
+- `Files`: the file tree and directory tabs only, with the command tabs collapsed.
+
+Choosing a layout resets the panel sizes to that layout's defaults. Double-click on a divider to collapse the smaller panel beside it, and again to expand it. The layout and the sizes you set are saved automatically for each screen, and restored when a window is on that screen: for example, you can use `Wide` on a big monitor and `Compact` on a laptop. You can also save the current layout with a name, in the context menu of the dividers.
+
 ## Settings
 
 To open the settings, choose **Settings** from the More menu (`Command+,`). The Files settings are:
-
-- **Splits**: the layout of the panels.
-  - `Wide` (the default): the file tree, the directory tabs, and the command tabs side by side.
-  - `Compact`: the command tabs under the directory tabs, for smaller screens.
-  - `Files`: the file tree and directory tabs only, with the command tabs collapsed.
-
-  Choosing a layout, here, with the toolbar chooser, or with the layout key, resets the panel sizes to that layout's defaults. Sizes you set by dragging the dividers are saved automatically.
 - **ShowHidden**: shows hidden files (names starting with a dot) in the file tree and the directory tables.
 - **Terminal**: the command, with its arguments, to run in new terminals, such as `goal`. If it is empty, terminals run your default shell.
 

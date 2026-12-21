@@ -52,9 +52,6 @@ type SettingsData struct { //types:add
 	// GoogleSynced is when photos were last synced from Google Photos.
 	GoogleSynced time.Time `display:"-"`
 
-	// Splits are the proportions of the panels.
-	Splits []float32 `display:"-"`
-
 	// ShownTag is the tag shown last (see [tagRow.key]), which is shown
 	// when the app starts again.
 	ShownTag string `display:"-"`

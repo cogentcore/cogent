@@ -161,13 +161,7 @@ func (a *App) Init() {
 	tree.AddChild(a, func(w *core.Splits) {
 		a.splits = w
 		w.SetSplits(0.2, 0.5, 0.3)
-		if len(Settings.Splits) == 3 {
-			w.SetSplits(Settings.Splits...)
-		}
-		w.OnChange(func(e events.Event) {
-			Settings.Splits = w.Splits()
-			saveSettings(a)
-		})
+		w.SaveName = "main"                    // saved for each screen
 		tree.AddChild(w, func(w *core.Frame) { // the sidebar
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column

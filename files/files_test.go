@@ -15,7 +15,6 @@ import (
 
 	"cogentcore.org/core/base/fileinfo/apps"
 	"cogentcore.org/core/base/imagex"
-	"cogentcore.org/core/base/iox/tomlx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/math32"
@@ -42,19 +41,20 @@ func init() {
 // and the default settings, with the given favorite paths.
 func testSettings(t *testing.T, favs ...string) {
 	imagex.UpdateTestImagesFor(t) // the images are for viewing the layout
-	file, splits := Settings.File, Settings.Splits
+	file := Settings.File
 	sysFile, sys := core.SystemSettings.File, core.SystemSettings.FavPaths
 	t.Cleanup(func() {
-		Settings.File, Settings.Splits = file, splits
-		Settings.SplitValues, Settings.TreeSplits = nil, nil
+		Settings.File = file
 		core.SystemSettings.File, core.SystemSettings.FavPaths = sysFile, sys
 	})
+	// the layouts of the splits saved by other tests (in the temporary
+	// data directory of the offscreen app)
+	os.Remove(filepath.Join(core.TheApp.AppDataDir(), "splits.json"))
 	Settings.File = filepath.Join(t.TempDir(), "settings.toml")
 	core.SystemSettings.File = filepath.Join(t.TempDir(), "system.toml") // the favorites are saved there
 	if core.AppearanceSettings.Zoom == 0 {
 		core.NewBody() // loads the settings, which happens once, before setting them here
 	}
-	Settings.Splits, Settings.SplitValues, Settings.TreeSplits = "Wide", nil, nil
 	core.SystemSettings.FavPaths = core.SystemSettings.FavPaths[:0:0]
 	for _, f := range favs {
 		addFavorite(filepath.Base(f), f)
@@ -141,11 +141,14 @@ func TestFiles(t *testing.T) {
 		dt.openSelected()
 	})
 
-	Settings.Splits = "Compact"
 	b = core.NewBody()
 	b.Styler(func(s *styles.Style) { s.Min.Set(units.Dp(1000), units.Dp(700)) })
 	fl = NewFiles(b).SetRoot(root)
-	core.AssertRender(t, b, "compact")
+	core.AssertRender(t, b, "compact", func() {
+		b.AsyncLock()
+		defer b.AsyncUnlock()
+		fl.SplitsSetView("Compact")
+	})
 }
 
 // TestFavoritesScrollTop tests that choosing a favorite shows its files
@@ -277,9 +280,8 @@ func TestFavorites(t *testing.T) {
 	core.AssertRender(t, d, "favorites-editor")
 }
 
-// TestSplitsSettings tests that the proportions of the splits are saved
-// in the settings when they are moved, and restored when the app starts,
-// and that they are reset when a layout is chosen.
+// TestSplitsSettings tests that the layout of the splits is saved when
+// it is changed, and restored in a new window.
 func TestSplitsSettings(t *testing.T) {
 	root := testRoot(t)
 	testSettings(t)
@@ -288,29 +290,20 @@ func TestSplitsSettings(t *testing.T) {
 	core.AssertRender(t, b, "splits-moved", func() {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
-		fl.Splits().SetSplits(.3, .4, .3) // as when moved
-		fl.LeftSplits().SetSplits(.6, .4)
-		fl.saveSplits()
+		assert.Equal(t, "Wide", fl.Splits().LayoutName(), "the default")
+		fl.SplitsSetView("Compact")
+		fl.LeftSplits().ToggleHandle(0) // collapses the favorites
 	})
-	saved, err := os.ReadFile(Settings.File)
-	require.NoError(t, err)
-	assert.Contains(t, string(saved), "SplitValues")
 
-	// restored at startup: from the file, in a new window
-	Settings.SplitValues, Settings.TreeSplits = nil, nil
-	require.NoError(t, tomlx.Open(Settings, Settings.File))
+	// restored in a new window
 	b = core.NewBody()
 	fl = NewFiles(b).SetRoot(root)
 	core.AssertRender(t, b, "splits-restored", func() {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
-		assert.InDeltaSlice(t, []float32{.3, .4, .3}, fl.Splits().Splits(), .01)
-		assert.InDeltaSlice(t, []float32{.6, .4}, fl.LeftSplits().Splits(), .01)
-
-		// choosing a layout resets them to its own
-		fl.setSplits("Compact")
-		assert.Equal(t, SplitName("Compact"), Settings.Splits)
+		assert.Equal(t, "Compact", fl.Splits().LayoutName())
 		assert.InDeltaSlice(t, []float32{.2, .6, .4}, fl.Splits().Splits(), .01)
+		assert.InDeltaSlice(t, []float32{1, 0}, fl.LeftSplits().Splits(), .01)
 	})
 }
 

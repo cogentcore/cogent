@@ -127,33 +127,19 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 
 	tree.Add(p, func(w *core.Button) {
 		w.SetText("Splits").SetMenu(func(m *core.Scene, pos image.Point) {
-			core.NewButton(m).SetText("Set view").
-				SetMenu(func(mm *core.Scene, pos image.Point) {
-					for _, sp := range AvailableSplitNames {
-						sn := SplitName(sp)
-						mb := core.NewButton(mm).SetText(sp)
-						mb.OnClick(func(e events.Event) {
-							cv.SplitsSetView(sn)
-						})
-						if sn == cv.Settings.SplitName {
-							mb.SetSelected(true)
-						}
-					}
+			cur := ""
+			if sv := cv.Splits(); sv != nil {
+				cur = sv.LayoutName()
+			}
+			for _, l := range allSplits() {
+				sn := SplitName(l.Name)
+				core.NewButton(m).SetText(l.Name).SetSelected(l.Name == cur).OnClick(func(e events.Event) {
+					cv.SplitsSetView(sn)
 				})
+			}
+			core.NewSeparator(m)
 			core.NewFuncButton(m).SetFunc(cv.SplitsSaveAs).SetText("Save as").SetIcon(icons.SaveAs)
-			core.NewButton(m).SetText("Save").SetIcon(icons.Save).SetMenu(func(mm *core.Scene, pos image.Point) {
-				for _, sp := range AvailableSplitNames {
-					sn := SplitName(sp)
-					mb := core.NewButton(mm).SetText(sp)
-					mb.OnClick(func(e events.Event) {
-						cv.SplitsSave(sn)
-					})
-					if sn == cv.Settings.SplitName {
-						mb.SetSelected(true)
-					}
-				}
-			})
-			core.NewFuncButton(m).SetFunc(cv.SplitsEdit).SetText("Edit").SetIcon(icons.Edit)
+			core.NewFuncButton(m).SetFunc(cv.SplitsDelete).SetText("Delete").SetIcon(icons.Delete)
 		})
 	})
 }

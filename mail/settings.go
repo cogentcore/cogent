@@ -80,9 +80,6 @@ type SettingsData struct { //types:add
 	// direction (see [core.Table.SortFieldName]).
 	Sort string `display:"-"`
 
-	// Splits are the proportions of the panels.
-	Splits []float32 `display:"-"`
-
 	// OpenMailboxes records whether each account and mailbox with
 	// subfolders is open in the tree of mailboxes, by [mailboxKey], for
 	// those that have been opened or closed.

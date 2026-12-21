@@ -128,16 +128,23 @@ func (dt *DirTable) Init() {
 		w.SetSlice(&dt.files)
 		// sorted in the sort order of the directory, with the directories
 		// first, which the user sets for it, for all apps, by sorting by a
-		// column (see [dirsort.For])
+		// column (see [dirsort.For]); when the files are sorted by more than
+		// one column, the first one is the sort order of the directory, and
+		// when they are not sorted, it is the default
 		w.SortFunc = dt.sortFiles
-		w.OnSort = func(field string, down bool) {
-			if s, ok := dirsort.Parse(field); ok {
-				s.Down = down
-				errors.Log(dirsort.Set(dt.Dir, s))
+		w.OnSort = func() {
+			s := dirsort.Default
+			first, _, _ := strings.Cut(w.SortFieldName(), ",")
+			if p, ok := dirsort.Parse(first); ok {
+				s = p
 			}
+			errors.Log(dirsort.Set(dt.Dir, s))
 		}
 		w.Updater(func() {
-			w.SetSortFieldName(dirsort.For(dt.Dir).String())
+			s := dirsort.For(dt.Dir).String()
+			if first, _, _ := strings.Cut(w.SortFieldName(), ","); first != s {
+				w.SetSortFieldName(s)
+			}
 		})
 		w.Styler(func(s *styles.Style) {
 			s.Cursor = cursors.Pointer

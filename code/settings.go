@@ -123,7 +123,6 @@ func (se *SettingsData) Save() error {
 	if se.SaveLangOpts {
 		AvailableLanguages.SaveSettings()
 	}
-	AvailableSplits.SaveSettings()
 	AvailableRegisters.SaveSettings()
 	return err
 }
@@ -136,7 +135,6 @@ func (se *SettingsData) Open() error {
 	if se.SaveLangOpts {
 		AvailableLanguages.OpenSettings()
 	}
-	AvailableSplits.OpenSettings()
 	AvailableRegisters.OpenSettings()
 	return err
 }
@@ -152,9 +150,6 @@ func (se *SettingsData) MakeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(se.EditCmds).SetIcon(icons.KeyboardCommandKey)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(se.EditSplits).SetIcon(icons.VerticalSplit)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(se.EditRegisters).SetIcon(icons.Variables)
@@ -174,11 +169,6 @@ func (se *SettingsData) EditCmds() { //types:add
 	commands.Default().Edit(nil)
 }
 
-// EditSplits opens the SplitsView editor to customize saved splitter settings
-func (se *SettingsData) EditSplits() { //types:add
-	SplitsView(&AvailableSplits)
-}
-
 // EditRegisters opens the RegistersView editor to customize saved registers
 func (se *SettingsData) EditRegisters() { //types:add
 	RegistersView(&AvailableRegisters)
@@ -194,9 +184,6 @@ type ProjectSettings struct { //types:add
 
 	// editor settings
 	Editor text.EditorSettings `display:"inline"`
-
-	// current named-split config in use for configuring the splitters
-	SplitName SplitName
 
 	// the language associated with the most frequently encountered file
 	// extension in the file tree -- can be manually set here as well
@@ -261,12 +248,6 @@ type ProjectSettings struct { //types:add
 
 	// last register used
 	Register RegisterName `display:"-"`
-
-	// current splitter splits
-	Splits [4]float32 `display:"-"`
-
-	// current tabUnder setting for splits
-	TabsUnder bool `display:"-"`
 }
 
 // StandardIgnoreProblems are commonly ignored Go warnings, which are
@@ -362,17 +343,12 @@ func (cv *Code) Defaults() {
 	cv.Settings.VersionControl = vcs.NoVCS
 	cv.Settings.Files = Settings.Files
 	cv.Settings.Editor = core.SystemSettings.Editor
-	cv.Settings.Splits = [4]float32{.1, .5, .5, .3}
-	cv.Settings.TabsUnder = true
 	cv.Settings.Debug = cdebug.DefaultParams
 }
 
 // GrabSettings grabs the current project preference settings from various
 // places, e.g., prior to saving or editing.
 func (cv *Code) GrabSettings() {
-	sv := cv.Splits()
-	copy(cv.Settings.Splits[:], sv.Splits())
-	cv.Settings.TabsUnder = len(sv.Tiles) == 2
 	cv.Settings.Dirs.Copy(&cv.Files.Dirs)
 }
 
@@ -395,7 +371,6 @@ func (cv *Code) ApplySettings() {
 		for _, ln := range cv.OpenFiles.Values {
 			cv.ConfigLines(ln)
 		}
-		cv.ApplySplitsSettings(cv.Splits())
 	}
 	UpdateParserUse(cv)
 	cv.Settings.addStandardIgnores()
@@ -406,20 +381,9 @@ func (cv *Code) ApplySettings() {
 	// core.UpdateAll() // note: this is not necessary and is very slow
 }
 
-func (cv *Code) ApplySplitsSettings(sv *core.Splits) {
-	if cv.Settings.TabsUnder {
-		sv.SetTiles(core.TileSpan, core.TileSecondLong)
-	} else {
-		sv.SetTiles(core.TileSpan, core.TileSpan, core.TileSpan, core.TileSpan)
-	}
-	sv.SetSplits(cv.Settings.Splits[:]...)
-	sv.Update()
-}
-
 // ApplySettingsAction applies current settings to the project, and updates the project
 func (cv *Code) ApplySettingsAction() {
 	cv.ApplySettings()
-	cv.SplitsSetView(cv.Settings.SplitName)
 	cv.SetStatus("Applied settings")
 }
 
@@ -432,52 +396,6 @@ func (cv *Code) EditProjectSettings() { //types:add
 			cv.ApplySettingsAction()
 		})
 	}
-}
-
-func (cv *Code) CallSplitsSetView(ctx core.Widget) {
-	fb := core.NewSoloFuncButton(ctx).SetFunc(cv.SplitsSetView)
-	fb.Args[0].SetValue(cv.Settings.SplitName)
-	fb.CallFunc()
-}
-
-// SplitsSetView sets split view splitters to given named setting
-func (cv *Code) SplitsSetView(split SplitName) { //types:add
-	sv := cv.Splits()
-	sp, _, ok := AvailableSplits.SplitByName(split)
-	if ok {
-		cv.Settings.Splits = sp.Splits
-		cv.Settings.TabsUnder = sp.TabsUnder
-		cv.Settings.SplitName = split
-		cv.ApplySplitsSettings(sv)
-		if !cv.PanelIsOpen(cv.ActiveEditorIndex + TextEditor1Index) {
-			cv.SetActiveEditorIndex((cv.ActiveEditorIndex + 1) % 2)
-		}
-	}
-}
-
-// SplitsSave saves current splitter settings to named splitter settings under
-// existing name, and saves to settings file
-func (cv *Code) SplitsSave(split SplitName) { //types:add
-	sv := cv.Splits()
-	sp, _, ok := AvailableSplits.SplitByName(split)
-	if ok {
-		sp.SaveSplits(sv.Splits())
-		AvailableSplits.SaveSettings()
-	}
-}
-
-// SplitsSaveAs saves current splitter settings to new named splitter settings, and
-// saves to settings file
-func (cv *Code) SplitsSaveAs(name, desc string) { //types:add
-	sv := cv.Splits()
-	tabUnder := len(sv.Tiles) == 2
-	AvailableSplits.Add(name, desc, sv.Splits(), tabUnder)
-	AvailableSplits.SaveSettings()
-}
-
-// SplitsEdit opens the SplitsView editor to customize saved splitter settings
-func (cv *Code) SplitsEdit() { //types:add
-	SplitsView(&AvailableSplits)
 }
 
 // LangDefaults applies default language settings based on MainLang: the

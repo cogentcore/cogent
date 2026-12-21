@@ -271,9 +271,6 @@ func (ls *Lists) Init() {
 			e.SetHandled()
 		}
 	})
-	ls.OnShow(func(e events.Event) {
-		ls.applySplits()
-	})
 	// the layout is made when the plan is, after Mobile is set
 	ls.Maker(func(p *tree.Plan) {
 		if ls.Mobile {
@@ -282,9 +279,7 @@ func (ls *Lists) Init() {
 		}
 		tree.AddAt(p, "splits", func(w *core.Splits) {
 			w.SetSplits(0.2, 0.8)
-			w.OnChange(func(e events.Event) {
-				ls.saveSplits()
-			})
+			w.SaveName = "main" // saved for each screen
 			tree.AddChild(w, ls.initTreeFrame)
 			tree.AddChild(w, func(w *core.Frame) {
 				w.Styler(func(s *styles.Style) {

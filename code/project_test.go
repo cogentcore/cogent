@@ -7,7 +7,6 @@ package code
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"cogentcore.org/core/base/fileinfo"
@@ -105,69 +104,44 @@ func TestCodeProject(t *testing.T) {
 	})
 }
 
-// TestCodeSettings tests applying project settings and the named splits,
-// and the editors of the settings.
+// TestCodeSettings tests applying project settings and the named
+// layouts of the splits.
 func TestCodeSettings(t *testing.T) {
 	tmp := tempDir(t)
 	writeFiles(t, tmp, map[string]string{"a.go": "package a\n"})
 	b, cv := newTestCode(t, tmp)
-	saved := slices.Clone(AvailableSplits)
-	t.Cleanup(func() { AvailableSplits = saved; AvailableSplitNames = saved.Names() })
 	core.AssertRender(t, b, "settings", func() {
 		locked(b, func() {
+			sv := cv.Splits()
+			assert.Equal(t, "code", sv.SaveName)
 			cv.SplitsSetView("Small")
-			assert.Equal(t, SplitName("Small"), cv.Settings.SplitName)
-			assert.False(t, cv.Settings.Splits[2] > 0, "one editor")
+			assert.Equal(t, "Small", sv.LayoutName())
+			assert.True(t, sv.ChildIsCollapsed(TextEditor2Index), "one editor")
 			cv.SplitsSetView("Wide")
-			assert.False(t, cv.Settings.TabsUnder)
+			assert.Len(t, sv.Tiles, 4, "tabs to the right")
 			cv.SplitsSetView("none")
-			assert.Equal(t, SplitName("Wide"), cv.Settings.SplitName)
+			assert.Equal(t, "Wide", sv.LayoutName())
 
-			cv.SplitsSaveAs("Mine", "my splits")
-			sp, _, ok := AvailableSplits.SplitByName("Mine")
-			require.True(t, ok)
-			assert.Equal(t, "Mine", sp.Label())
-			assert.Contains(t, AvailableSplitNames, "Mine")
-			cv.SplitsSave("Mine")
-			_, _, ok = AvailableSplits.SplitByName("")
-			assert.False(t, ok)
+			cv.SplitsSaveAs("Mine")
+			assert.Contains(t, splitNames(), "Mine")
+			assert.Equal(t, "Mine", sv.LayoutName())
+			cv.SplitsDelete("Mine")
+			assert.NotContains(t, splitNames(), "Mine")
+			assert.Equal(t, "", sv.LayoutName())
 
+			cv.SplitsSetView("Compact")
 			cv.GrabSettings()
-			cv.Settings.Splits = [4]float32{.2, .4, .4, .2}
-			cv.Settings.TabsUnder = false
 			cv.ApplySettingsAction()
+			assert.Equal(t, "Compact", sv.LayoutName(), "not changed by the project settings")
 			cv.EditProjectSettings()
-			cv.SplitsEdit()
-		})
-
-		// the editor of the splits can save them to the settings when changed
-		var save *core.Button
-		sv := windowBody("Available Splitter Settings: can duplicate an existing (using context menu) as starting point for new one")
-		require.NotNil(t, sv)
-		locked(sv, func() {
-			save = core.ButtonByText(sv.Scene, "Save to settings")
-			require.NotNil(t, save)
-			AvailableSplitsChanged = true
-			save.Restyle()
-			assert.False(t, save.IsDisabled(), "enabled when changed")
 		})
 	})
 }
 
-// TestSettingsFiles tests saving and opening the named splits and
-// registers, and the commands of projects.
+// TestSettingsFiles tests saving and opening the registers, and the
+// commands of projects.
 func TestSettingsFiles(t *testing.T) {
 	tmp := tempDir(t)
-	var sp Splits
-	sp.CopyFrom(StandardSplits)
-	sp.Add("X", "x", []float32{.1, .2, .3, .4}, true)
-	fn := core.Filename(filepath.Join(tmp, "splits.json"))
-	require.NoError(t, sp.Save(fn))
-	var sp2 Splits
-	require.NoError(t, sp2.Open(fn))
-	assert.Equal(t, sp.Names(), sp2.Names())
-	require.NoError(t, sp2.Open(core.Filename(filepath.Join(tmp, "none.json"))), "nothing to open")
-
 	rg := Registers{"a": "some long text that is more than twenty"}
 	rfn := core.Filename(filepath.Join(tmp, "regs.toml"))
 	require.NoError(t, rg.Save(rfn))

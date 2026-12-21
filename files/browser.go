@@ -71,7 +71,7 @@ func (fl *Files) Init() {
 	})
 	fl.OnFirst(events.KeyChord, fl.filesKeys)
 	fl.OnShow(func(e events.Event) {
-		fl.applySplits()
+		fl.updateSplitsChooser()
 		fl.Tree.OpenPath(fl.Root)
 		fl.OpenConsoleTab()
 		if !fl.dragWindow {
@@ -83,16 +83,12 @@ func (fl *Files) Init() {
 	})
 
 	tree.AddChildAt(fl, "splits", func(w *core.Splits) {
-		w.OnChange(func(e events.Event) {
-			fl.saveSplits()
-		})
+		fl.configSplits(w)
 		tree.AddChildAt(w, "left", func(w *core.Splits) {
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
 			})
-			w.OnChange(func(e events.Event) {
-				fl.saveSplits()
-			})
+			fl.configTreeSplits(w)
 			tree.AddChildAt(w, "filetree", func(w *core.Frame) {
 				w.Styler(func(s *styles.Style) {
 					s.Direction = styles.Column
@@ -456,11 +452,14 @@ func (fl *Files) MakeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.Chooser) {
 		fl.splitsChooser = w
-		w.SetStrings(splitNames()...).SetCurrentValue(string(splitByName(Settings.Splits).Name))
+		w.SetStrings(splitNames()...)
+		if sv := fl.Splits(); sv != nil {
+			w.SetCurrentValue(sv.LayoutName())
+		}
 		chord, _, _ := strings.Cut(string(KeySetSplit.Chord()), "\n")
 		w.SetTooltip("The layout of the panels (" + chord + ")")
 		w.OnChange(func(e events.Event) {
-			fl.setSplits(SplitName(w.CurrentItem.Value.(string)))
+			fl.SplitsSetView(SplitName(w.CurrentItem.Value.(string)))
 		})
 	})
 }

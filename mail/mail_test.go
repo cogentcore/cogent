@@ -885,6 +885,9 @@ func TestSavedLayout(t *testing.T) {
 	old := *Settings
 	t.Cleanup(func() { *Settings = old })
 	Settings.File = filepath.Join(t.TempDir(), "settings.toml")
+	// the splits are saved for each screen, in the temporary data
+	// directory of the offscreen app
+	os.Remove(filepath.Join(core.TheApp.AppDataDir(), "splits.json"))
 	b, a := newTestApp(t, newIMAP(t))
 	core.RenderImage(b, func() {
 		require.NoError(t, a.cacheMessages())
@@ -894,15 +897,13 @@ func TestSavedLayout(t *testing.T) {
 		a.list.ColumnWidths = map[string]float32{"From": 123}
 		a.list.SetSortFieldName("Subject:up")
 		a.list.SendChange()
-		a.splits.SetSplits(0.2, 0.3, 0.5)
-		a.splits.SendChange()
+		a.splits.ToggleHandle(0) // collapses the sidebar, saved for the screen
 		acct := a.mailboxes.ChildByName(testEmail).(*MailboxTree)
 		assert.False(t, acct.Closed, "an account is open")
 		acct.Close()
 	}))
 	assert.Equal(t, map[string]float32{"From": 123}, Settings.ColumnWidths)
 	assert.Equal(t, "Subject:up", Settings.Sort)
-	assert.InDeltaSlice(t, []float32{0.2, 0.3, 0.5}, Settings.Splits, 0.001)
 	assert.Equal(t, map[string]bool{testEmail: false}, Settings.OpenMailboxes)
 	saved, err := os.ReadFile(Settings.File)
 	require.NoError(t, err)
@@ -916,7 +917,7 @@ func TestSavedLayout(t *testing.T) {
 	}), core.Locked(b2, func() {
 		assert.Equal(t, "Subject:up", a2.list.SortFieldName())
 		assert.Equal(t, float32(123), a2.list.ColumnWidths["From"])
-		assert.InDeltaSlice(t, []float32{0.2, 0.3, 0.5}, a2.splits.Splits(), 0.001)
+		assert.InDeltaSlice(t, []float32{0, 0.55, 0.45}, a2.splits.Splits(), 0.001)
 		assert.True(t, a2.mailboxes.ChildByName(testEmail).(*MailboxTree).Closed)
 	}))
 }

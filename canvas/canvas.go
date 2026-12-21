@@ -147,11 +147,8 @@ func (cv *Canvas) Init() {
 			w.Maker(cv.MakeTools)
 		})
 		tree.AddChildAt(w, "splits", func(w *core.Splits) {
-			w.SetSplits(Splits[:]...)
-			w.OnChange(func(e events.Event) {
-				copy(Splits[:], w.Splits())
-				SaveSplits()
-			})
+			w.SetSplits(0.15, 0.60, 0.25)
+			w.SaveName = "main" // saved for each screen
 			tree.AddChildAt(w, "layer-tree", func(w *core.Frame) {
 				cv.layerTree = w
 				w.Styler(func(s *styles.Style) {

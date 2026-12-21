@@ -152,7 +152,7 @@ func (cv *Code) Init() {
 	})
 
 	tree.AddChildAt(cv, "splits", func(w *core.Splits) {
-		cv.ApplySplitsSettings(w)
+		cv.configSplits(w)
 		tree.AddChildAt(w, "filetree", func(w *core.Frame) {
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
@@ -483,7 +483,6 @@ func (cv *Code) openPath(path core.Filename) *Code { //types:add
 		// cv.UpdateFiles()
 		cv.GuessMainLang()
 		cv.LangDefaults()
-		cv.SplitsSetView(SplitName(AvailableSplitNames[0]))
 		if fnm != "" {
 			cv.NextViewFile(fnm)
 		}

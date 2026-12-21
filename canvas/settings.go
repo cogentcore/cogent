@@ -7,9 +7,6 @@ package canvas
 import (
 	"path/filepath"
 
-	"cogentcore.org/core/base/errors"
-	"cogentcore.org/core/base/fsx"
-	"cogentcore.org/core/base/iox/jsonx"
 	"cogentcore.org/core/base/iox/tomlx"
 	"cogentcore.org/core/core"
 )
@@ -71,13 +68,11 @@ func (se *SettingsData) Update() {
 
 func (se *SettingsData) Save() error {
 	SavePaths()
-	SaveSplits()
 	return tomlx.Save(se, se.Filename())
 }
 
 func (se *SettingsData) Open() error {
 	OpenPaths()
-	OpenSplits()
 	return tomlx.Open(se, se.Filename())
 }
 
@@ -103,32 +98,4 @@ func OpenPaths() {
 	pdir := core.TheApp.AppDataDir()
 	pnm := filepath.Join(pdir, SavedPathsFilename)
 	RecentPaths.Open(pnm)
-}
-
-////////   Splits
-
-var (
-	// Splits are the proportions for main window splits, saved and loaded
-	Splits = [3]float32{0.15, 0.60, 0.25}
-
-	// SplitsSettingsFilename is the name of the settings file in App prefs
-	// directory for saving / loading the current splits
-	SplitsSettingsFilename = "splits-settings.json"
-)
-
-// OpenSplits opens last saved splits from settings file.
-func OpenSplits() {
-	pdir := core.TheApp.AppDataDir()
-	pnm := filepath.Join(pdir, SplitsSettingsFilename)
-	if !errors.Log1(fsx.FileExists(pnm)) {
-		return
-	}
-	jsonx.Open(&Splits, pnm)
-}
-
-// SaveSplits saves named splits to a json-formatted file.
-func SaveSplits() {
-	pdir := core.TheApp.AppDataDir()
-	pnm := filepath.Join(pdir, SplitsSettingsFilename)
-	jsonx.Save(&Splits, pnm)
 }

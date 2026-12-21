@@ -375,13 +375,7 @@ func (a *App) Init() {
 	tree.AddChild(a, func(w *core.Splits) {
 		a.splits = w
 		w.SetSplits(0.15, 0.4, 0.45)
-		if len(Settings.Splits) == 3 {
-			w.SetSplits(Settings.Splits...)
-		}
-		w.OnChange(func(e events.Event) {
-			Settings.Splits = w.Splits()
-			a.saveSettings()
-		})
+		w.SaveName = "main"                    // saved for each screen
 		tree.AddChild(w, func(w *core.Frame) { // the sidebar
 			a.sidebar = w
 			w.Styler(func(s *styles.Style) {
@@ -471,7 +465,7 @@ func (a *App) showMailbox(email, mailbox string) {
 	if changed {
 		a.selectedRows = nil
 	}
-	a.searchEmail = "" // chosen to be shown
+	a.searchEmail = ""   // chosen to be shown
 	a.offerSignIn(email) // when clicked, if it is not signed in
 	if email != a.currentEmail {
 		a.currentEmail = email

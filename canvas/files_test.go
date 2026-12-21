@@ -188,17 +188,12 @@ func TestSettings(t *testing.T) {
 	rp := RecentPaths
 	defer func() { RecentPaths = rp }()
 	RecentPaths = core.FilePaths{"a.svg"}
-	Splits[0] = 0.2
 	require.NoError(t, se.Save())
 	RecentPaths = nil
-	Splits[0] = 0.1
 	se.SnapZone = 1
 	require.NoError(t, se.Open())
 	assert.Equal(t, 3, se.SnapZone)
 	assert.Equal(t, core.FilePaths{"a.svg"}, RecentPaths)
-	assert.Equal(t, float32(0.2), Splits[0])
-	Splits[0] = 0.15
-	SaveSplits()
 }
 
 // TestKeys tests the editing keys in the drawing.
