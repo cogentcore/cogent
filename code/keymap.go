@@ -173,9 +173,15 @@ var defaultMultiAKeys = KeyMap{
 // elsewhere), and the chords of its other key functions are not used, so
 // that they keep their standard functions.
 func DefaultKeys(km *keymap.Map) KeyMap {
+	return defaultKeys(km, false)
+}
+
+// defaultKeys returns [DefaultKeys], with all of them if all, including
+// those whose chords the key map uses.
+func defaultKeys(km *keymap.Map, all bool) KeyMap {
 	keys := KeyMap{}
 	add := func(c key.Chord, f KeyFunctions) {
-		if _, used := (*km)[c]; !used {
+		if _, used := (*km)[c]; all || !used {
 			keys[c] = f
 		}
 	}
@@ -199,55 +205,91 @@ func DefaultKeys(km *keymap.Map) KeyMap {
 	return keys
 }
 
-// addDefaultKeys adds the default keyboard shortcuts ([DefaultKeys]) of
-// the commands that are not in [SettingsData.KeysKnown] to
-// [SettingsData.Keys], for chords that are free: all of them at first, and
-// those of new commands after, as in Cogent Mail.
-func (se *SettingsData) addDefaultKeys() {
-	if se.Keys == nil {
-		se.Keys = KeyMap{}
+// syncKeys updates the keyboard shortcuts of Code, [SettingsData.Keys],
+// as the [DefaultKeys] of the active key map with the changes from them
+// that are saved, [SettingsData.KeyChanges] and [SettingsData.KeysRemoved],
+// so that new and changed defaults apply to the keys that were not
+// changed. The changes are first updated from the keys, as edited in the
+// settings, and the key sequences of the changes are moved to the
+// chords of the active key map if it is not the one that they are for
+// ([SettingsData.KeysMap]).
+func (se *SettingsData) syncKeys() {
+	if keymap.ActiveMap == nil {
+		return
 	}
-	se.updateKeysMap()
-	for c, f := range DefaultKeys(keymap.ActiveMap) {
-		if _, used := se.Keys[c]; !used && !slices.Contains(se.KeysKnown, f) {
-			se.Keys[c] = f
+	if se.OldKeys != nil {
+		se.migrateKeys()
+	} else if se.Keys != nil && se.keysDefaults != nil {
+		se.KeyChanges, se.KeysRemoved = keymap.KeyChanges(se.Keys, se.keysDefaults)
+	}
+	if am := keymap.ActiveMapName; se.KeysMap != am {
+		if old, _, ok := keymap.AvailableMaps.MapByName(se.KeysMap); ok {
+			remap := remapKeySequences(old, keymap.ActiveMap)
+			changes := KeyMap{}
+			for c, f := range se.KeyChanges {
+				changes[remap(c)] = f
+			}
+			for i, c := range se.KeysRemoved {
+				se.KeysRemoved[i] = remap(c)
+			}
+			se.KeyChanges = changes
 		}
+		se.KeysMap = am
 	}
-	se.KeysKnown = KeyFunctionsValues()
-	se.KeysMap = keymap.ActiveMapName
+	se.keysDefaults = DefaultKeys(keymap.ActiveMap)
+	se.Keys = keymap.ApplyKeyChanges(se.keysDefaults, se.KeyChanges, se.KeysRemoved)
 }
 
-// keys returns the keyboard shortcuts of Code, [DefaultKeys] before they
-// are set (see [SettingsData.addDefaultKeys]), with the key sequences for
-// the active key map (see [SettingsData.updateKeysMap]).
-func (se *SettingsData) keys() KeyMap {
-	if se.Keys == nil {
-		return DefaultKeys(keymap.ActiveMap)
+// migrateKeys converts the keyboard shortcuts saved by earlier versions,
+// which saved all of them ([SettingsData.OldKeys]), to the changes from the
+// defaults: a key with any default function of its chord, for any key map,
+// is a default one (as Control+/ for comment out, which earlier versions
+// added for the Emacs key maps too, where it is Undo), and the default keys
+// of the commands then known ([SettingsData.KeysKnown]) that are not there
+// were removed.
+func (se *SettingsData) migrateKeys() {
+	km, _, ok := keymap.AvailableMaps.MapByName(se.KeysMap)
+	if !ok {
+		km = keymap.ActiveMap
+		se.KeysMap = keymap.ActiveMapName
 	}
-	se.updateKeysMap()
+	all := defaultKeys(km, true)
+	se.KeyChanges, se.KeysRemoved = nil, nil
+	for c, f := range se.OldKeys {
+		if df, ok := all[c]; !ok || df != f {
+			if se.KeyChanges == nil {
+				se.KeyChanges = KeyMap{}
+			}
+			se.KeyChanges[c] = f
+		}
+	}
+	for c, f := range DefaultKeys(km) {
+		if _, ok := se.OldKeys[c]; !ok && slices.Contains(se.KeysKnown, f) {
+			se.KeysRemoved = append(se.KeysRemoved, c)
+		}
+	}
+	slices.Sort(se.KeysRemoved)
+	se.OldKeys, se.KeysKnown = nil, nil
+}
+
+// keys returns the keyboard shortcuts of Code (see [SettingsData.syncKeys]),
+// for the active key map.
+func (se *SettingsData) keys() KeyMap {
+	if se.Keys == nil || se.KeysMap != keymap.ActiveMapName {
+		se.syncKeys()
+	}
 	return se.Keys
 }
 
-// updateKeysMap updates the key sequences of [SettingsData.Keys] for the
-// active key map in the core settings, if it is not the one that they are
-// for ([SettingsData.KeysMap]): those that start with a chord of
-// [keymap.MultiA] or [keymap.MultiB] of that one start with the first
-// chord of the same function in the active one, as Control+X on the Mac and
-// Control+E elsewhere, so that they keep working when the key map is
-// changed, with any changes made to them.
-func (se *SettingsData) updateKeysMap() {
-	am := keymap.ActiveMapName
-	if se.KeysMap == am || keymap.ActiveMap == nil {
-		return
-	}
-	defer func() { se.KeysMap = am }()
-	old, _, ok := keymap.AvailableMaps.MapByName(se.KeysMap)
-	if !ok || se.Keys == nil {
-		return
-	}
+// remapKeySequences returns a function that returns the given chord with
+// a first chord of [keymap.MultiA] or [keymap.MultiB] of the old key map
+// replaced by the first chord of the same function of the new one, as
+// Control+X on the Mac and Control+E elsewhere, so that key sequences keep
+// working when the key map is changed.
+func remapKeySequences(old, km *keymap.Map) func(c key.Chord) key.Chord {
 	prefix := map[key.Chord]key.Chord{} // old first chord -> new
 	for _, kf := range []keymap.Functions{keymap.MultiA, keymap.MultiB} {
-		if cs := keymap.ActiveMap.ChordFor(kf); cs != "" {
+		if cs := km.ChordFor(kf); cs != "" {
 			nc := key.Chord(strings.Split(string(cs), "\n")[0])
 			for c, f := range *old {
 				if f == kf {
@@ -256,16 +298,14 @@ func (se *SettingsData) updateKeysMap() {
 			}
 		}
 	}
-	keys := KeyMap{}
-	for c, f := range se.Keys {
+	return func(c key.Chord) key.Chord {
 		if first, rest, seq := strings.Cut(string(c), " "); seq {
 			if nc, has := prefix[key.Chord(first)]; has {
-				c = nc + " " + key.Chord(rest)
+				return nc + " " + key.Chord(rest)
 			}
 		}
-		keys[c] = f
+		return c
 	}
-	se.Keys = keys
 }
 
 // keyOf returns the command of Code of the given chord, which can be a key

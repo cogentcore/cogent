@@ -105,27 +105,41 @@ func DefaultKeys() KeyMap {
 	}
 }
 
-// addDefaultKeys adds the default keyboard shortcuts ([DefaultKeys]) of the
-// actions that are not in [SettingsData.KeysKnown] to [SettingsData.Keys],
-// for chords that are free: all of them at first, and those of new actions
-// after.
-func (sd *SettingsData) addDefaultKeys() {
-	if sd.Keys == nil {
-		sd.Keys = KeyMap{}
+// syncKeys updates the keyboard shortcuts, [SettingsData.Keys], as the
+// [DefaultKeys] with the changes from them that are saved,
+// [SettingsData.KeyChanges] and [SettingsData.KeysRemoved], so that new and
+// changed defaults apply to the keys that were not changed. The changes
+// are first updated from the keys, as edited in the settings.
+func (sd *SettingsData) syncKeys() {
+	defaults := DefaultKeys()
+	if sd.OldKeys != nil {
+		sd.migrateKeys(defaults)
+	} else if sd.Keys != nil {
+		sd.KeyChanges, sd.KeysRemoved = keymap.KeyChanges(sd.Keys, defaults)
 	}
-	for c, f := range DefaultKeys() {
-		if _, used := sd.Keys[c]; !used && !slices.Contains(sd.KeysKnown, f) {
-			sd.Keys[c] = f
-		}
-	}
-	sd.KeysKnown = KeyFunctionsValues()
+	sd.Keys = keymap.ApplyKeyChanges(defaults, sd.KeyChanges, sd.KeysRemoved)
 }
 
-// keys returns the keyboard shortcuts, [DefaultKeys] before they are set
-// (see [SettingsData.addDefaultKeys]).
+// migrateKeys converts the keyboard shortcuts saved by earlier versions,
+// which saved all of them ([SettingsData.OldKeys]), to the changes from the
+// given defaults: the default keys of the actions then known
+// ([SettingsData.KeysKnown]) that are not there were removed.
+func (sd *SettingsData) migrateKeys(defaults KeyMap) {
+	sd.KeyChanges, _ = keymap.KeyChanges(sd.OldKeys, defaults)
+	sd.KeysRemoved = nil
+	for c, f := range defaults {
+		if _, ok := sd.OldKeys[c]; !ok && slices.Contains(sd.KeysKnown, f) {
+			sd.KeysRemoved = append(sd.KeysRemoved, c)
+		}
+	}
+	slices.Sort(sd.KeysRemoved)
+	sd.OldKeys, sd.KeysKnown = nil, nil
+}
+
+// keys returns the keyboard shortcuts (see [SettingsData.syncKeys]).
 func (sd *SettingsData) keys() KeyMap {
 	if sd.Keys == nil {
-		return DefaultKeys()
+		sd.syncKeys()
 	}
 	return sd.Keys
 }

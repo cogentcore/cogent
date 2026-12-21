@@ -5,8 +5,13 @@
 package code
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"cogentcore.org/core/base/iox/tomlx"
+	"github.com/stretchr/testify/require"
 
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/keymap"
@@ -39,19 +44,15 @@ func TestDefaultKeys(t *testing.T) {
 // of Code start with the chords of the active key map after it changes,
 // with the changes made to them.
 func TestKeysMapChange(t *testing.T) {
-	prevMap, prevKeys, prevKnown, prevKeysMap := keymap.ActiveMapName, Settings.Keys, Settings.KeysKnown, Settings.KeysMap
-	defer func() {
-		keymap.SetActiveMapName(prevMap)
-		Settings.Keys, Settings.KeysKnown, Settings.KeysMap = prevKeys, prevKnown, prevKeysMap
-	}()
+	saveKeySettings(t)
 	keymap.SetActiveMapName("LinuxStandard") // Control+E for MultiB
-	Settings.Keys, Settings.KeysKnown, Settings.KeysMap = nil, nil, ""
-	Settings.addDefaultKeys()
+	Settings.syncKeys()
 	f, ok := keyOf("Control+E o")
 	assert.True(t, ok)
 	assert.Equal(t, KeyNextPanel, f)
 	delete(Settings.Keys, "Control+E r")
 	Settings.Keys["Control+E z"] = KeyRunProject // a change
+	Settings.syncKeys()                          // (as when the settings are applied)
 
 	keymap.SetActiveMapName("MacEmacs") // Control+X for MultiB
 	f, ok = keyOf("Control+X o")
@@ -65,4 +66,73 @@ func TestKeysMapChange(t *testing.T) {
 	_, ok = keyOf("Control+E o")
 	assert.False(t, ok)
 	assert.True(t, startsKeySequence("Control+X"))
+}
+
+// saveKeySettings saves the key map and the key settings, restoring them
+// at the end of the test, and resets the key settings.
+func saveKeySettings(t *testing.T) {
+	prevMap := keymap.ActiveMapName
+	prev := *Settings
+	t.Cleanup(func() {
+		keymap.SetActiveMapName(prevMap)
+		*Settings = prev
+	})
+	Settings.Keys, Settings.KeyChanges, Settings.KeysRemoved, Settings.KeysMap = nil, nil, nil, ""
+	Settings.OldKeys, Settings.KeysKnown, Settings.keysDefaults = nil, nil, nil
+}
+
+// TestKeyChangesSaved tests that only the changes of the keyboard shortcuts
+// from the defaults are saved, so that new and changed defaults apply to
+// the others.
+func TestKeyChangesSaved(t *testing.T) {
+	saveKeySettings(t)
+	keymap.SetActiveMapName("MacEmacs")
+	Settings.syncKeys()
+	assert.Empty(t, Settings.KeyChanges)
+	assert.Empty(t, Settings.KeysRemoved)
+	delete(Settings.Keys, "Control+X r")
+	Settings.Keys["Control+X z"] = KeyRunProject
+	Settings.Keys["Control+X o"] = KeyBufClose
+	Settings.syncKeys()
+	assert.Equal(t, KeyMap{"Control+X z": KeyRunProject, "Control+X o": KeyBufClose}, Settings.KeyChanges)
+	assert.Equal(t, []key.Chord{"Control+X r"}, Settings.KeysRemoved)
+
+	fnm := filepath.Join(t.TempDir(), "settings.toml")
+	require.NoError(t, tomlx.Save(Settings, fnm))
+	b, err := os.ReadFile(fnm)
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), "'Control+X f'", "a default key is not saved")
+	assert.Contains(t, string(b), "'Control+X z'")
+
+	// a new default key of a chord that is not changed applies
+	sd := &SettingsData{}
+	require.NoError(t, tomlx.Open(sd, fnm))
+	defaultMultiBKeys["Control+Q"] = KeyJump
+	defer delete(defaultMultiBKeys, "Control+Q")
+	sd.syncKeys()
+	assert.Equal(t, KeyJump, sd.Keys["Control+X Control+Q"], "a new default")
+	assert.Equal(t, KeyBufClose, sd.Keys["Control+X o"], "a change")
+	_, ok := sd.Keys["Control+X r"]
+	assert.False(t, ok, "removed")
+}
+
+// TestMigrateKeys tests that the keyboard shortcuts saved by earlier
+// versions, all of them, are converted to their changes from the defaults.
+func TestMigrateKeys(t *testing.T) {
+	saveKeySettings(t)
+	keymap.SetActiveMapName("MacEmacs")
+	old := defaultKeys(keymap.ActiveMap, true) // (with Control+/, as the earlier versions added)
+	delete(old, "Control+X r")
+	old["Control+X z"] = KeyRunProject
+	fnm := filepath.Join(t.TempDir(), "settings.toml")
+	require.NoError(t, tomlx.Save(map[string]any{"Keys": old, "KeysKnown": KeyFunctionsValues(), "KeysMap": "MacEmacs"}, fnm))
+	sd := &SettingsData{}
+	require.NoError(t, tomlx.Open(sd, fnm))
+	require.NotEmpty(t, sd.OldKeys)
+	sd.syncKeys()
+	assert.Equal(t, KeyMap{"Control+X z": KeyRunProject}, sd.KeyChanges)
+	assert.Equal(t, []key.Chord{"Control+X r"}, sd.KeysRemoved)
+	assert.Nil(t, sd.OldKeys)
+	_, ok := sd.Keys["Control+/"]
+	assert.False(t, ok, "Control+/ is Undo in the Emacs key maps")
 }

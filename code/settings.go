@@ -5,6 +5,7 @@
 package code
 
 import (
+	"cogentcore.org/core/events/key"
 	"path/filepath"
 	"strings"
 
@@ -70,18 +71,36 @@ type SettingsData struct { //types:add
 	// their chords, which can be key sequences of two chords (as Control+X
 	// o). They are in addition to the standard key functions of the key map
 	// in the core settings, whose chords they do not use by default (see
-	// [DefaultKeys]).
-	Keys KeyMap
+	// [DefaultKeys]). Only their changes from the defaults are saved
+	// ([SettingsData.KeyChanges] and [SettingsData.KeysRemoved]), so that
+	// new and changed defaults apply to the others.
+	Keys KeyMap `toml:"-" save:"-"`
 
-	// KeysKnown are the commands whose default keyboard shortcuts have been
-	// added to [SettingsData.Keys], so that those of commands added in later
-	// versions are added, but not again those that were removed.
-	KeysKnown []KeyFunctions `display:"-"`
+	// KeyChanges are the keyboard shortcuts of [SettingsData.Keys] that are
+	// not those of [DefaultKeys]: changed or added.
+	KeyChanges KeyMap `display:"-" toml:",omitempty"`
+
+	// KeysRemoved are the chords of the [DefaultKeys] that were removed
+	// from [SettingsData.Keys].
+	KeysRemoved []key.Chord `display:"-" toml:",omitempty"`
 
 	// KeysMap is the key map in the core settings that the key sequences of
-	// [SettingsData.Keys] are for, whose first chords are updated when it
-	// changes (see [SettingsData.updateKeysMap]).
+	// [SettingsData.KeyChanges] are for, whose first chords are updated when
+	// it changes (see [SettingsData.syncKeys]).
 	KeysMap keymap.MapName `display:"-"`
+
+	// OldKeys are all of the keyboard shortcuts, as saved by earlier
+	// versions, which are converted to [SettingsData.KeyChanges] (see
+	// [SettingsData.migrateKeys]).
+	OldKeys KeyMap `display:"-" save:"-" toml:"Keys,omitempty"`
+
+	// KeysKnown are the commands whose default keyboard shortcuts were
+	// added to the keys saved by earlier versions (see [SettingsData.OldKeys]).
+	KeysKnown []KeyFunctions `display:"-" save:"-" toml:",omitempty"`
+
+	// keysDefaults are the [DefaultKeys] that [SettingsData.Keys] were made
+	// from, against which their changes are found.
+	keysDefaults KeyMap
 
 	// executable paths for language servers, keyed by server id (gopls, typescript-language-server, pyright-langserver, pylsp, rust-analyzer, clangd, bash-language-server, vscode-json-language-server) -- paths or names to search in PATH if not an absolute path -- empty by default, meaning just search the PATH for the standard executable
 	LSExecs map[string]string `display:"-"`
@@ -116,6 +135,7 @@ func (se *FileSettings) Defaults() {
 }
 
 func (se *SettingsData) Save() error {
+	se.syncKeys() // (the changes of the keys are saved)
 	err := tomlx.Save(se, se.Filename())
 	if err != nil {
 		return err
@@ -128,6 +148,7 @@ func (se *SettingsData) Save() error {
 }
 
 func (se *SettingsData) Open() error {
+	se.keysDefaults = nil // (the changes of the keys are opened)
 	err := tomlx.Open(se, se.Filename())
 	if err != nil {
 		return err
@@ -141,7 +162,7 @@ func (se *SettingsData) Open() error {
 
 // Apply settings updates things according with settings
 func (se *SettingsData) Apply() { //types:add
-	se.addDefaultKeys()
+	se.syncKeys()
 }
 
 func (se *SettingsData) MakeToolbar(p *tree.Plan) {

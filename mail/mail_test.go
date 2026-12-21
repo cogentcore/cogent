@@ -1815,18 +1815,28 @@ func TestMailKeys(t *testing.T) {
 func TestDefaultKeys(t *testing.T) {
 	sd := &SettingsData{}
 	sd.Defaults()
-	sd.addDefaultKeys()
+	sd.syncKeys()
 	assert.Equal(t, DefaultKeys(), sd.Keys)
+	assert.Empty(t, sd.KeyChanges)
 	delete(sd.Keys, "Command+X")
-	sd.addDefaultKeys()
+	sd.Keys["Command+Shift+L"] = KeyReply // a change
+	sd.syncKeys()
 	assert.NotContains(t, sd.Keys, key.Chord("Command+X"), "removed")
+	assert.Equal(t, []key.Chord{"Command+X"}, sd.KeysRemoved)
+	assert.Equal(t, KeyMap{"Command+Shift+L": KeyReply}, sd.KeyChanges, "only the changes are saved")
 
-	sd.KeysKnown = slices.DeleteFunc(sd.KeysKnown, func(f KeyFunctions) bool { return f == KeyRefresh || f == KeyStar })
-	delete(sd.Keys, "Command+Shift+N")
-	sd.Keys["Command+Shift+L"] = KeyReply // its chord is used
-	sd.addDefaultKeys()
+	// the keys saved by earlier versions, all of them, are converted to
+	// their changes, and the default keys of new actions are added
+	old := DefaultKeys()
+	delete(old, "Command+Shift+N") // the key of a new action
+	delete(old, "Command+X")       // removed
+	old["Command+Shift+L"] = KeyReply
+	sd = &SettingsData{OldKeys: old, KeysKnown: slices.DeleteFunc(KeyFunctionsValues(), func(f KeyFunctions) bool { return f == KeyRefresh })}
+	sd.syncKeys()
 	assert.Equal(t, KeyRefresh, sd.Keys["Command+Shift+N"], "a new action")
 	assert.Equal(t, KeyReply, sd.Keys["Command+Shift+L"], "not changed")
+	assert.Equal(t, []key.Chord{"Command+X"}, sd.KeysRemoved)
+	assert.Nil(t, sd.OldKeys)
 
 	x := key.Chord("Command+X")
 	assert.True(t, isTextKey(x.PlatformChord(), x), "Cut")
