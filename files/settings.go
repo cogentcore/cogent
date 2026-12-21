@@ -31,6 +31,14 @@ type SettingsData struct { //types:add
 	// Terminal is the command to run in terminals, with its arguments,
 	// such as goal; the default is the user's shell.
 	Terminal string
+
+	// StartWithDefaultTabs opens the default tabs, saved with Save tabs
+	// as default, in new windows, instead of the root folder and one
+	// terminal.
+	StartWithDefaultTabs bool
+
+	// DefaultTabs are the tabs saved with Save tabs as default.
+	DefaultTabs DefaultTabs `display:"-"`
 }
 
 // Apply applies the settings to the open [Files].

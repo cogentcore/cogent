@@ -74,7 +74,10 @@ func (fl *Files) Init() {
 		fl.updateSplitsChooser()
 		fl.Tree.OpenPath(fl.Root)
 		fl.OpenConsoleTab()
-		if !fl.dragWindow {
+		switch {
+		case fl.dragWindow:
+		case Settings.StartWithDefaultTabs && fl.openDefaultTabs(true):
+		default:
 			fl.recycleTerminal(TerminalTabName, fl.Root)
 		}
 		if fl.DirTabs().NumTabs() == 0 {
@@ -449,6 +452,12 @@ func (fl *Files) MakeToolbar(p *tree.Plan) {
 	// (Up is beside the path of the directory, in the directory table)
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(fl.TerminalHere).SetText("Terminal").SetIcon(icons.Terminal)
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		w.SetFunc(fl.SaveDefaultTabs).SetText("Save tabs as default").SetIcon(icons.Save)
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		w.SetFunc(fl.OpenDefaultTabs).SetText("Open default tabs").SetIcon(icons.Tab)
 	})
 	tree.Add(p, func(w *core.Chooser) {
 		fl.splitsChooser = w
