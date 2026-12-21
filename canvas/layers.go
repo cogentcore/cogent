@@ -215,8 +215,8 @@ func (cv *Canvas) UpdateLayers() {
 func (cv *Canvas) selectCurLayerRow() {
 	lyv := cv.layers
 	ci := cv.EditState.Layers.LayerIndexByName(cv.EditState.CurLayer)
-	lyv.ResetSelectedIndexes()
-	lyv.SelectedIndex = ci
+	lyv.ResetSelection()
+	lyv.SelectIndex(ci)
 	if ci >= 0 {
 		lyv.SelectIndex(ci)
 	}

@@ -304,7 +304,7 @@ func TestUndoFocus(t *testing.T) {
 		ls.Undo()
 		assert.Equal(t, "Apples", tf.Text(), "undone in the same text field")
 		assert.True(t, tf.StateIs(states.Focused), "which has the focus")
-		assert.Equal(t, 1, tt.SelectedIndex)
+		assert.Equal(t, 1, tt.SelectedIndex())
 	})
 }
 
@@ -793,7 +793,7 @@ func TestSearch(t *testing.T) {
 		enter()
 		b.AsyncLock()
 		assert.Equal(t, []string{"Dairy", "Yogurt"}, tableRows(ls))
-		assert.Equal(t, 1, ls.table.SelectedIndex)
+		assert.Equal(t, 1, ls.table.SelectedIndex())
 		tf.SetText("")
 		ls.setSearch("")
 		b.AsyncUnlock()
@@ -812,7 +812,7 @@ func TestSearch(t *testing.T) {
 		assert.Equal(t, "", tf.Text())
 		rows := tableRows(ls)
 		assert.Equal(t, "Cheese", rows[len(rows)-1])
-		assert.Equal(t, len(rows)-1, ls.table.SelectedIndex)
+		assert.Equal(t, len(rows)-1, ls.table.SelectedIndex())
 		require.Len(t, gr.Items, 4)
 		assert.JSONEq(t, `"Cheese"`, string(gr.Items[3].Values["Item"]), "saved")
 	})

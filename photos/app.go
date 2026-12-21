@@ -702,7 +702,7 @@ func (a *App) initTags(w *core.TreeTable) {
 		}
 	}
 	w.OnSelect(func(e events.Event) {
-		r := a.tagRowAt(w.SelectedIndex)
+		r := a.tagRowAt(w.SelectedIndex())
 		if r == nil {
 			return
 		}
@@ -871,14 +871,11 @@ func (a *App) selectTagRow(key string) {
 	if !ok {
 		return
 	}
-	a.tags.ResetSelectedIndexes() // none for All and Trash
-	a.tags.SelectedIndex = -1
+	a.tags.ResetSelection() // none for All and Trash
 	a.tags.NeedsRender()
 	for i, r := range *rows {
 		if r.Key == key {
-			a.tags.SelectedIndex = i
-			a.tags.ResetSelectedIndexes()
-			a.tags.SelectedIndexes[i] = struct{}{}
+			a.tags.SelectIndex(i)
 			a.tags.NeedsRender()
 			return
 		}
@@ -888,10 +885,10 @@ func (a *App) selectTagRow(key string) {
 // dropOnTags handles a drop of photos onto the tree of tags, which tags
 // them with the tag they are dropped on (see [App.dropOn]).
 func (a *App) dropOnTags(e events.Event) {
-	idx, ok := a.tags.IndexFromEvent(e)
+	row, ok := a.tags.SliceRowFromEvent(e)
 	var r *tagRow
 	if ok {
-		r = a.tagRowAt(idx)
+		r = a.tagRowAt(a.tags.SliceIndex(row))
 	}
 	if a.moveTagRows(e, r) {
 		return

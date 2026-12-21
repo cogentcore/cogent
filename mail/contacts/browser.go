@@ -102,7 +102,7 @@ func (br *Browser) Init() {
 					s.Grow.Set(1, 1)
 				})
 				w.OnSelect(func(e events.Event) {
-					if i := w.SelectedIndex; i >= 0 && i < len(br.shown) {
+					if i := w.SelectedIndex(); i >= 0 && i < len(br.shown) {
 						br.Select(br.shown[i])
 					}
 				})
@@ -203,7 +203,8 @@ func (br *Browser) updateShown() {
 		br.names = append(br.names, name)
 	}
 	if br.list != nil {
-		br.list.SelectedIndex = slices.Index(br.shown, br.current)
+		br.list.ResetSelection()
+		br.list.SelectIndex(slices.Index(br.shown, br.current))
 	}
 }
 
@@ -211,7 +212,8 @@ func (br *Browser) updateShown() {
 func (br *Browser) Select(c *Contact) {
 	br.current = c
 	if br.list != nil {
-		br.list.SelectedIndex = slices.Index(br.shown, c)
+		br.list.ResetSelection()
+		br.list.SelectIndex(slices.Index(br.shown, c))
 	}
 	if br.editor != nil {
 		br.editor.Update()

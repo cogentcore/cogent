@@ -227,9 +227,8 @@ func (ls *Lists) SetCurrent(l *List) {
 	ls.Current = l
 	ls.search = ""
 	if tt := ls.table; tt != nil { // which keeps its view for items of the same type
-		tt.SelectedIndex = -1
-		tt.ResetSelectedIndexes()
-		tt.StartIndex = 0
+		tt.ResetSelection()
+		tt.StartSliceRow = 0
 	}
 	ls.Update()
 }
@@ -474,7 +473,7 @@ func (ls *Lists) addSearched() {
 	if text != "" && len(lt.Fields) > 0 && lt.Fields[0].Type == Text {
 		reflect.ValueOf(item).Elem().Field(0).SetString(text)
 	}
-	tt.InsertItemAfter(tt.SelectedIndex, item)
+	tt.InsertItemAfter(tt.SelectedIndex(), item)
 	if sf := ls.searchField; sf != nil {
 		sf.SetText("")
 	}
@@ -607,8 +606,8 @@ func (ls *Lists) focusTable() {
 			return
 		}
 		switch {
-		case tt.SelectedIndex >= 0 && tt.SelectedIndex < tt.SliceSize:
-			tt.IndexGrabFocus(tt.SelectedIndex)
+		case tt.SelectedIndex() >= 0 && tt.SelectedIndex() < tt.SliceSize:
+			tt.IndexGrabFocus(tt.SelectedIndex())
 		case tt.SliceSize > 0:
 			tt.SelectIndexEvent(0, events.SelectOne) // which focuses it
 		default:
@@ -906,7 +905,7 @@ func (ls *Lists) makeItemTools(p *tree.Plan) {
 	table := func(f func(tt *core.TreeTable, idx int)) func(e events.Event) {
 		return func(e events.Event) {
 			if tt := ls.table; tt != nil {
-				f(tt, tt.SelectedIndex)
+				f(tt, tt.SelectedIndex())
 			}
 		}
 	}

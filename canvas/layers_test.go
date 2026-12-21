@@ -294,8 +294,8 @@ func TestLayerSwitches(t *testing.T) {
 	}), func(cv *Canvas) {
 		assert.False(t, cv.EditState.Layers[0].Vis, "LayerBG hidden")
 		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
-		assert.Equal(t, 1, cv.layers.SelectedIndex)
-		assert.Len(t, cv.layers.SelectedIndexes, 1)
+		assert.Equal(t, 1, cv.layers.SelectedIndex())
+		assert.Len(t, cv.layers.SelectedIndexes(), 1)
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		click(b, lock)
 		waitHandled(b)
@@ -303,13 +303,13 @@ func TestLayerSwitches(t *testing.T) {
 	}), func(cv *Canvas) {
 		assert.True(t, cv.EditState.Layers[0].Lock, "LayerBG locked")
 		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
-		assert.Equal(t, 1, cv.layers.SelectedIndex)
+		assert.Equal(t, 1, cv.layers.SelectedIndex())
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
 		click(b, name)
 	}), func(cv *Canvas) {
 		assert.Equal(t, "LayerBG", cv.EditState.CurLayer, "the name makes it current")
-		assert.Equal(t, 0, cv.layers.SelectedIndex)
+		assert.Equal(t, 0, cv.layers.SelectedIndex())
 		assert.True(t, cv.EditState.Layers[0].Vis, "which shows it")
 		assert.False(t, cv.EditState.Layers[0].Lock, "and unlocks it")
 		assert.True(t, LayerIsVisible(node(t, cv, "LayerBG")))

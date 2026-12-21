@@ -1940,7 +1940,7 @@ func TestSearchFoundMessage(t *testing.T) {
 		assert.Equal(t, "INBOX", a.showLabel)
 		require.Len(t, a.selectedRows, 1)
 		assert.Contains(t, rowMessages(a.selectedRows[0]), found, "its row, or that of its conversation")
-		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex))
+		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex()))
 	}))
 }
 

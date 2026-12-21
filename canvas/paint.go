@@ -285,13 +285,13 @@ func (pv *PaintSetter) Init() {
 				pv.strokeGrads = w
 				w.SetSlice(&pv.Canvas.EditState.Gradients)
 				w.OnSelect(func(e events.Event) {
-					pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
+					pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex()].Name
 					pv.SetStroke(pv.StrokeType, pv.StrokeType, pv.StrokeStops)
 				})
 				w.OnChange(func(e events.Event) {
 					pv.Canvas.UpdateGradients()
-					if w.SelectedIndex >= 0 {
-						pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
+					if w.SelectedIndex() >= 0 {
+						pv.StrokeStops = pv.Canvas.EditState.Gradients[w.SelectedIndex()].Name
 						pv.SetStroke(pv.StrokeType, pv.StrokeType, pv.StrokeStops)
 					}
 					w.Update()
@@ -374,13 +374,13 @@ func (pv *PaintSetter) Init() {
 				pv.fillGrads = w
 				w.SetSlice(&pv.Canvas.EditState.Gradients)
 				w.OnSelect(func(e events.Event) {
-					pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
+					pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex()].Name
 					pv.SetFill(pv.FillType, pv.FillType, pv.FillStops)
 				})
 				w.OnChange(func(e events.Event) {
 					pv.Canvas.UpdateGradients()
-					if w.SelectedIndex >= 0 {
-						pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex].Name
+					if w.SelectedIndex() >= 0 {
+						pv.FillStops = pv.Canvas.EditState.Gradients[w.SelectedIndex()].Name
 						pv.SetFill(pv.FillType, pv.FillType, pv.FillStops)
 					}
 					w.Update()
@@ -758,7 +758,7 @@ func (pv *PaintSetter) SelectStrokeGrad() {
 	es := &pv.Canvas.EditState
 	grl := &es.Gradients
 	sg := pv.strokeGrads
-	sg.ResetSelectedIndexes()
+	sg.ResetSelection()
 	for i, g := range *grl {
 		if g.Name == pv.StrokeStops {
 			sg.SelectIndex(i)
@@ -771,7 +771,7 @@ func (pv *PaintSetter) SelectFillGrad() {
 	es := &pv.Canvas.EditState
 	grl := &es.Gradients
 	sg := pv.fillGrads
-	sg.ResetSelectedIndexes()
+	sg.ResetSelection()
 	for i, g := range *grl {
 		if g.Name == pv.FillStops {
 			sg.SelectIndex(i)

@@ -184,7 +184,7 @@ func (cv *Canvas) Init() {
 							cv.selectCurLayerRow()
 							return
 						}
-						cv.SetCurLayerIndex(w.SelectedIndex)
+						cv.SetCurLayerIndex(w.SelectedIndex())
 					})
 					w.OnChange(func(e events.Event) {
 						cv.SyncLayers()

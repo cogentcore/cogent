@@ -78,8 +78,8 @@ func makeApp(b *core.Body, interval time.Duration) *core.Table {
 	selected := int32(-1)
 	tv.OnSelect(func(e events.Event) {
 		selected = -1
-		if tv.SelectedIndex >= 0 && tv.SelectedIndex < len(ts) {
-			selected = ts[tv.SelectedIndex].PID
+		if tv.SelectedIndex() >= 0 && tv.SelectedIndex() < len(ts) {
+			selected = ts[tv.SelectedIndex()].PID
 		}
 	})
 	selectedTask := func() *Task {
@@ -122,12 +122,12 @@ func makeApp(b *core.Body, interval time.Duration) *core.Table {
 					continue
 				}
 				ts = nts // (with the lock, as the table shows it)
-				tv.SortSlice()
+				tv.UpdateSliceSize()
+				tv.Sort()
 				// the selected task stays selected, at its new index
-				tv.ResetSelectedIndexes()
-				tv.SelectedIndex = slices.IndexFunc(ts, func(t *Task) bool { return t.PID == selected })
-				if tv.SelectedIndex >= 0 {
-					tv.SelectIndex(tv.SelectedIndex)
+				tv.ResetSelection()
+				if i := slices.IndexFunc(ts, func(t *Task) bool { return t.PID == selected }); i >= 0 {
+					tv.SelectIndex(i)
 				}
 				tv.Update()
 				tv.AsyncUnlock()

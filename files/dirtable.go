@@ -16,7 +16,6 @@ import (
 	"cogentcore.org/core/base/dirsort"
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fileinfo"
-	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/cursors"
 	"cogentcore.org/core/events"
@@ -173,7 +172,7 @@ func (dt *DirTable) Destroy() {
 func (dt *DirTable) SetDir(dir string) *DirTable {
 	dt.Dir = cleanDir(dir)
 	if dt.table != nil {
-		dt.table.ResetSelectedIndexes()
+		dt.table.ResetSelection()
 	}
 	dt.Update()
 	dt.SendChange()
@@ -190,7 +189,7 @@ func (dt *DirTable) SelectedFile() *fileinfo.FileInfo {
 	if dt.table == nil {
 		return nil
 	}
-	idx := dt.table.SelectedIndex
+	idx := dt.table.SelectedIndex()
 	if idx < 0 || idx >= len(dt.files) {
 		return nil
 	}
@@ -203,7 +202,11 @@ func (dt *DirTable) SelectedFiles() []*fileinfo.FileInfo {
 		return nil
 	}
 	var fis []*fileinfo.FileInfo
-	for _, idx := range dt.table.SelectedIndexesList(reflectx.Ascending) {
+	idxs := dt.table.SelectedIndexes()
+	slices.SortFunc(idxs, func(a, b int) int { // in the order of the rows
+		return dt.table.SliceRow(a) - dt.table.SliceRow(b)
+	})
+	for _, idx := range idxs {
 		if idx >= 0 && idx < len(dt.files) {
 			fis = append(fis, dt.files[idx])
 		}
@@ -281,19 +284,19 @@ func (dt *DirTable) readFiles() {
 	}
 }
 
-// sortFiles sorts the files by the field of the given name, up or down, in
-// the order of [dirsort.Sort], with the directories first, and returns
-// whether it is a field of it.
-func (dt *DirTable) sortFiles(field string, down bool) bool {
+// sortFiles sorts the given indexes of the files by the field of the given
+// name, up or down, in the order of [dirsort.Sort], with the directories
+// first, and returns whether it is a field of it.
+func (dt *DirTable) sortFiles(field string, down bool, indexes []int) bool {
 	s, ok := dirsort.Parse(field)
 	if !ok {
 		return false
 	}
 	s.Down = down
-	s.SortFiles(dt.files)
-	slices.SortStableFunc(dt.files, func(a, b *fileinfo.FileInfo) int {
+	slices.SortStableFunc(indexes, func(i, j int) int {
+		a, b := dt.files[i], dt.files[j]
 		if a.IsDir() == b.IsDir() {
-			return 0
+			return s.Compare(a, b)
 		}
 		if a.IsDir() {
 			return -1

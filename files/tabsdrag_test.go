@@ -193,13 +193,14 @@ func TestDirTableMultiSelect(t *testing.T) {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
 		assert.True(t, dt.table.ReadOnlyMultiSelect)
-		dt.table.SelectIndexEvent(0, events.SelectOne)
-		dt.table.SelectIndexEvent(2, events.ExtendOne)
+		dt.table.SelectIndexEvent(dt.table.SliceIndex(2), events.SelectOne)
+		dt.table.SelectIndexEvent(dt.table.SliceIndex(0), events.ExtendOne)
 		var got []string
 		for _, fi := range dt.SelectedFiles() {
 			got = append(got, fi.Name)
 		}
-		assert.Equal(t, []string{dt.files[0].Name, dt.files[2].Name}, got)
+		nms := names(dt)
+		assert.Equal(t, []string{nms[0], nms[2]}, got, "in the order of the rows")
 	})
 }
 

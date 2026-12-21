@@ -73,13 +73,20 @@ func testRoot(t *testing.T) string {
 	return root
 }
 
-// names returns the names of the files of the given table.
+// names returns the names of the files of the given table,
+// in the order of its rows.
 func names(dt *DirTable) []string {
 	var nms []string
-	for _, fi := range dt.files {
-		nms = append(nms, fi.Name)
+	for row := range dt.files {
+		nms = append(nms, dt.files[dt.table.SliceIndex(row)].Name)
 	}
 	return nms
+}
+
+// selectRow selects only the file in the given row of the given table.
+func selectRow(dt *DirTable, row int) {
+	dt.table.ResetSelection()
+	dt.table.SelectIndex(dt.table.SliceIndex(row))
 }
 
 // TestFiles tests the layout of the panels, the directory tabs, opened by
@@ -129,7 +136,7 @@ func TestFiles(t *testing.T) {
 		fl.DirUp()
 		assert.Equal(t, root, dt.Dir)
 		assert.Equal(t, filepath.Base(root), tab.Text)
-		dt.table.SelectedIndex = 1 // src
+		selectRow(dt, 1) // src
 		dt.openSelected()
 		assert.Equal(t, filepath.Join(root, "src"), dt.Dir)
 		assert.Equal(t, "src", tab.Text)
@@ -137,7 +144,7 @@ func TestFiles(t *testing.T) {
 
 		// back in docs, for the image
 		fl.DirUp()
-		dt.table.SelectedIndex = 0 // docs
+		selectRow(dt, 0) // docs
 		dt.openSelected()
 	})
 
@@ -233,7 +240,8 @@ func TestFavorites(t *testing.T) {
 		// selects the one that shows them
 		view := func(idx int) {
 			t.Helper()
-			fv.SelectedIndex = idx
+			fv.ResetSelection()
+			fv.SelectIndex(idx)
 			vm := core.NewScene()
 			for _, menu := range fv.ContextMenus {
 				menu(vm, image.Point{})
@@ -247,7 +255,8 @@ func TestFavorites(t *testing.T) {
 		view(0)
 		assert.Equal(t, ntabs+1, fl.DirTabs().NumTabs(), "shown already")
 		assert.Equal(t, root, fl.CurrentDirTable().Dir)
-		fv.SelectedIndex = 0
+		fv.ResetSelection()
+		fv.SelectIndex(0)
 
 		// Edit edits a copy of the favorite, which is set and saved on OK
 		ed := core.NewBody()
@@ -333,11 +342,11 @@ func TestContextMenus(t *testing.T) {
 		dt := fl.CurrentDirTable()
 		dirItems := []string{"Terminal here", "Add to favorites"}
 
-		dt.table.SelectedIndex = -1 // this directory
+		dt.table.ResetSelection() // this directory
 		assert.Subset(t, menuItems(dt.contextMenu), dirItems)
-		dt.table.SelectedIndex = 0 // docs
+		selectRow(dt, 0) // docs
 		assert.Subset(t, menuItems(dt.contextMenu), dirItems)
-		dt.table.SelectedIndex = 2 // a.go
+		selectRow(dt, 2) // a.go
 		for _, it := range dirItems {
 			assert.NotContains(t, menuItems(dt.contextMenu), it)
 		}
@@ -380,7 +389,7 @@ func TestContextMenus(t *testing.T) {
 		file := filepath.Join(root, "b.txt")
 		as, _ := apps.For(file)
 		openItems := []string{"Open with", "Change default app"}
-		dt.table.SelectedIndex = 3 // b.txt
+		selectRow(dt, 3) // b.txt
 		tableMenu := menuItems(dt.contextMenu)
 		nodes["b.txt"].SelectEvent(events.SelectOne) // (as the context menu does)
 		var nodeMenu []string

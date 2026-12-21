@@ -454,7 +454,7 @@ func (a *App) photoMenu(m *core.Scene, pos image.Point) {
 
 // tagMenu is the context menu of the tree of tags.
 func (a *App) tagMenu(m *core.Scene, pos image.Point) {
-	r := a.tagRowAt(a.tags.SelectedIndex)
+	r := a.tagRowAt(a.tags.SelectedIndex())
 	in := "" // the group of a new group
 	switch {
 	case r != nil && r.group != "":

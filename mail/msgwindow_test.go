@@ -142,8 +142,8 @@ func TestShowMailboxReads(t *testing.T) {
 		a.showMailbox(testEmail, "Work")
 		require.NotNil(t, a.rowAt(0))
 		assert.Equal(t, a.rowAt(0).message, a.readMessage, "the first message")
-		assert.Equal(t, 0, a.list.SelectedIndex)
-		assert.Len(t, a.list.SelectedIndexes, 1)
+		assert.Equal(t, 0, a.list.SelectedIndex())
+		assert.Len(t, a.list.SelectedIndexes(), 1)
 		assert.Contains(t, shown(), a.readMessage, "in the panel")
 		assert.False(t, a.list.ContainsFocus(), "the focus stays")
 		work := a.readMessage
@@ -156,7 +156,7 @@ func TestShowMailboxReads(t *testing.T) {
 		a.showMailbox(testEmail, "[Gmail]/Trash")
 		assert.Nil(t, a.readMessage, "none in an empty mailbox")
 		assert.Empty(t, shown())
-		assert.Empty(t, a.list.SelectedIndexes)
+		assert.Empty(t, a.list.SelectedIndexes())
 	}))
 }
 
@@ -330,7 +330,7 @@ func TestMultiSelectMouse(t *testing.T) {
 		a.ShowAllInboxes()
 		a.Update()
 	}), click(0, 0), click(2, shift), core.Locked(b, func() {
-		t.Log("inboxes", a.list.SelectedIndexes, len(a.selectedRows))
+		t.Log("inboxes", a.list.SelectedIndexes(), len(a.selectedRows))
 		assert.Len(t, a.selectedRows, 3, "three in a flat list of the inboxes")
 		Settings.ListViews.SetFlag(true, ViewConversations)
 		a.showMailbox(you, "INBOX")
@@ -354,7 +354,7 @@ func TestMultiSelectMouse(t *testing.T) {
 		}
 		a.updateMail() // as from the syncs, while selected
 	}), core.Locked(b, func() {
-		t.Log("after update", a.list.SelectedIndexes, a.list.SelectedIndex, len(a.selectedRows), len(a.rowsSelected()))
+		t.Log("after update", a.list.SelectedIndexes(), a.list.SelectedIndex(), len(a.selectedRows), len(a.rowsSelected()))
 		require.Len(t, a.rowsSelected(), 2, "still two selected")
 		assert.Equal(t, a.rowAt(0).message, a.readMessage, "the first one shown")
 		first, second = a.rowAt(0).message, a.rowAt(1).message

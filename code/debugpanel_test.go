@@ -95,7 +95,8 @@ func TestCodeDebug(t *testing.T) {
 			assert.Equal(t, "3", dv.State.GlobalVars[gi].Value)
 			// double-clicking a global variable shows it
 			globals := dv.Tabs().TabByName(DebugTabGlobals).Child(0).(*core.Table)
-			globals.SelectedIndex = gi
+			globals.ResetSelection()
+			globals.SelectIndex(gi)
 			globals.Send(events.DoubleClick)
 			assert.NotNil(t, windowBody("Var View: main.global"), "a window for the variable")
 			dv.FindFrames("main.go", 13)
