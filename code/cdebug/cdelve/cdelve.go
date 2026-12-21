@@ -9,6 +9,7 @@
 package cdelve
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"fmt"
 	"log"
 	"os/exec"
@@ -161,6 +162,7 @@ func (gd *GiDelve) Start(path, rootPath string, outbuf *lines.Lines, pars *cdebu
 		gd.cmd = exec.Command("dlv", targs...)
 	}
 	gd.cmd.Dir = filepath.Dir(path)
+	cexec.HideConsole(gd.cmd) // (in GUI apps on Windows)
 	stdout, err := gd.cmd.StdoutPipe()
 	if err == nil {
 		gd.cmd.Stderr = gd.cmd.Stdout

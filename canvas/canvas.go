@@ -8,6 +8,7 @@ package canvas
 //go:generate core generate
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"fmt"
 	"image"
 	"os"
@@ -483,6 +484,7 @@ func (cv *Canvas) ExportPDFInkscape(dpi float32) error {
 	}
 	args = append(args, fnm)
 	cmd := exec.Command(cstr, args...)
+	cexec.HideConsole(cmd) // (in GUI apps on Windows)
 	fmt.Printf("executing command: %s %v\n", cstr, args)
 	out, err := cmd.CombinedOutput()
 	// if err != nil {

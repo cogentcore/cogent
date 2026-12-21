@@ -5,6 +5,7 @@
 package lsp
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -199,6 +200,7 @@ func probeVersion(exe string, args []string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, args...)
+	cexec.HideConsole(cmd) // (in GUI apps on Windows)
 	out, err := cmd.CombinedOutput()
 	if err != nil && len(out) == 0 {
 		return ""
@@ -267,6 +269,7 @@ func Install(sc *ServerConfig, goos string) (*InstallMethod, error) {
 		m := &ms[i]
 		fmt.Printf("installing %s: %s\n", sc.ID, m.Doc)
 		cmd := exec.Command(m.Tool, m.Args...)
+		cexec.HideConsole(cmd) // (in GUI apps on Windows)
 		cmd.Stdout = os.Stderr
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {

@@ -5,6 +5,7 @@
 package code
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"image"
 	"os"
 	"os/exec"
@@ -138,6 +139,7 @@ func shellCommand(cmdline, dir string) *exec.Cmd {
 		cmd = exec.Command("/bin/sh", "-c", cmdline)
 	}
 	cmd.Dir = dir
+	cexec.HideConsole(cmd) // (in GUI apps on Windows)
 	return cmd
 }
 

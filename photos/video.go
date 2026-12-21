@@ -5,6 +5,7 @@
 package photos
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"errors"
 	"fmt"
 	"image"
@@ -393,7 +394,9 @@ func rotateVideoFile(ph *Photo, file string, degrees int) error {
 		args = append(args, "-movflags", "use_metadata_tags")
 	}
 	args = append(args, tmp)
-	if out, err := exec.Command(ffmpegPath(), args...).CombinedOutput(); err != nil {
+	cmd := exec.Command(ffmpegPath(), args...)
+	cexec.HideConsole(cmd) // (in GUI apps on Windows)
+	if out, err := cmd.CombinedOutput(); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("%s: rotating: %w: %s", base, err, strings.TrimSpace(string(out)))
 	}
