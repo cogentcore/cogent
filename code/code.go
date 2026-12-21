@@ -135,6 +135,13 @@ func (cv *Code) Init() {
 		cv.recycleTerminal(TerminalTabName)
 		cv.UpdateFiles()
 	})
+	cv.OnWindowFocus(func(e events.Event) {
+		// the branch may have been switched outside of the app (in a
+		// terminal) without changing any of the files that are watched
+		if cv.updateVCSInfo() {
+			cv.UpdateStatusText()
+		}
+	})
 	cv.On(events.Drop, func(e events.Event) {
 		for _, path := range core.DroppedFiles(e.(*events.DragDrop)) {
 			if info, err := os.Stat(path); err == nil && !info.IsDir() {

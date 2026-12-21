@@ -15,6 +15,7 @@ import (
 
 	"cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/core"
+	"cogentcore.org/core/events"
 	"cogentcore.org/core/text/textpos"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -126,6 +127,23 @@ func TestCodeBranchSwitch(t *testing.T) {
 			b.AsyncLock()
 			defer b.AsyncUnlock()
 			return strings.Contains(cv.ActiveVCSInfo, "dev")
+		})
+
+		// a new branch at the same commit changes no files, so only
+		// the window getting the focus again updates it
+		git("switch", "-q", "-c", "topic")
+		time.Sleep(500 * time.Millisecond)
+		b.AsyncLock()
+		assert.Contains(t, cv.ActiveVCSInfo, "dev", "no files changed")
+		b.AsyncUnlock()
+		evs := b.Scene.RenderWindow().SystemWindow.Events()
+		evs.Window(events.WinFocusLost)
+		time.Sleep(100 * time.Millisecond) // handled in order
+		evs.Window(events.WinFocus)
+		waitCode(t, 5*time.Second, "branch updated on focus", func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			return strings.Contains(cv.ActiveVCSInfo, "topic")
 		})
 	})
 }
