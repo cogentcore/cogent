@@ -283,11 +283,8 @@ func (cv *Code) SaveActiveViewAs(filename core.Filename) { //types:add
 	}
 	cv.LastSaveTStamp = time.Now()
 	ofn := tv.Lines.Filename()
+	// (its file picker asked whether to overwrite an existing file)
 	textcore.SaveAs(tv.Scene, tv.Lines, string(filename), func(canceled bool) {
-		if canceled {
-			cv.SetStatus(fmt.Sprintf("File %q NOT Saved As: %q", ofn, filename))
-			return
-		}
 		cv.SetStatus(fmt.Sprintf("File %q Saved As: %q", ofn, filename))
 		cv.Files.UpdatePath(string(filename)) // update everything in dir -- will have removed autosave
 		if ofn != string(filename) {

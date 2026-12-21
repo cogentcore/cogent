@@ -146,7 +146,9 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 
 func (cv *Code) OverflowMenu(m *core.Scene, pos image.Point) {
 	core.NewButton(m).SetText("File").SetMenu(func(m *core.Scene, pos image.Point) {
-		core.NewFuncButton(m).SetFunc(cv.NewProject).SetIcon(icons.NewWindow).SetKey(keymap.New)
+		np := core.NewFuncButton(m).SetFunc(cv.NewProject)
+		np.SetIcon(icons.NewWindow).SetKey(keymap.New)
+		np.Args[0].SetTag(`display:"folder"`) // the folder in which to make the project
 		core.NewFuncButton(m).SetFunc(cv.NewFile).SetText("New file").SetIcon(icons.NewWindow)
 
 		core.NewSeparator(m)
