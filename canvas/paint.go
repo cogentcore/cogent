@@ -278,6 +278,7 @@ func (pv *PaintSetter) Init() {
 		tree.AddChild(w, func(w *core.Frame) {
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
+				s.Grow.Set(1, 1) // for the table, which scrolls
 			})
 			pv.makeStopColor(w, "stroke")
 			tree.AddChild(w, func(w *core.Table) {
@@ -366,6 +367,7 @@ func (pv *PaintSetter) Init() {
 		tree.AddChild(w, func(w *core.Frame) {
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
+				s.Grow.Set(1, 1) // for the table, which scrolls
 			})
 			pv.makeStopColor(w, "fill")
 			tree.AddChild(w, func(w *core.Table) {
