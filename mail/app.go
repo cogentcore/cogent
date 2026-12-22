@@ -222,8 +222,9 @@ type App struct {
 	// syncInterval is the time between syncs of the messages.
 	syncInterval time.Duration
 
-	// syncMore is whether there are more messages to sync after the last
-	// sync, which syncs a limited number of messages for each mailbox.
+	// syncMore is whether there are more messages to download or check after
+	// the last sync, which does a limited number of them for each account
+	// (see [App.syncRest]).
 	syncMore bool
 
 	// stores and searches are the store and search index of each account.
@@ -535,6 +536,7 @@ func (a *App) GetMail() {
 		go a.quickSyncLoop()
 		// We keep caching messages forever to stay in sync.
 		for {
+			start := time.Now()
 			a.syncMore = false
 			err := a.cacheMessages()
 			if err != nil {
@@ -547,7 +549,15 @@ func (a *App) GetMail() {
 				}
 			}
 			if a.syncMore && err == nil {
-				continue
+				err = a.syncRest(start.Add(a.hiddenSlower(a.syncInterval)))
+				if err != nil {
+					slog.Error("caching messages", "err", err)
+					a.syncDone(err)
+				} else if a.syncMore {
+					continue // the next sync is due
+				} else {
+					a.setStatus("", -1)
+				}
 			}
 			select {
 			case <-a.syncNow:

@@ -162,3 +162,56 @@ func TestSyncUnchanged(t *testing.T) {
 		assert.False(t, changed, "nothing since")
 	})
 }
+
+// TestSyncRest tests that the rest of the messages are downloaded and
+// checked after a sync that did a limited number of them, without syncing
+// the mailboxes again, and that it stops when a sync is asked for or due.
+func TestSyncRest(t *testing.T) {
+	oldBodies, oldChecks := bodiesPerSync, indexChecksPerSync
+	defer func() { bodiesPerSync, indexChecksPerSync = oldBodies, oldChecks }()
+	b, a := newTestingApp(t)
+	core.RenderImage(b, func() {
+		email := a.currentEmail
+		missing := func() int {
+			n := 0
+			for _, cm := range a.cache[email] {
+				if cm.Filename == "" {
+					n++
+				}
+			}
+			return n
+		}
+		bodiesPerSync, indexChecksPerSync = 5, 7
+		a.syncMore = false
+		require.NoError(t, a.cacheMessages())
+		require.True(t, a.syncMore, "more to download")
+		n := missing()
+		require.Positive(t, n)
+
+		require.NoError(t, a.syncRest(time.Now()))
+		assert.True(t, a.syncMore, "the next sync is due")
+		a.SyncNow()
+		require.NoError(t, a.syncRest(time.Now().Add(time.Minute)))
+		assert.True(t, a.syncMore, "a sync was asked for")
+		assert.Equal(t, n, missing())
+		assert.Len(t, a.syncNow, 1, "still asked for")
+		<-a.syncNow
+
+		// a new message is not received, as the mailboxes are not synced
+		all := a.specialUse[email][imap.MailboxAttrAll]
+		require.NoError(t, a.ReceiveTestMessage())
+		for len(a.syncNow) > 0 { // (it asks for a sync)
+			<-a.syncNow
+		}
+		bodiesPerSync, indexChecksPerSync = 50, 50
+		cached := len(a.cache[email])
+		require.NoError(t, a.syncRest(time.Now().Add(time.Minute)))
+		assert.False(t, a.syncMore, "all done")
+		assert.Zero(t, missing(), "all downloaded")
+		assert.Len(t, a.indexChecked[email], cached, "all checked")
+		assert.Len(t, a.cache[email], cached)
+		changed, err := a.syncMailbox(email, all, true)
+		require.NoError(t, err)
+		assert.True(t, changed, "received by the next sync")
+	})
+}

@@ -6,6 +6,7 @@ package mail
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -35,7 +36,7 @@ import (
 // flags (and labels) since its HIGHESTMODSEQ, with CONDSTORE, and the
 // messages that are gone, if its number of messages differs. The contents
 // of the messages are downloaded after, the newest first, a number of them
-// in each sync.
+// in each sync, and then the rest, until the next one (see [App.syncRest]).
 
 // gmailKey returns the key in the cache of the message with the given
 // Gmail message ID.
@@ -192,10 +193,47 @@ func (a *App) syncAccount(email string) error {
 		a.countMessages(email)
 		a.accountCounted.Store(email, true)
 	}
+	return a.syncContents(email)
+}
+
+// syncContents downloads the contents of the next messages of the given
+// account that do not have them, and checks that the next downloaded ones
+// are in its search index, a limited number of each, setting
+// [App.syncMore] if there are more.
+func (a *App) syncContents(email string) error {
 	if err := a.downloadBodies(email, bodiesPerSync); err != nil {
 		return err
 	}
 	return a.indexMissing(email, indexChecksPerSync)
+}
+
+// syncRest does the rest of the downloads and checks of the messages of the
+// accounts (see [App.syncContents]) after a sync, while [App.syncMore] is
+// set, without syncing everything else again for each number of them, which
+// takes much longer than the checks. It returns with syncMore still set at
+// the given time, when the next sync is due, or once one is asked for (see
+// [App.SyncNow]). New mail is synced meanwhile by [App.quickSyncLoop].
+func (a *App) syncRest(until time.Time) error {
+	for a.syncMore && time.Now().Before(until) && len(a.syncNow) == 0 {
+		a.syncMore = false
+		var errs []error
+		for _, email := range Settings.Emails() {
+			a.AsyncLock()
+			c := a.imapClient[email]
+			a.AsyncUnlock()
+			if c == nil || !a.signedIn(email) {
+				continue // until the next sync, which connects
+			}
+			if err := a.syncContents(email); err != nil {
+				errs = append(errs, fmt.Errorf("syncing messages for account %q: %w", email, err))
+				a.dropClient(email, c) // connected again in the next sync
+			}
+		}
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // indexChecksPerSync is the number of downloaded messages checked by
