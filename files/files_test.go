@@ -15,7 +15,6 @@ import (
 
 	"cogentcore.org/core/base/fileinfo/apps"
 	"cogentcore.org/core/base/imagex"
-	"cogentcore.org/core/base/iox/tomlx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/math32"
@@ -42,19 +41,20 @@ func init() {
 // and the default settings, with the given favorite paths.
 func testSettings(t *testing.T, favs ...string) {
 	imagex.UpdateTestImagesFor(t) // the images are for viewing the layout
-	file, splits := Settings.File, Settings.Splits
+	file := Settings.File
 	sysFile, sys := core.SystemSettings.File, core.SystemSettings.FavPaths
 	t.Cleanup(func() {
-		Settings.File, Settings.Splits = file, splits
-		Settings.SplitValues, Settings.TreeSplits = nil, nil
+		Settings.File = file
 		core.SystemSettings.File, core.SystemSettings.FavPaths = sysFile, sys
 	})
+	// the layouts of the splits saved by other tests (in the temporary
+	// data directory of the offscreen app)
+	os.Remove(filepath.Join(core.TheApp.AppDataDir(), "splits.json"))
 	Settings.File = filepath.Join(t.TempDir(), "settings.toml")
 	core.SystemSettings.File = filepath.Join(t.TempDir(), "system.toml") // the favorites are saved there
 	if core.AppearanceSettings.Zoom == 0 {
 		core.NewBody() // loads the settings, which happens once, before setting them here
 	}
-	Settings.Splits, Settings.SplitValues, Settings.TreeSplits = "Wide", nil, nil
 	core.SystemSettings.FavPaths = core.SystemSettings.FavPaths[:0:0]
 	for _, f := range favs {
 		addFavorite(filepath.Base(f), f)
@@ -73,13 +73,20 @@ func testRoot(t *testing.T) string {
 	return root
 }
 
-// names returns the names of the files of the given table.
+// names returns the names of the files of the given table,
+// in the order of its rows.
 func names(dt *DirTable) []string {
 	var nms []string
-	for _, fi := range dt.files {
-		nms = append(nms, fi.Name)
+	for row := range dt.files {
+		nms = append(nms, dt.files[dt.table.SliceIndex(row)].Name)
 	}
 	return nms
+}
+
+// selectRow selects only the file in the given row of the given table.
+func selectRow(dt *DirTable, row int) {
+	dt.table.ResetSelection()
+	dt.table.SelectIndex(dt.table.SliceIndex(row))
 }
 
 // TestFiles tests the layout of the panels, the directory tabs, opened by
@@ -129,7 +136,7 @@ func TestFiles(t *testing.T) {
 		fl.DirUp()
 		assert.Equal(t, root, dt.Dir)
 		assert.Equal(t, filepath.Base(root), tab.Text)
-		dt.table.SelectedIndex = 1 // src
+		selectRow(dt, 1) // src
 		dt.openSelected()
 		assert.Equal(t, filepath.Join(root, "src"), dt.Dir)
 		assert.Equal(t, "src", tab.Text)
@@ -137,15 +144,18 @@ func TestFiles(t *testing.T) {
 
 		// back in docs, for the image
 		fl.DirUp()
-		dt.table.SelectedIndex = 0 // docs
+		selectRow(dt, 0) // docs
 		dt.openSelected()
 	})
 
-	Settings.Splits = "Compact"
 	b = core.NewBody()
 	b.Styler(func(s *styles.Style) { s.Min.Set(units.Dp(1000), units.Dp(700)) })
 	fl = NewFiles(b).SetRoot(root)
-	core.AssertRender(t, b, "compact")
+	core.AssertRender(t, b, "compact", func() {
+		b.AsyncLock()
+		defer b.AsyncUnlock()
+		fl.SplitsSetView("Compact")
+	})
 }
 
 // TestFavoritesScrollTop tests that choosing a favorite shows its files
@@ -230,7 +240,8 @@ func TestFavorites(t *testing.T) {
 		// selects the one that shows them
 		view := func(idx int) {
 			t.Helper()
-			fv.SelectedIndex = idx
+			fv.ResetSelection()
+			fv.SelectIndex(idx)
 			vm := core.NewScene()
 			for _, menu := range fv.ContextMenus {
 				menu(vm, image.Point{})
@@ -244,7 +255,8 @@ func TestFavorites(t *testing.T) {
 		view(0)
 		assert.Equal(t, ntabs+1, fl.DirTabs().NumTabs(), "shown already")
 		assert.Equal(t, root, fl.CurrentDirTable().Dir)
-		fv.SelectedIndex = 0
+		fv.ResetSelection()
+		fv.SelectIndex(0)
 
 		// Edit edits a copy of the favorite, which is set and saved on OK
 		ed := core.NewBody()
@@ -277,9 +289,8 @@ func TestFavorites(t *testing.T) {
 	core.AssertRender(t, d, "favorites-editor")
 }
 
-// TestSplitsSettings tests that the proportions of the splits are saved
-// in the settings when they are moved, and restored when the app starts,
-// and that they are reset when a layout is chosen.
+// TestSplitsSettings tests that the layout of the splits is saved when
+// it is changed, and restored in a new window.
 func TestSplitsSettings(t *testing.T) {
 	root := testRoot(t)
 	testSettings(t)
@@ -288,29 +299,24 @@ func TestSplitsSettings(t *testing.T) {
 	core.AssertRender(t, b, "splits-moved", func() {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
-		fl.Splits().SetSplits(.3, .4, .3) // as when moved
-		fl.LeftSplits().SetSplits(.6, .4)
-		fl.saveSplits()
+		assert.Equal(t, "Wide", fl.Splits().LayoutName(), "the default")
+		fl.SplitsSetView("Compact")
+		fl.LeftSplits().ToggleHandle(0) // collapses the favorites
 	})
-	saved, err := os.ReadFile(Settings.File)
-	require.NoError(t, err)
-	assert.Contains(t, string(saved), "SplitValues")
 
-	// restored at startup: from the file, in a new window
-	Settings.SplitValues, Settings.TreeSplits = nil, nil
-	require.NoError(t, tomlx.Open(Settings, Settings.File))
+	// restored in a new window
 	b = core.NewBody()
 	fl = NewFiles(b).SetRoot(root)
+	b.AddTopBar(func(bar *core.Frame) {
+		core.NewToolbar(bar).Maker(fl.MakeToolbar)
+	})
 	core.AssertRender(t, b, "splits-restored", func() {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
-		assert.InDeltaSlice(t, []float32{.3, .4, .3}, fl.Splits().Splits(), .01)
-		assert.InDeltaSlice(t, []float32{.6, .4}, fl.LeftSplits().Splits(), .01)
-
-		// choosing a layout resets them to its own
-		fl.setSplits("Compact")
-		assert.Equal(t, SplitName("Compact"), Settings.Splits)
+		assert.Equal(t, "Compact", fl.Splits().LayoutName())
+		assert.Equal(t, "Compact", fl.splitsChooser.CurrentItem.Value, "the toolbar")
 		assert.InDeltaSlice(t, []float32{.2, .6, .4}, fl.Splits().Splits(), .01)
+		assert.InDeltaSlice(t, []float32{1, 0}, fl.LeftSplits().Splits(), .01)
 	})
 }
 
@@ -340,11 +346,11 @@ func TestContextMenus(t *testing.T) {
 		dt := fl.CurrentDirTable()
 		dirItems := []string{"Terminal here", "Add to favorites"}
 
-		dt.table.SelectedIndex = -1 // this directory
+		dt.table.ResetSelection() // this directory
 		assert.Subset(t, menuItems(dt.contextMenu), dirItems)
-		dt.table.SelectedIndex = 0 // docs
+		selectRow(dt, 0) // docs
 		assert.Subset(t, menuItems(dt.contextMenu), dirItems)
-		dt.table.SelectedIndex = 2 // a.go
+		selectRow(dt, 2) // a.go
 		for _, it := range dirItems {
 			assert.NotContains(t, menuItems(dt.contextMenu), it)
 		}
@@ -387,7 +393,7 @@ func TestContextMenus(t *testing.T) {
 		file := filepath.Join(root, "b.txt")
 		as, _ := apps.For(file)
 		openItems := []string{"Open with", "Change default app"}
-		dt.table.SelectedIndex = 3 // b.txt
+		selectRow(dt, 3) // b.txt
 		tableMenu := menuItems(dt.contextMenu)
 		nodes["b.txt"].SelectEvent(events.SelectOne) // (as the context menu does)
 		var nodeMenu []string

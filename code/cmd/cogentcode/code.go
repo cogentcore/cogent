@@ -15,6 +15,7 @@ import (
 
 	"cogentcore.org/cogent/code"
 	"cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/exec"
 	"cogentcore.org/core/content"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/system"
@@ -28,6 +29,8 @@ import (
 var appIcon string
 
 func main() {
+	// started from the desktop, it does not have the PATH of the shell
+	errors.Log(exec.LoadShellEnv())
 	core.AppIcon = appIcon
 	content.SetAppHelp(code.Docs)
 	pdir := core.TheApp.AppDataDir()

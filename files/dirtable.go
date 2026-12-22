@@ -16,7 +16,6 @@ import (
 	"cogentcore.org/core/base/dirsort"
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fileinfo"
-	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/cursors"
 	"cogentcore.org/core/events"
@@ -24,7 +23,6 @@ import (
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/tree"
 )
 
@@ -71,8 +69,8 @@ func (dt *DirTable) Init() {
 		case keymap.Accept, keymap.Open:
 			e.SetHandled()
 			dt.openSelected()
-		case keymap.Delete, keymap.Backspace, keymap.DeleteWord, keymap.BackspaceWord:
-			// (BackspaceWord is Command+Backspace on macOS, as in the Finder)
+		case keymap.Delete, keymap.Backspace, keymap.DeleteWord, keymap.BackspaceWord, keymap.BackspaceLine:
+			// (BackspaceLine is Command+Backspace on macOS, as in the Finder)
 			if fis := dt.SelectedFiles(); len(fis) > 0 {
 				e.SetHandled()
 				dt.deleteFiles(fis)
@@ -129,16 +127,23 @@ func (dt *DirTable) Init() {
 		w.SetSlice(&dt.files)
 		// sorted in the sort order of the directory, with the directories
 		// first, which the user sets for it, for all apps, by sorting by a
-		// column (see [dirsort.For])
+		// column (see [dirsort.For]); when the files are sorted by more than
+		// one column, the first one is the sort order of the directory, and
+		// when they are not sorted, it is the default
 		w.SortFunc = dt.sortFiles
-		w.OnSort = func(field string, down bool) {
-			if s, ok := dirsort.Parse(field); ok {
-				s.Down = down
-				errors.Log(dirsort.Set(dt.Dir, s))
+		w.OnSort = func() {
+			s := dirsort.Default
+			first, _, _ := strings.Cut(w.SortFieldName(), ",")
+			if p, ok := dirsort.Parse(first); ok {
+				s = p
 			}
+			errors.Log(dirsort.Set(dt.Dir, s))
 		}
 		w.Updater(func() {
-			w.SetSortFieldName(dirsort.For(dt.Dir).String())
+			s := dirsort.For(dt.Dir).String()
+			if first, _, _ := strings.Cut(w.SortFieldName(), ","); first != s {
+				w.SetSortFieldName(s)
+			}
 		})
 		w.Styler(func(s *styles.Style) {
 			s.Cursor = cursors.Pointer
@@ -167,7 +172,7 @@ func (dt *DirTable) Destroy() {
 func (dt *DirTable) SetDir(dir string) *DirTable {
 	dt.Dir = cleanDir(dir)
 	if dt.table != nil {
-		dt.table.ResetSelectedIndexes()
+		dt.table.ResetSelection()
 	}
 	dt.Update()
 	dt.SendChange()
@@ -184,7 +189,7 @@ func (dt *DirTable) SelectedFile() *fileinfo.FileInfo {
 	if dt.table == nil {
 		return nil
 	}
-	idx := dt.table.SelectedIndex
+	idx := dt.table.SelectedIndex()
 	if idx < 0 || idx >= len(dt.files) {
 		return nil
 	}
@@ -197,7 +202,11 @@ func (dt *DirTable) SelectedFiles() []*fileinfo.FileInfo {
 		return nil
 	}
 	var fis []*fileinfo.FileInfo
-	for _, idx := range dt.table.SelectedIndexesList(reflectx.Ascending) {
+	idxs := dt.table.SelectedIndexes()
+	slices.SortFunc(idxs, func(a, b int) int { // in the order of the rows
+		return dt.table.SliceRow(a) - dt.table.SliceRow(b)
+	})
+	for _, idx := range idxs {
 		if idx >= 0 && idx < len(dt.files) {
 			fis = append(fis, dt.files[idx])
 		}
@@ -275,19 +284,19 @@ func (dt *DirTable) readFiles() {
 	}
 }
 
-// sortFiles sorts the files by the field of the given name, up or down, in
-// the order of [dirsort.Sort], with the directories first, and returns
-// whether it is a field of it.
-func (dt *DirTable) sortFiles(field string, down bool) bool {
+// sortFiles sorts the given indexes of the files by the field of the given
+// name, up or down, in the order of [dirsort.Sort], with the directories
+// first, and returns whether it is a field of it.
+func (dt *DirTable) sortFiles(field string, down bool, indexes []int) bool {
 	s, ok := dirsort.Parse(field)
 	if !ok {
 		return false
 	}
 	s.Down = down
-	s.SortFiles(dt.files)
-	slices.SortStableFunc(dt.files, func(a, b *fileinfo.FileInfo) int {
+	slices.SortStableFunc(indexes, func(i, j int) int {
+		a, b := dt.files[i], dt.files[j]
 		if a.IsDir() == b.IsDir() {
-			return 0
+			return s.Compare(a, b)
 		}
 		if a.IsDir() {
 			return -1
@@ -324,7 +333,7 @@ func (dt *DirTable) contextMenu(m *core.Scene, pos image.Point) {
 	fi := dt.SelectedFile()
 	core.NewButton(m).SetText("Open").SetIcon(icons.Open).
 		SetTooltip("Open the selected directory, or the selected file in its default app").
-		SetState(fi == nil, states.Disabled).
+		SetEnabled(fi != nil).
 		OnClick(func(e events.Event) {
 			dt.openSelected()
 		})

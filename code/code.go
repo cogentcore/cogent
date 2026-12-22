@@ -135,6 +135,13 @@ func (cv *Code) Init() {
 		cv.recycleTerminal(TerminalTabName)
 		cv.UpdateFiles()
 	})
+	cv.OnWindowFocus(func(e events.Event) {
+		// the branch may have been switched outside of the app (in a
+		// terminal) without changing any of the files that are watched
+		if cv.updateVCSInfo() {
+			cv.UpdateStatusText()
+		}
+	})
 	cv.On(events.Drop, func(e events.Event) {
 		for _, path := range core.DroppedFiles(e.(*events.DragDrop)) {
 			if info, err := os.Stat(path); err == nil && !info.IsDir() {
@@ -152,7 +159,7 @@ func (cv *Code) Init() {
 	})
 
 	tree.AddChildAt(cv, "splits", func(w *core.Splits) {
-		cv.ApplySplitsSettings(w)
+		cv.configSplits(w)
 		tree.AddChildAt(w, "filetree", func(w *core.Frame) {
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
@@ -483,7 +490,6 @@ func (cv *Code) openPath(path core.Filename) *Code { //types:add
 		// cv.UpdateFiles()
 		cv.GuessMainLang()
 		cv.LangDefaults()
-		cv.SplitsSetView(SplitName(AvailableSplitNames[0]))
 		if fnm != "" {
 			cv.NextViewFile(fnm)
 		}
@@ -831,6 +837,6 @@ func NewCodeWindow(path, projnm, root string, doPath bool) *Code {
 		cv.openProject(core.Filename(path))
 	}
 
-	b.RunWindow()
+	b.NewWindow().Run()
 	return cv
 }

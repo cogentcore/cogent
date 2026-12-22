@@ -16,7 +16,6 @@ import (
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/styles/units"
 	"cogentcore.org/core/svg"
 	"cogentcore.org/core/text/rich"
@@ -229,7 +228,7 @@ func (tv *Tree) contextMenu(m *core.Scene, pos image.Point) {
 	paste := core.NewFuncButton(m).SetFunc(tri.Paste).SetIcon(icons.Paste).SetKey(keymap.Paste)
 	cb := tv.Scene.Events.Clipboard()
 	if cb != nil {
-		paste.SetState(cb.IsEmpty(), states.Disabled)
+		paste.SetEnabled(!cb.IsEmpty())
 	}
 	core.NewSeparator(m)
 	core.NewFuncButton(m).SetFunc(tv.OpenAll).SetIcon(icons.KeyboardArrowDown).SetEnabled(tv.HasSelection())

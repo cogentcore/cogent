@@ -6,7 +6,6 @@ package photos
 
 import (
 	"bufio"
-	"cogentcore.org/core/base/imagex/heic"
 	"image"
 	"image/color"
 	"image/draw"
@@ -15,6 +14,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"cogentcore.org/core/base/imagex/heic"
 
 	_ "image/gif"
 	_ "image/png"

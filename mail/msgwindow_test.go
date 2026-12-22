@@ -142,8 +142,8 @@ func TestShowMailboxReads(t *testing.T) {
 		a.showMailbox(testEmail, "Work")
 		require.NotNil(t, a.rowAt(0))
 		assert.Equal(t, a.rowAt(0).message, a.readMessage, "the first message")
-		assert.Equal(t, 0, a.list.SelectedIndex)
-		assert.Len(t, a.list.SelectedIndexes, 1)
+		assert.Equal(t, 0, a.list.SelectedIndex())
+		assert.Len(t, a.list.SelectedIndexes(), 1)
 		assert.Contains(t, shown(), a.readMessage, "in the panel")
 		assert.False(t, a.list.ContainsFocus(), "the focus stays")
 		work := a.readMessage
@@ -156,7 +156,7 @@ func TestShowMailboxReads(t *testing.T) {
 		a.showMailbox(testEmail, "[Gmail]/Trash")
 		assert.Nil(t, a.readMessage, "none in an empty mailbox")
 		assert.Empty(t, shown())
-		assert.Empty(t, a.list.SelectedIndexes)
+		assert.Empty(t, a.list.SelectedIndexes())
 	}))
 }
 
@@ -330,7 +330,7 @@ func TestMultiSelectMouse(t *testing.T) {
 		a.ShowAllInboxes()
 		a.Update()
 	}), click(0, 0), click(2, shift), core.Locked(b, func() {
-		t.Log("inboxes", a.list.SelectedIndexes, len(a.selectedRows))
+		t.Log("inboxes", a.list.SelectedIndexes(), len(a.selectedRows))
 		assert.Len(t, a.selectedRows, 3, "three in a flat list of the inboxes")
 		Settings.ListViews.SetFlag(true, ViewConversations)
 		a.showMailbox(you, "INBOX")
@@ -354,7 +354,7 @@ func TestMultiSelectMouse(t *testing.T) {
 		}
 		a.updateMail() // as from the syncs, while selected
 	}), core.Locked(b, func() {
-		t.Log("after update", a.list.SelectedIndexes, a.list.SelectedIndex, len(a.selectedRows), len(a.rowsSelected()))
+		t.Log("after update", a.list.SelectedIndexes(), a.list.SelectedIndex(), len(a.selectedRows), len(a.rowsSelected()))
 		require.Len(t, a.rowsSelected(), 2, "still two selected")
 		assert.Equal(t, a.rowAt(0).message, a.readMessage, "the first one shown")
 		first, second = a.rowAt(0).message, a.rowAt(1).message
@@ -563,5 +563,109 @@ func TestEditServerDraft(t *testing.T) {
 			trash = a.trash[you]
 			return !inMailbox(server, drafts) && inMailbox(server, trash)
 		}, 5*time.Second, 10*time.Millisecond, "the server draft in the trash")
+	})
+}
+
+// TestMessageZoom tests that the zoom keys zoom the panel of the message
+// being read alone when the mouse is over it, and a window of messages
+// alone, and that they are left to the window when the mouse is not over
+// the panel.
+func TestMessageZoom(t *testing.T) {
+	b, a := newTestApp(t, nil)
+	longMessages(t, a, "one", "two")
+	zoomIn := key.Chord("Command+=").PlatformChord()
+	r, code, mods, err := zoomIn.Decode()
+	require.NoError(t, err)
+	center := func(w core.Widget) image.Point {
+		bb := w.AsWidget().Geom.TotalBBox
+		return bb.Min.Add(bb.Size().Div(2))
+	}
+	textZoom := func(w core.Widget) float32 { // that of a text in it
+		zoom := float32(-1)
+		w.AsWidget().WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if _, ok := cw.(*core.Text); ok && zoom < 0 {
+				zoom = cwb.Styles.Zoom
+			}
+			return zoom < 0
+		})
+		return zoom
+	}
+	textHeight := func(w core.Widget) float32 { // that of the last text in it, of the message
+		var h float32
+		w.AsWidget().WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if _, ok := cw.(*core.Text); ok {
+				h = cwb.Geom.Size.Actual.Content.Y
+			}
+			return true
+		})
+		return h
+	}
+	var height float32
+	windowZoom := core.AppearanceSettings.Zoom
+	core.RenderImage(b, core.Locked(b, func() {
+		a.showMailbox(testEmail, "INBOX")
+	}), core.Locked(b, func() {
+		a.list.SelectIndexEvent(0, events.SelectOne)
+		a.list.SetFocusQuiet() // the focus in the list, not the panel
+	}), core.Locked(b, func() {
+		height = textHeight(a.readPanel)
+		require.Greater(t, height, float32(0))
+	}), func() {
+		src := b.Scene.RenderWindow().SystemWindow.Events()
+		src.MouseMove(center(a.readPanel))
+	}, core.Locked(b, func() {
+		require.True(t, a.readPanel.UnderMouse())
+	}), func() {
+		b.Scene.RenderWindow().SystemWindow.Events().KeyChord(r, code, mods)
+	}, core.Locked(b, func() {
+		assert.InDelta(t, 1.1, a.readZoom, 1e-6)
+		assert.InDelta(t, 1.1, textZoom(a.readPanel), 1e-6, "its messages")
+		assert.Zero(t, textZoom(a.listPanel), "not the list")
+		assert.Equal(t, windowZoom, core.AppearanceSettings.Zoom, "not the window")
+	}), func() {}, core.Locked(b, func() { // laid out again
+		assert.Greater(t, textHeight(a.readPanel), height, "larger")
+
+		// a panel that the mouse is not over leaves them to the window
+		e := events.NewKey(events.KeyChord, r, code, mods)
+		var zoom float32
+		assert.False(t, zoomMessages(e, a.listPanel, &zoom))
+		assert.False(t, e.IsHandled())
+		assert.Zero(t, zoom)
+
+		a.list.SelectIndexEvent(1, events.SelectOne)
+		a.list.Send(events.DoubleClick)
+		require.Len(t, a.messageWindows, 1)
+	}), func() {
+		w := a.messageWindows[0]
+		require.Eventually(t, func() bool {
+			if !w.AsyncLockIfShown() {
+				return false
+			}
+			defer w.AsyncUnlock()
+			return textZoom(w) == 0 // its message is shown
+		}, 5*time.Second, 10*time.Millisecond)
+		w.AsyncLock()
+		src := w.Scene.RenderWindow().SystemWindow.Events()
+		c := center(w)
+		w.AsyncUnlock()
+		src.MouseMove(c)
+		require.Eventually(t, func() bool {
+			w.AsyncLock()
+			defer w.AsyncUnlock()
+			return w.UnderMouse()
+		}, 5*time.Second, 10*time.Millisecond)
+		src.KeyChord(r, code, mods)
+		src.KeyChord(r, code, mods)
+		require.Eventually(t, func() bool {
+			w.AsyncLock()
+			defer w.AsyncUnlock()
+			return math32.Abs(textZoom(w)-1.2) < 1e-6
+		}, 5*time.Second, 10*time.Millisecond, "the window of messages")
+		a.AsyncLock()
+		assert.InDelta(t, 1.1, a.readZoom, 1e-6, "not the panel of the main window")
+		a.AsyncUnlock()
+		w.AsyncLock()
+		w.Close()
+		w.AsyncUnlock()
 	})
 }

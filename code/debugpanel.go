@@ -154,7 +154,7 @@ func (dv *DebugPanel) InitTabs() {
 	tree.AddChild(bv, func(w *core.Table) {
 		w.SetSlice(&dv.State.Breaks)
 		w.OnDoubleClick(func(e events.Event) {
-			idx := w.SelectedIndex
+			idx := w.SelectedIndex()
 			dv.ShowBreakFile(idx)
 		})
 		w.OnChange(func(e events.Event) {
@@ -164,7 +164,8 @@ func (dv *DebugPanel) InitTabs() {
 			if dv.State.CurBreak > 0 {
 				_, idx := cdebug.BreakByID(dv.State.Breaks, dv.State.CurBreak)
 				if idx >= 0 {
-					w.SelectedIndex = idx
+					w.ResetSelection()
+					w.SelectIndex(idx)
 				}
 			}
 			dv.BackupBreaks()
@@ -176,10 +177,11 @@ func (dv *DebugPanel) InitTabs() {
 		w.SetReadOnly(true)
 		w.SetSlice(&dv.State.Stack)
 		w.OnDoubleClick(func(e events.Event) {
-			dv.SetFrame(w.SelectedIndex)
+			dv.SetFrame(w.SelectedIndex())
 		})
 		w.Updater(func() {
-			w.SelectedIndex = dv.State.CurFrame
+			w.ResetSelection()
+			w.SelectIndex(dv.State.CurFrame)
 		})
 	})
 
@@ -190,13 +192,14 @@ func (dv *DebugPanel) InitTabs() {
 			w.SetSlice(&dv.State.Tasks)
 			w.OnDoubleClick(func(e events.Event) {
 				if dv.Dbg != nil && dv.Dbg.HasTasks() {
-					dv.SetThreadIndex(w.SelectedIndex)
+					dv.SetThreadIndex(w.SelectedIndex())
 				}
 			})
 			w.Updater(func() {
 				_, idx := cdebug.TaskByID(dv.State.Tasks, dv.State.CurTask)
 				if idx >= 0 {
-					w.SelectedIndex = idx
+					w.ResetSelection()
+					w.SelectIndex(idx)
 				}
 			})
 		})
@@ -208,13 +211,14 @@ func (dv *DebugPanel) InitTabs() {
 		w.SetSlice(&dv.State.Threads)
 		w.OnDoubleClick(func(e events.Event) {
 			if dv.Dbg != nil && !dv.Dbg.HasTasks() {
-				dv.SetThreadIndex(w.SelectedIndex)
+				dv.SetThreadIndex(w.SelectedIndex())
 			}
 		})
 		w.Updater(func() {
 			_, idx := cdebug.ThreadByID(dv.State.Threads, dv.State.CurThread)
 			if idx >= 0 {
-				w.SelectedIndex = idx
+				w.ResetSelection()
+				w.SelectIndex(idx)
 			}
 		})
 	})
@@ -224,7 +228,7 @@ func (dv *DebugPanel) InitTabs() {
 		w.SetReadOnly(true)
 		w.SetSlice(&dv.State.Vars)
 		w.OnDoubleClick(func(e events.Event) {
-			vr := dv.State.Vars[w.SelectedIndex]
+			vr := dv.State.Vars[w.SelectedIndex()]
 			dv.ShowVar(vr.Name)
 		})
 	})
@@ -234,7 +238,7 @@ func (dv *DebugPanel) InitTabs() {
 		w.SetReadOnly(true)
 		w.SetSlice(&dv.State.FindFrames)
 		w.OnDoubleClick(func(e events.Event) {
-			idx := w.SelectedIndex
+			idx := w.SelectedIndex()
 			if idx >= 0 && idx < len(dv.State.FindFrames) {
 				fr := dv.State.FindFrames[idx]
 				dv.SetThread(fr.ThreadID)
@@ -247,7 +251,7 @@ func (dv *DebugPanel) InitTabs() {
 		w.SetReadOnly(true)
 		w.SetSlice(&dv.State.GlobalVars)
 		w.OnDoubleClick(func(e events.Event) {
-			if idx := w.SelectedIndex; idx >= 0 && idx < len(dv.State.GlobalVars) {
+			if idx := w.SelectedIndex(); idx >= 0 && idx < len(dv.State.GlobalVars) {
 				dv.ShowVar(dv.State.GlobalVars[idx].Name)
 			}
 		})

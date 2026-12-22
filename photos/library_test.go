@@ -203,7 +203,7 @@ func TestDuplicate(t *testing.T) {
 	lib := smallLibrary(t, 3)
 	phs := lib.Photos(nil)
 	ph := phs[1]
-	ph.Desc = "the one"
+	ph.Doc = "the one"
 	require.NoError(t, lib.AddTag("2020/Trip", ph))
 	_, err := lib.Thumb(ph)
 	require.NoError(t, err)
@@ -216,7 +216,7 @@ func TestDuplicate(t *testing.T) {
 	assert.NotEqual(t, ph.Name, d.Name)
 	assert.Equal(t, ph.DateTaken, d.DateTaken)
 	assert.Equal(t, ph.Number+1, d.Number)
-	assert.Equal(t, "the one", d.Desc)
+	assert.Equal(t, "the one", d.Doc)
 	assert.Equal(t, []string{"2020/Trip"}, d.Tags)
 	d.Tags[0] = "changed" // its own tags
 	assert.Equal(t, "2020/Trip", ph.Tags[0])
@@ -234,7 +234,7 @@ func TestDuplicate(t *testing.T) {
 	lib2, err := OpenLibrary(dir)
 	require.NoError(t, err)
 	defer lib2.Close()
-	assert.Equal(t, "the one", lib2.Photo(d.Name).Desc)
+	assert.Equal(t, "the one", lib2.Photo(d.Name).Doc)
 }
 
 // TestDuplicateSelects tests that the Duplicate action selects the copies,

@@ -126,7 +126,7 @@ func (sv *SpellPanel) Init() {
 		w.SetProperty("index", false)
 		w.SetSlice(&sv.Suggest)
 		w.OnSelect(func(e events.Event) {
-			sv.AcceptSuggestion(sv.Suggest[w.SelectedIndex])
+			sv.AcceptSuggestion(sv.Suggest[w.SelectedIndex()])
 		})
 	})
 }

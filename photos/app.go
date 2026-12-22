@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"image"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -160,13 +161,7 @@ func (a *App) Init() {
 	tree.AddChild(a, func(w *core.Splits) {
 		a.splits = w
 		w.SetSplits(0.2, 0.5, 0.3)
-		if len(Settings.Splits) == 3 {
-			w.SetSplits(Settings.Splits...)
-		}
-		w.OnChange(func(e events.Event) {
-			Settings.Splits = w.Splits()
-			saveSettings(a)
-		})
+		w.SaveName = "main"                    // saved for each screen
 		tree.AddChild(w, func(w *core.Frame) { // the sidebar
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
@@ -689,7 +684,11 @@ func (a *App) initTags(w *core.TreeTable) {
 	w.SetReadOnly(true)
 	w.ReadOnlyKeyNav = true
 	w.FitWidth = true // the names in the width of the sidebar
-	w.HeaderIcons = map[string]icons.Icon{"Photos": icons.Photo}
+	w.SetHeaderFunc(func(field reflect.StructField, header *core.Button) {
+		if field.Name == "Photos" { // a narrow column, with its label in the tooltip
+			header.SetIcon(icons.Photo).SetText("")
+		}
+	})
 	w.ReadOnlyDrag = true // for moving tags into groups (see App.moveTagRows)
 	w.ContextMenus = nil
 	w.AddContextMenu(a.tagMenu)
@@ -703,7 +702,7 @@ func (a *App) initTags(w *core.TreeTable) {
 		}
 	}
 	w.OnSelect(func(e events.Event) {
-		r := a.tagRowAt(w.SelectedIndex)
+		r := a.tagRowAt(w.SelectedIndex())
 		if r == nil {
 			return
 		}
@@ -872,14 +871,11 @@ func (a *App) selectTagRow(key string) {
 	if !ok {
 		return
 	}
-	a.tags.ResetSelectedIndexes() // none for All and Trash
-	a.tags.SelectedIndex = -1
+	a.tags.ResetSelection() // none for All and Trash
 	a.tags.NeedsRender()
 	for i, r := range *rows {
 		if r.Key == key {
-			a.tags.SelectedIndex = i
-			a.tags.ResetSelectedIndexes()
-			a.tags.SelectedIndexes[i] = struct{}{}
+			a.tags.SelectIndex(i)
 			a.tags.NeedsRender()
 			return
 		}
@@ -889,10 +885,10 @@ func (a *App) selectTagRow(key string) {
 // dropOnTags handles a drop of photos onto the tree of tags, which tags
 // them with the tag they are dropped on (see [App.dropOn]).
 func (a *App) dropOnTags(e events.Event) {
-	idx, ok := a.tags.IndexFromEvent(e)
+	row, ok := a.tags.SliceRowFromEvent(e)
 	var r *tagRow
 	if ok {
-		r = a.tagRowAt(idx)
+		r = a.tagRowAt(a.tags.SliceIndex(row))
 	}
 	if a.moveTagRows(e, r) {
 		return

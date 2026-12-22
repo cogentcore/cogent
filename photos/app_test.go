@@ -237,7 +237,7 @@ func TestFixedButtons(t *testing.T) {
 		defer b.AsyncUnlock()
 		assert.Equal(t, trashKey, a.shown)
 		assert.Len(t, a.grid.Photos, 1)
-		assert.Equal(t, -1, a.tags.SelectedIndex, "no tag selected")
+		assert.Equal(t, -1, a.tags.SelectedIndex(), "no tag selected")
 		assert.Contains(t, trash.Text, "Trash")
 	})
 }
@@ -316,7 +316,7 @@ func TestYearToggle(t *testing.T) {
 		nw, _ := a.tags.RowWidgetNs()
 		for i, r := range rows {
 			if r.group == year {
-				w := i - a.tags.StartIndex
+				w := i - a.tags.StartSliceRow
 				cell := a.tags.ListGrid.Child(w * nw).(core.Widget)
 				return cell.AsWidget().Child(0).(core.Widget), i
 			}
@@ -354,12 +354,12 @@ func TestYearToggle(t *testing.T) {
 			return !r.Empty() && r.In(a.tags.ListGrid.Geom.ContentBBox)
 		}, 5*time.Second, 50*time.Millisecond, "the branch of 2010 shown")
 		b.AsyncLock()
-		t.Log("start", a.tags.StartIndex)
+		t.Log("start", a.tags.StartSliceRow)
 		year = (*a.tags.Slice.(*[]*tagRow))[i]
 		require.True(t, year.Closed, "closed at first")
 		pt := br.AsWidget().Geom.ContentBBox.Min.Add(br.AsWidget().Geom.ContentBBox.Size().Div(2))
 		photo := a.grid.cellRect(1).Min.Add(image.Pt(10, 10))
-		t.Log("row", i, "visible", a.tags.VisibleRows, "start", a.tags.StartIndex, "pt", pt, "tree", a.tags.Geom.ContentBBox, "grid", a.tags.ListGrid.Geom.ContentBBox)
+		t.Log("row", i, "visible", a.tags.VisibleRows, "start", a.tags.StartSliceRow, "pt", pt, "tree", a.tags.Geom.ContentBBox, "grid", a.tags.ListGrid.Geom.ContentBBox)
 		b.AsyncUnlock()
 		ev := a.SystemEvents()
 		click := func(p image.Point) {

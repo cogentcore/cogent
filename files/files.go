@@ -11,9 +11,12 @@ package main
 import (
 	_ "embed"
 	"os"
+	"slices"
 	"strings"
 
 	"cogentcore.org/cogent/files/docs"
+	"cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/exec"
 	"cogentcore.org/core/content"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/tree"
@@ -26,6 +29,8 @@ import (
 var appIcon string
 
 func main() {
+	// started from the desktop, it does not have the PATH of the shell
+	errors.Log(exec.LoadShellEnv())
 	TheConsole.Init()
 	core.AppIcon = appIcon
 	content.SetAppHelp(docs.FS)
@@ -54,6 +59,9 @@ func InitBody(b *core.Body, root string) *Files {
 		tb.FirstMaker(func(p *tree.Plan) {
 			fl.MakeToolbar(p)
 			tree.AddAt(p, "commands-separator", func(w *core.Separator) {})
+		})
+		tb.FinalMaker(func(p *tree.Plan) { // it is in the Settings menu
+			p.Children = slices.DeleteFunc(p.Children, func(pi *tree.PlanItem) bool { return pi.Name == "edit-commands" })
 		})
 	})
 	return fl

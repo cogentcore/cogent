@@ -5,13 +5,14 @@
 package mail
 
 import (
-	"cogentcore.org/core/events"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"cogentcore.org/core/events"
 
 	"cogentcore.org/core/core"
 	"github.com/cogentcore/go-imap/v2"

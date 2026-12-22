@@ -222,8 +222,9 @@ type App struct {
 	// syncInterval is the time between syncs of the messages.
 	syncInterval time.Duration
 
-	// syncMore is whether there are more messages to sync after the last
-	// sync, which syncs a limited number of messages for each mailbox.
+	// syncMore is whether there are more messages to download or check after
+	// the last sync, which does a limited number of them for each account
+	// (see [App.syncRest]).
 	syncMore bool
 
 	// stores and searches are the store and search index of each account.
@@ -307,6 +308,10 @@ type App struct {
 	// scrolling it to the top when another one is shown.
 	readShown *CacheMessage
 
+	// readZoom is the zoom of the read panel, set by the zoom keys with
+	// the mouse over it (see [zoomMessages]); 0 is 1.
+	readZoom float32
+
 	// sidebar is the panel of the mailboxes and the status, and listPanel
 	// is that of the list of messages (see [App.updateMail]).
 	sidebar, listPanel *core.Frame
@@ -371,13 +376,7 @@ func (a *App) Init() {
 	tree.AddChild(a, func(w *core.Splits) {
 		a.splits = w
 		w.SetSplits(0.15, 0.4, 0.45)
-		if len(Settings.Splits) == 3 {
-			w.SetSplits(Settings.Splits...)
-		}
-		w.OnChange(func(e events.Event) {
-			Settings.Splits = w.Splits()
-			a.saveSettings()
-		})
+		w.SaveName = "main"                    // saved for each screen
 		tree.AddChild(w, func(w *core.Frame) { // the sidebar
 			a.sidebar = w
 			w.Styler(func(s *styles.Style) {
@@ -408,6 +407,7 @@ func (a *App) Init() {
 				s.Direction = styles.Column
 				// it takes the focus, to scroll the message with the keys
 				s.SetAbilities(true, abilities.Focusable)
+				s.Zoom = a.readZoom
 			})
 			w.Updater(func() {
 				if a.readMessage != a.readShown { // a new message: from its top
@@ -466,7 +466,7 @@ func (a *App) showMailbox(email, mailbox string) {
 	if changed {
 		a.selectedRows = nil
 	}
-	a.searchEmail = "" // chosen to be shown
+	a.searchEmail = ""   // chosen to be shown
 	a.offerSignIn(email) // when clicked, if it is not signed in
 	if email != a.currentEmail {
 		a.currentEmail = email
@@ -536,6 +536,7 @@ func (a *App) GetMail() {
 		go a.quickSyncLoop()
 		// We keep caching messages forever to stay in sync.
 		for {
+			start := time.Now()
 			a.syncMore = false
 			err := a.cacheMessages()
 			if err != nil {
@@ -548,7 +549,15 @@ func (a *App) GetMail() {
 				}
 			}
 			if a.syncMore && err == nil {
-				continue
+				err = a.syncRest(start.Add(a.hiddenSlower(a.syncInterval)))
+				if err != nil {
+					slog.Error("caching messages", "err", err)
+					a.syncDone(err)
+				} else if a.syncMore {
+					continue // the next sync is due
+				} else {
+					a.setStatus("", -1)
+				}
 			}
 			select {
 			case <-a.syncNow:

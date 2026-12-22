@@ -76,13 +76,7 @@ func (br *Browser) Init() {
 	loadSettings()
 	tree.AddChild(br, func(w *core.Splits) {
 		w.SetSplits(0.2, 0.8)
-		if len(Settings.Splits) == 2 { // as the user set them
-			w.SetSplits(Settings.Splits...)
-		}
-		w.OnChange(func(e events.Event) {
-			Settings.Splits = w.Splits()
-			saveSettings()
-		})
+		w.SaveName = "contacts"                // saved for each screen
 		tree.AddChild(w, func(w *core.Frame) { // the search and the list
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
@@ -108,7 +102,7 @@ func (br *Browser) Init() {
 					s.Grow.Set(1, 1)
 				})
 				w.OnSelect(func(e events.Event) {
-					if i := w.SelectedIndex; i >= 0 && i < len(br.shown) {
+					if i := w.SelectedIndex(); i >= 0 && i < len(br.shown) {
 						br.Select(br.shown[i])
 					}
 				})
@@ -209,7 +203,8 @@ func (br *Browser) updateShown() {
 		br.names = append(br.names, name)
 	}
 	if br.list != nil {
-		br.list.SelectedIndex = slices.Index(br.shown, br.current)
+		br.list.ResetSelection()
+		br.list.SelectIndex(slices.Index(br.shown, br.current))
 	}
 }
 
@@ -217,7 +212,8 @@ func (br *Browser) updateShown() {
 func (br *Browser) Select(c *Contact) {
 	br.current = c
 	if br.list != nil {
-		br.list.SelectedIndex = slices.Index(br.shown, c)
+		br.list.ResetSelection()
+		br.list.SelectIndex(slices.Index(br.shown, c))
 	}
 	if br.editor != nil {
 		br.editor.Update()

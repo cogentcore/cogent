@@ -13,7 +13,7 @@ const ModesN Modes = 3
 
 var _ModesValueMap = map[string]Modes{`Pass and play`: 0, `Bot`: 1, `Online`: 2}
 
-var _ModesDescMap = map[Modes]string{0: `ModePassAndPlay is a chess game played locally between two players.`, 1: `ModeBot is a chess game played against the computer (bot/AI).`, 2: `ModeOnline is a chess game played online through the Lichess API.`}
+var _ModesDocMap = map[Modes]string{0: `ModePassAndPlay is a chess game played locally between two players.`, 1: `ModeBot is a chess game played against the computer (bot/AI).`, 2: `ModeOnline is a chess game played online through the Lichess API.`}
 
 var _ModesMap = map[Modes]string{0: `Pass and play`, 1: `Bot`, 2: `Online`}
 
@@ -30,8 +30,8 @@ func (i Modes) Int64() int64 { return int64(i) }
 // SetInt64 sets the Modes value from an int64.
 func (i *Modes) SetInt64(in int64) { *i = Modes(in) }
 
-// Desc returns the description of the Modes value.
-func (i Modes) Desc() string { return enums.Desc(i, _ModesDescMap) }
+// Doc returns the description of the Modes value.
+func (i Modes) Doc() string { return enums.Doc(i, _ModesDocMap) }
 
 // ModesValues returns all possible values for the type Modes.
 func ModesValues() []Modes { return _ModesValues }

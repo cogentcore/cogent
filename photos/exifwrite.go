@@ -6,7 +6,6 @@ package photos
 
 import (
 	"bytes"
-	"cogentcore.org/core/base/imagex/heic"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -16,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"cogentcore.org/core/base/imagex/heic"
 
 	"github.com/dsoprea/go-exif/v3"
 	exifcommon "github.com/dsoprea/go-exif/v3/common"

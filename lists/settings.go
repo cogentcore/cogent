@@ -25,10 +25,6 @@ var Settings = &SettingsData{
 type SettingsData struct { //types:add
 	core.SettingsBase
 
-	// Splits are the proportions of the tree of lists and the current list,
-	// as last set by moving them, which are restored at startup.
-	Splits []float32 `display:"-"`
-
 	// Sync has the settings for syncing the lists with a GitHub
 	// repository, which makes them the same on all of the devices,
 	// with the history of all of the changes in the repository.
@@ -74,19 +70,4 @@ func (ls *Lists) splits() *core.Splits {
 	}
 	sv, _ := ls.Child(0).(*core.Splits)
 	return sv
-}
-
-// applySplits applies the proportions of the splits in the [Settings].
-func (ls *Lists) applySplits() {
-	if sv := ls.splits(); sv != nil && len(Settings.Splits) == 2 {
-		sv.SetSplits(Settings.Splits...)
-	}
-}
-
-// saveSplits saves the current proportions of the splits in the [Settings].
-func (ls *Lists) saveSplits() {
-	if sv := ls.splits(); sv != nil {
-		Settings.Splits = sv.Splits()
-	}
-	core.ErrorSnackbar(ls, core.SaveSettings(Settings), "Error saving settings")
 }

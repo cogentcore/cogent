@@ -59,7 +59,7 @@ func TestMethodsPlatformPriority(t *testing.T) {
 	for _, goos := range []string{"darwin", "linux", "windows"} {
 		for _, m := range spec.Methods(goos) {
 			if len(m.Args) > 0 {
-				assert.NotEqual(t, m.Tool, m.Args[0], "%s: argv[0] must not repeat the tool: %s", goos, m.Desc)
+				assert.NotEqual(t, m.Tool, m.Args[0], "%s: argv[0] must not repeat the tool: %s", goos, m.Doc)
 			}
 		}
 	}

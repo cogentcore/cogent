@@ -13,7 +13,7 @@ const FieldTypesN FieldTypes = 7
 
 var _FieldTypesValueMap = map[string]FieldTypes{`Text`: 0, `Check`: 1, `Integer`: 2, `Number`: 3, `Date`: 4, `DateTime`: 5, `Duration`: 6}
 
-var _FieldTypesDescMap = map[FieldTypes]string{0: `Text is text.`, 1: `Check is a check box: yes or no.`, 2: `Integer is a whole number.`, 3: `Number is a number with decimals.`, 4: `Date is a date.`, 5: `DateTime is a date and a time.`, 6: `Duration is a length of time, such as 1h30m.`}
+var _FieldTypesDocMap = map[FieldTypes]string{0: `Text is text.`, 1: `Check is a check box: yes or no.`, 2: `Integer is a whole number.`, 3: `Number is a number with decimals.`, 4: `Date is a date.`, 5: `DateTime is a date and a time.`, 6: `Duration is a length of time, such as 1h30m.`}
 
 var _FieldTypesMap = map[FieldTypes]string{0: `Text`, 1: `Check`, 2: `Integer`, 3: `Number`, 4: `Date`, 5: `DateTime`, 6: `Duration`}
 
@@ -32,8 +32,8 @@ func (i FieldTypes) Int64() int64 { return int64(i) }
 // SetInt64 sets the FieldTypes value from an int64.
 func (i *FieldTypes) SetInt64(in int64) { *i = FieldTypes(in) }
 
-// Desc returns the description of the FieldTypes value.
-func (i FieldTypes) Desc() string { return enums.Desc(i, _FieldTypesDescMap) }
+// Doc returns the description of the FieldTypes value.
+func (i FieldTypes) Doc() string { return enums.Doc(i, _FieldTypesDocMap) }
 
 // FieldTypesValues returns all possible values for the type FieldTypes.
 func FieldTypesValues() []FieldTypes { return _FieldTypesValues }
@@ -56,7 +56,7 @@ const FieldFlagsN FieldFlags = 2
 
 var _FieldFlagsValueMap = map[string]FieldFlags{`Detail`: 0, `Remind`: 1}
 
-var _FieldFlagsDescMap = map[FieldFlags]string{0: `Detail is for a field that is only in the form of an item, which its edit button opens, and not in the table, as for notes.`, 1: `Remind is for a date field whose dates have reminders, which are notifications of the operating system, as for due dates (see [ListType.Reminders]), for the items that are not done (that are hidden when the list is filtered: see [Field.Filter]).`}
+var _FieldFlagsDocMap = map[FieldFlags]string{0: `Detail is for a field that is only in the form of an item, which its edit button opens, and not in the table, as for notes.`, 1: `Remind is for a date field whose dates have reminders, which are notifications of the operating system, as for due dates (see [ListType.Reminders]), for the items that are not done (that are hidden when the list is filtered: see [Field.Filter]).`}
 
 var _FieldFlagsMap = map[FieldFlags]string{0: `Detail`, 1: `Remind`}
 
@@ -85,8 +85,8 @@ func (i FieldFlags) Int64() int64 { return int64(i) }
 // SetInt64 sets the FieldFlags value from an int64.
 func (i *FieldFlags) SetInt64(in int64) { *i = FieldFlags(in) }
 
-// Desc returns the description of the FieldFlags value.
-func (i FieldFlags) Desc() string { return enums.Desc(i, _FieldFlagsDescMap) }
+// Doc returns the description of the FieldFlags value.
+func (i FieldFlags) Doc() string { return enums.Doc(i, _FieldFlagsDocMap) }
 
 // FieldFlagsValues returns all possible values for the type FieldFlags.
 func FieldFlagsValues() []FieldFlags { return _FieldFlagsValues }

@@ -5,6 +5,7 @@
 package lsp
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"context"
 	"encoding/json"
 	"errors"
@@ -192,6 +193,7 @@ func (s *Server) Start(ctx context.Context) error {
 		return err
 	}
 	cmd := exec.Command(exe, s.Cfg.Args...)
+	cexec.HideConsole(cmd) // (in GUI apps on Windows)
 	cmd.Dir = s.Root
 	cmd.Env = os.Environ()
 

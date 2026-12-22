@@ -8,6 +8,7 @@ package canvas
 //go:generate core generate
 
 import (
+	cexec "cogentcore.org/core/base/exec"
 	"fmt"
 	"image"
 	"os"
@@ -147,11 +148,8 @@ func (cv *Canvas) Init() {
 			w.Maker(cv.MakeTools)
 		})
 		tree.AddChildAt(w, "splits", func(w *core.Splits) {
-			w.SetSplits(Splits[:]...)
-			w.OnChange(func(e events.Event) {
-				copy(Splits[:], w.Splits())
-				SaveSplits()
-			})
+			w.SetSplits(0.15, 0.60, 0.25)
+			w.SaveName = "main" // saved for each screen
 			tree.AddChildAt(w, "layer-tree", func(w *core.Frame) {
 				cv.layerTree = w
 				w.Styler(func(s *styles.Style) {
@@ -187,7 +185,7 @@ func (cv *Canvas) Init() {
 							cv.selectCurLayerRow()
 							return
 						}
-						cv.SetCurLayerIndex(w.SelectedIndex)
+						cv.SetCurLayerIndex(w.SelectedIndex())
 					})
 					w.OnChange(func(e events.Event) {
 						cv.SyncLayers()
@@ -486,6 +484,7 @@ func (cv *Canvas) ExportPDFInkscape(dpi float32) error {
 	}
 	args = append(args, fnm)
 	cmd := exec.Command(cstr, args...)
+	cexec.HideConsole(cmd) // (in GUI apps on Windows)
 	fmt.Printf("executing command: %s %v\n", cstr, args)
 	out, err := cmd.CombinedOutput()
 	// if err != nil {
@@ -739,7 +738,7 @@ func NewWindow(fnm string) *Canvas {
 		}
 	})
 
-	b.RunWindow()
+	b.NewWindow().Run()
 
 	return cv
 }

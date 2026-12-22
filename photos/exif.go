@@ -6,7 +6,6 @@ package photos
 
 import (
 	"bytes"
-	"cogentcore.org/core/base/imagex/heic"
 	"errors"
 	"image"
 	"io"
@@ -14,6 +13,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"cogentcore.org/core/base/imagex/heic"
 
 	"github.com/dsoprea/go-exif/v3"
 	exifcommon "github.com/dsoprea/go-exif/v3/common"
@@ -136,8 +137,8 @@ func (ph *Photo) parseExif(raw []byte, filename string) {
 				ph.Orient = Orientations(entryInt(e))
 			}
 		case "ImageDescription":
-			if ph.Desc == "" {
-				ph.Desc = strings.TrimSpace(strings.Trim(val, "\x00"))
+			if ph.Doc == "" {
+				ph.Doc = strings.TrimSpace(strings.Trim(val, "\x00"))
 			}
 		case "Make":
 			ph.Make = strings.TrimSpace(strings.Trim(val, "\x00"))

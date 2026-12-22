@@ -71,10 +71,13 @@ func (fl *Files) Init() {
 	})
 	fl.OnFirst(events.KeyChord, fl.filesKeys)
 	fl.OnShow(func(e events.Event) {
-		fl.applySplits()
+		fl.updateSplitsChooser()
 		fl.Tree.OpenPath(fl.Root)
 		fl.OpenConsoleTab()
-		if !fl.dragWindow {
+		switch {
+		case fl.dragWindow:
+		case Settings.StartWithDefaultTabs && fl.openDefaultTabs(true):
+		default:
 			fl.recycleTerminal(TerminalTabName, fl.Root)
 		}
 		if fl.DirTabs().NumTabs() == 0 {
@@ -83,16 +86,12 @@ func (fl *Files) Init() {
 	})
 
 	tree.AddChildAt(fl, "splits", func(w *core.Splits) {
-		w.OnChange(func(e events.Event) {
-			fl.saveSplits()
-		})
+		fl.configSplits(w)
 		tree.AddChildAt(w, "left", func(w *core.Splits) {
 			w.Styler(func(s *styles.Style) {
 				s.Direction = styles.Column
 			})
-			w.OnChange(func(e events.Event) {
-				fl.saveSplits()
-			})
+			fl.configTreeSplits(w)
 			tree.AddChildAt(w, "filetree", func(w *core.Frame) {
 				w.Styler(func(s *styles.Style) {
 					s.Direction = styles.Column
@@ -454,13 +453,31 @@ func (fl *Files) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(fl.TerminalHere).SetText("Terminal").SetIcon(icons.Terminal)
 	})
+	tree.Add(p, func(w *core.Button) {
+		w.SetText("Settings").SetIcon(icons.Settings).SetTooltip("The default tabs, the commands of the toolbar, and the settings")
+		w.SetMenu(fl.settingsMenu)
+	})
 	tree.Add(p, func(w *core.Chooser) {
 		fl.splitsChooser = w
-		w.SetStrings(splitNames()...).SetCurrentValue(string(splitByName(Settings.Splits).Name))
+		w.SetStrings(splitNames()...)
+		if sv := fl.Splits(); sv != nil {
+			w.SetCurrentValue(sv.LayoutName())
+		}
 		chord, _, _ := strings.Cut(string(KeySetSplit.Chord()), "\n")
 		w.SetTooltip("The layout of the panels (" + chord + ")")
 		w.OnChange(func(e events.Event) {
-			fl.setSplits(SplitName(w.CurrentItem.Value.(string)))
+			fl.SplitsSetView(SplitName(w.CurrentItem.Value.(string)))
 		})
 	})
+}
+
+// settingsMenu adds the items of the Settings menu of the toolbar.
+func (fl *Files) settingsMenu(m *core.Scene, pos image.Point) {
+	core.NewFuncButton(m).SetFunc(fl.SaveDefaultTabs).SetText("Save tabs as default").SetIcon(icons.Save)
+	core.NewFuncButton(m).SetFunc(fl.OpenDefaultTabs).SetText("Open default tabs").SetIcon(icons.Tab)
+	core.NewButton(m).SetText("Edit commands").SetIcon(icons.Edit).
+		SetTooltip("Edit the commands of the toolbar and their categories").
+		OnClick(func(e events.Event) { theCommands().Edit(fl) })
+	core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(core.SettingsWindow).SetText("Settings").SetIcon(icons.Settings)
 }

@@ -27,7 +27,9 @@ import (
 // testLists returns the app with a copy of the sample lists,
 // in the given body.
 func testLists(t *testing.T, b *core.Body) *Lists {
-	Settings.Splits = nil // the standard splits, not those of other tests or the user
+	// the standard splits, not those saved by other tests (in the
+	// temporary data directory of the offscreen app)
+	os.Remove(filepath.Join(core.TheApp.AppDataDir(), "splits.json"))
 	Settings.Sync = SyncSettings{}
 	dir := t.TempDir()
 	data, err := os.ReadFile(filepath.Join("testdata", "sample", oldListsFile))
@@ -302,7 +304,7 @@ func TestUndoFocus(t *testing.T) {
 		ls.Undo()
 		assert.Equal(t, "Apples", tf.Text(), "undone in the same text field")
 		assert.True(t, tf.StateIs(states.Focused), "which has the focus")
-		assert.Equal(t, 1, tt.SelectedIndex)
+		assert.Equal(t, 1, tt.SelectedIndex())
 	})
 }
 
@@ -634,28 +636,6 @@ func TestFilter(t *testing.T) {
 	})
 }
 
-// TestSettingsSplits tests that the proportions of the splits are saved
-// in the settings, and applied.
-func TestSettingsSplits(t *testing.T) {
-	file := Settings.File
-	Settings.File = filepath.Join(t.TempDir(), "settings.toml")
-	defer func() { Settings.File = file }()
-	b := core.NewBody()
-	ls := testLists(t, b)
-	core.AssertRender(t, b, "settings-splits", func() {
-		b.AsyncLock()
-		defer b.AsyncUnlock()
-		ls.splits().SetSplits(0.35, 0.65)
-		ls.saveSplits()
-		assert.InDeltaSlice(t, []float32{0.35, 0.65}, Settings.Splits, 0.001)
-		_, err := os.Stat(Settings.File)
-		assert.NoError(t, err, "saved")
-		ls.splits().SetSplits(0.5, 0.5)
-		ls.applySplits()
-		assert.InDeltaSlice(t, []float32{0.35, 0.65}, ls.splits().Splits(), 0.001)
-	})
-}
-
 // TestFocusPanels tests that the keys of the panels, such as Control+X o,
 // move the focus between the tree of lists and the table of the current list.
 func TestFocusPanels(t *testing.T) {
@@ -813,7 +793,7 @@ func TestSearch(t *testing.T) {
 		enter()
 		b.AsyncLock()
 		assert.Equal(t, []string{"Dairy", "Yogurt"}, tableRows(ls))
-		assert.Equal(t, 1, ls.table.SelectedIndex)
+		assert.Equal(t, 1, ls.table.SelectedIndex())
 		tf.SetText("")
 		ls.setSearch("")
 		b.AsyncUnlock()
@@ -832,7 +812,7 @@ func TestSearch(t *testing.T) {
 		assert.Equal(t, "", tf.Text())
 		rows := tableRows(ls)
 		assert.Equal(t, "Cheese", rows[len(rows)-1])
-		assert.Equal(t, len(rows)-1, ls.table.SelectedIndex)
+		assert.Equal(t, len(rows)-1, ls.table.SelectedIndex())
 		require.Len(t, gr.Items, 4)
 		assert.JSONEq(t, `"Cheese"`, string(gr.Items[3].Values["Item"]), "saved")
 	})

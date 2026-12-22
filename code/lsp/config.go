@@ -24,8 +24,8 @@ type ServerConfig struct {
 	// also used as the key for executable path overrides.
 	ID string
 
-	// Desc is a human-readable description of the server.
-	Desc string
+	// Doc is a human-readable description of the server.
+	Doc string
 
 	// Exec is the default name of the server executable
 	// to find on the PATH.
@@ -112,8 +112,8 @@ type InstallMethod struct {
 	// Args are the installer arguments.
 	Args []string
 
-	// Desc is a short human-readable description.
-	Desc string
+	// Doc is a short human-readable description.
+	Doc string
 }
 
 // goplsOptions are the initialization options of gopls, which are also
@@ -147,7 +147,7 @@ var goplsOptions = map[string]any{
 var DefaultServers = []*ServerConfig{
 	{
 		ID:          "goalls",
-		Desc:        "goalls, the Goal language server, a proxy for gopls for Go and Goal files",
+		Doc:         "goalls, the Goal language server, a proxy for gopls for Go and Goal files",
 		Exec:        "goalls",
 		Args:        []string{"serve"}, // for gopls
 		Langs:       []fileinfo.Known{fileinfo.Go, fileinfo.Goal},
@@ -162,7 +162,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "gopls",
-		Desc:        "gopls, the official Go language server",
+		Doc:         "gopls, the official Go language server",
 		Exec:        "gopls",
 		Args:        []string{"serve"},
 		Langs:       []fileinfo.Known{fileinfo.Go},
@@ -177,7 +177,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "typescript-language-server",
-		Desc:        "TypeScript / JavaScript language server",
+		Doc:         "TypeScript / JavaScript language server",
 		Exec:        "typescript-language-server",
 		Args:        []string{"--stdio"},
 		Langs:       []fileinfo.Known{fileinfo.TypeScript, fileinfo.JavaScript},
@@ -191,7 +191,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "pyright-langserver",
-		Desc:        "Pyright Python language server",
+		Doc:         "Pyright Python language server",
 		Exec:        "pyright-langserver",
 		Args:        []string{"--stdio"},
 		Langs:       []fileinfo.Known{fileinfo.Python},
@@ -206,7 +206,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "pylsp",
-		Desc:        "Python LSP server (alternative to pyright)",
+		Doc:         "Python LSP server (alternative to pyright)",
 		Exec:        "pylsp",
 		Langs:       []fileinfo.Known{fileinfo.Python},
 		RootMarkers: []string{"pyproject.toml", "setup.py", "setup.cfg", "Pipfile", "requirements.txt"},
@@ -220,7 +220,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "rust-analyzer",
-		Desc:        "Rust analyzer language server",
+		Doc:         "Rust analyzer language server",
 		Exec:        "rust-analyzer",
 		Langs:       []fileinfo.Known{fileinfo.Rust},
 		RootMarkers: []string{"Cargo.toml"},
@@ -233,7 +233,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "clangd",
-		Desc:        "clangd C / C++ language server",
+		Doc:         "clangd C / C++ language server",
 		Exec:        "clangd",
 		Langs:       []fileinfo.Known{fileinfo.C},
 		RootMarkers: []string{"compile_commands.json"},
@@ -246,7 +246,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "bash-language-server",
-		Desc:        "Bash language server",
+		Doc:         "Bash language server",
 		Exec:        "bash-language-server",
 		Args:        []string{"start"},
 		Langs:       []fileinfo.Known{fileinfo.Bash},
@@ -259,7 +259,7 @@ var DefaultServers = []*ServerConfig{
 	},
 	{
 		ID:          "vscode-json-language-server",
-		Desc:        "JSON language server",
+		Doc:         "JSON language server",
 		Exec:        "vscode-json-language-server",
 		Args:        []string{"--stdio"},
 		Langs:       []fileinfo.Known{fileinfo.JSON},

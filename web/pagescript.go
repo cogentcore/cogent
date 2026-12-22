@@ -1377,7 +1377,7 @@ func (ps *pageScripts) layout(n *html.Node) (x, y, w, h float32, ok bool) {
 			ps.log(slog.LevelDebug, fmt.Sprintf("laying out the page for the box of an element took %v", d.Round(time.Millisecond)))
 		}
 	}
-	if wb.Styles.Display == styles.DisplayNone || wb.StateIs(states.Invisible) {
+	if wb.Styles.Display == styles.DisplayNone || !wb.StateIs(states.Displayable) {
 		return
 	}
 	dp := pg.pxDots()

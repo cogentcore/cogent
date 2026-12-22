@@ -32,7 +32,7 @@ Each project has its own settings, which you edit with the **Settings** button i
 * **BuildCommand**, **RunCommand**, and **RunExec**: what the **Build** and **Run** buttons do (see [Build, run, and debug](#build-run-and-debug)).
 * **Debug**: parameters for the debugger.
 
-The overall settings for the app, in the **Settings** item of the app menu, include the settings for all Cogent Core apps (such as the key map and theme) and the Code settings: options for each language, the commands of the Command menu, the saved split layouts, and the saved registers.
+The overall settings for the app, in the **Settings** item of the app menu, include the settings for all Cogent Core apps (such as the key map and theme) and the Code settings: options for each language, the commands of the Command menu, and the saved registers.
 
 ## Layout
 
@@ -42,7 +42,7 @@ The Code window has three main areas, separated by splitters:
 * **Two editors** (middle): either editor can show any open file, including two places in the same file. The active editor is the one with the keyboard focus; the toolbar actions such as Save act on it. A typical way of working is to switch between the two editors and choose which file each shows, rather than using tabs of files.
 * **Tabs** (right): all of the panels, and the output of commands. These include Find, Symbols, Spell, Problems, References, Preview, Debug, the console, terminals, and a tab for each command you run. Closing the tab of a running command stops it.
 
-The **Splits** menu in the toolbar sets the sizes and arrangement of these areas: you can choose a saved layout, save the current one, or edit the saved ones.
+The **Splits** menu in the toolbar sets the sizes and arrangement of these areas: you can choose a named layout (such as `Wide`, with the tabs to the right of the editors, or `Compact`, with the tabs under them), save the current one with a name, or delete one that you saved. The context menu of the splitters (right-click) has the same layouts. Double-click on a splitter to collapse the smaller area beside it, and again to expand it. The layout is saved automatically for each screen, for all projects, and restored when a window is on that screen: for example, you can use `Wide` on a big monitor and `Compact` on a laptop.
 
 The **Preview** tab shows a live rendering of the Markdown, HTML, or SVG file in the active editor, updated as you edit.
 
@@ -161,18 +161,8 @@ These keys are the same in every key map:
 
 On macOS, the standard Cogent Core keys include `Command+S` to save, `Command+F` to find, `Command+R` to replace, `Control+S` for interactive search, `Control+G` to cancel a selection, `Control+L` to recenter, `Control+[` and `Control+]` for back and forward, and `Command+Shift+V` for the paste history.
 
-## Environment variables on macOS
+## Environment variables
 
-When you run Code from an installed macOS app bundle, it does not inherit the environment of your shell, so tools such as `go` or the language servers may not be found. To set environment variables for GUI apps, use:
+When you start Code from the desktop (the dock, a launcher, or a file manager) on macOS or Linux, it gets the environment variables of your shell, such as the `PATH` that you set in `~/.bashrc` or `~/.zshrc`, so that it finds tools such as `go`, `core`, and the language servers. It does this by running your shell when it starts, for at most 5 seconds. When you start Code from a terminal, it has the variables of that terminal.
 
-```sh
-launchctl setenv VAR VALUE
-```
-
-The `goal` shell does this for you automatically when you set an environment variable. This does not work for `PATH`, which needs:
-
-```sh
-sudo launchctl config user path $PATH
-```
-
-This takes effect only after you restart your computer. After that, your shell starts with that path already, so commands in your shell startup files that add to the path will create duplicates.
+After you change the variables in your shell startup files, restart Code.

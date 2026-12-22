@@ -265,7 +265,7 @@ func TestBackupGoogle(t *testing.T) {
 	a, b, c := phs[0], phs[1], phs[2]
 	require.NoError(t, lib.AddTag("2017 Kyoto", a, b))
 	require.NoError(t, lib.AddTag("People/Alice", b, c))
-	a.Desc = "the temple"
+	a.Doc = "the temple"
 	require.NoError(t, lib.Save(a))
 	phs[7].GoogleID = "picked" // from Google Photos
 	require.NoError(t, lib.Save(phs[7]))
@@ -306,7 +306,7 @@ func TestBackupGoogle(t *testing.T) {
 	assert.Equal(t, ids(a, b), ms)
 
 	// a description, a tag removed, and a photo in the trash
-	a.Desc = "the old temple"
+	a.Doc = "the old temple"
 	require.NoError(t, lib.Save(a))
 	require.NoError(t, lib.RemoveTag("2018/Kyoto", b))
 	require.NoError(t, lib.Trash(c))

@@ -9,7 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"cogentcore.org/core/base/iox/tomlx"
+	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
+	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/icons"
 )
 
@@ -80,9 +83,6 @@ type SettingsData struct { //types:add
 	// direction (see [core.Table.SortFieldName]).
 	Sort string `display:"-"`
 
-	// Splits are the proportions of the panels.
-	Splits []float32 `display:"-"`
-
 	// OpenMailboxes records whether each account and mailbox with
 	// subfolders is open in the tree of mailboxes, by [mailboxKey], for
 	// those that have been opened or closed.
@@ -94,13 +94,27 @@ type SettingsData struct { //types:add
 
 	// Keys are the keyboard shortcuts of the actions in the main window,
 	// by their chords, with Command for Meta on the Mac and Control
-	// elsewhere.
-	Keys KeyMap
+	// elsewhere. Only their changes from the defaults are saved
+	// ([SettingsData.KeyChanges] and [SettingsData.KeysRemoved]), so that
+	// new and changed defaults apply to the others.
+	Keys KeyMap `toml:"-" save:"-"`
 
-	// KeysKnown are the actions whose default keyboard shortcuts have been
-	// added to [SettingsData.Keys], so that those of actions added in later
-	// versions are added, but not again those that were removed.
-	KeysKnown []KeyFunctions `display:"-"`
+	// KeyChanges are the keyboard shortcuts of [SettingsData.Keys] that are
+	// not those of [DefaultKeys]: changed or added.
+	KeyChanges KeyMap `display:"-" toml:",omitempty"`
+
+	// KeysRemoved are the chords of the [DefaultKeys] that were removed
+	// from [SettingsData.Keys].
+	KeysRemoved []key.Chord `display:"-" toml:",omitempty"`
+
+	// OldKeys are all of the keyboard shortcuts, as saved by earlier
+	// versions, which are converted to [SettingsData.KeyChanges] (see
+	// [SettingsData.migrateKeys]).
+	OldKeys KeyMap `display:"-" save:"-" toml:"Keys,omitempty"`
+
+	// KeysKnown are the actions whose default keyboard shortcuts were
+	// added to the keys saved by earlier versions (see [SettingsData.OldKeys]).
+	KeysKnown []KeyFunctions `display:"-" save:"-" toml:",omitempty"`
 
 	// ShownAccount and ShownMailbox are the account and mailbox shown
 	// last, which are shown when the app starts again.
@@ -120,11 +134,19 @@ func (sd *SettingsData) Defaults() {
 // [SettingsData.DefaultSignatures], so that it can be set, without those
 // of blank accounts (as one just added in the settings, before its
 // address is typed) or unset ones of accounts that are gone.
+// Save saves the settings that are not their defaults, as
+// [core.SaveSettings] does, with the changes of the keyboard shortcuts
+// from their defaults (see [SettingsData.syncKeys]).
+func (sd *SettingsData) Save() error {
+	sd.syncKeys()
+	return tomlx.Save(reflectx.NonDefaultFields(sd), sd.Filename())
+}
+
 func (sd *SettingsData) Apply() {
 	if theApp != nil && theApp.contacts != nil { // as the account of new contacts changes
 		theApp.contacts.NewAccount = newContactsAccount()
 	}
-	sd.addDefaultKeys()
+	sd.syncKeys()
 	if sd.DefaultSignatures == nil {
 		sd.DefaultSignatures = map[string]SignatureName{}
 	}

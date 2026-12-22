@@ -35,8 +35,8 @@ type Photo struct {
 	// that name, as when comparing with Google Photos.
 	OrigName string `edit:"-"`
 
-	// Desc is a description of the photo.
-	Desc string
+	// Doc is a description of the photo.
+	Doc string
 
 	// Tags are the tags of the photo, which are like albums, except that
 	// a photo can have any number of them. A tag is in groups, as

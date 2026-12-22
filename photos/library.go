@@ -7,7 +7,6 @@ package photos
 import (
 	"bytes"
 	"cmp"
-	"cogentcore.org/core/base/imagex/heic"
 	"errors"
 	"fmt"
 	"image"
@@ -21,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"cogentcore.org/core/base/imagex/heic"
 )
 
 // The files of a library, in its directory (see [Library.Dir]):
@@ -796,7 +797,7 @@ func (lib *Library) replaceWithEdit(ph *Photo, filename string, keep bool) error
 	} else {
 		os.Remove(old)
 	}
-	np.Name, np.Number, np.Tags, np.Desc = ph.Name, ph.Number, ph.Tags, ph.Desc
+	np.Name, np.Number, np.Tags, np.Doc = ph.Name, ph.Number, ph.Tags, ph.Doc
 	np.Trashed, np.GoogleID, np.Backups, np.Original = ph.Trashed, ph.GoogleID, ph.Backups, ph.Original
 	np.LiveExt = ph.LiveExt
 	if ph.DateSet {

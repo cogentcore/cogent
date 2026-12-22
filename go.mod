@@ -3,11 +3,11 @@ module cogentcore.org/cogent
 go 1.27.0
 
 require (
-	cogentcore.org/core v0.5.66
-	cogentcore.org/lab v0.2.30
+	cogentcore.org/core v0.5.68
+	cogentcore.org/lab v0.2.32
 	github.com/Knetic/govaluate v3.0.0+incompatible
 	github.com/aandrew-me/tgpt/v2 v2.7.2
-	github.com/alecthomas/chroma/v3 v3.1.0
+	github.com/alecthomas/chroma/v3 v3.1.1
 	github.com/andybalholm/cascadia v1.3.3
 	github.com/blevesearch/bleve/v2 v2.6.4
 	github.com/bogdanfinn/fhttp v0.5.27
@@ -82,9 +82,9 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/cloudflare/circl v1.3.7 // indirect
-	github.com/cogentcore/glfw4/v3.4/glfw v0.1.0-pre.2.0.20261121165724-248ae4b326b2 // indirect
+	github.com/cogentcore/glfw4/v3.4/glfw v0.1.0-pre.2.0.20261222183121-881fff7c87a7 // indirect
 	github.com/cogentcore/mvm v0.0.0-20261128220831-b69c3e55c816 // indirect
-	github.com/cogentcore/typesetting v0.0.0-20261213152058-956635325caa // indirect
+	github.com/cogentcore/typesetting v0.0.0-20261221124845-e2dff77898c1 // indirect
 	github.com/creack/pty v1.1.24 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect

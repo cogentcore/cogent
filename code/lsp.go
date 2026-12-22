@@ -14,6 +14,7 @@ import (
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/system"
 	"cogentcore.org/core/text/highlighting"
 	"cogentcore.org/core/text/lines"
@@ -966,5 +967,5 @@ func (ls *LangService) quickFixHint(ln *lines.Lines, pos textpos.Pos) string {
 	if len(ts) == 0 {
 		return ""
 	}
-	return "\n⚡ quick fix: " + strings.Join(ts, "; ") + "  (" + string(KeyLookup.Chord()) + ")"
+	return "\n⚡ quick fix: " + strings.Join(ts, "; ") + "  (" + string(keymap.Complete.Chord()) + ")"
 }

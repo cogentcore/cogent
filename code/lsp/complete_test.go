@@ -287,7 +287,7 @@ func TestCompletionCallGopls(t *testing.T) {
 		}
 		return false
 	})
-	assert.Contains(t, comp.Desc, "Println formats using the default formats")
+	assert.Contains(t, comp.Doc, "Println formats using the default formats")
 	ed := b.CompleteEdit(ln, line, posChar, *comp, ms.Seed)
 	assert.Equal(t, "fmt.Println()", ed.NewText)
 	assert.Equal(t, -1, ed.CursorAdjust)

@@ -5,12 +5,13 @@
 package code
 
 import (
-	"cogentcore.org/core/icons"
-	"cogentcore.org/core/text/parse/syms"
-	"cogentcore.org/core/text/token"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"cogentcore.org/core/icons"
+	"cogentcore.org/core/text/parse/syms"
+	"cogentcore.org/core/text/token"
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/text/textpos"

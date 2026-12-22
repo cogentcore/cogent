@@ -278,3 +278,21 @@ func TestDuplicateGradients(t *testing.T) {
 		}
 	})
 }
+
+// TestGradientsTableShown tests that the table of gradients is shown
+// (with a width) when the fill is a gradient: it is in a frame with
+// the color of a selected stop, which must grow for the table.
+func TestGradientsTableShown(t *testing.T) {
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		pv := cv.PaintSetter()
+		selectNodes(t, cv, "rect59")
+		cv.UpdateTabs()
+		pv.FillType = PaintLinear
+		sw := paintSwitches(pv, "fill-lab")
+		sw.Update()
+		sw.SendChange()
+		cv.UpdateTabs()
+	}, func(cv *Canvas) {
+		assert.Greater(t, cv.PaintSetter().fillGrads.Geom.Size.Actual.Total.X, float32(100))
+	})
+}

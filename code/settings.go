@@ -5,6 +5,7 @@
 package code
 
 import (
+	"cogentcore.org/core/events/key"
 	"path/filepath"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
 	"cogentcore.org/core/icons"
+	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/text/text"
 	"cogentcore.org/core/tree"
 )
@@ -65,6 +67,41 @@ type SettingsData struct { //types:add
 	// if set, the current customized set of language options (see Edit Lang Opts) is saved / loaded along with other settings -- if not set, then you always are using the default compiled-in standard set (which will be updated)
 	SaveLangOpts bool
 
+	// Keys are the keyboard shortcuts of the commands of Cogent Code, by
+	// their chords, which can be key sequences of two chords (as Control+X
+	// o). They are in addition to the standard key functions of the key map
+	// in the core settings, whose chords they do not use by default (see
+	// [DefaultKeys]). Only their changes from the defaults are saved
+	// ([SettingsData.KeyChanges] and [SettingsData.KeysRemoved]), so that
+	// new and changed defaults apply to the others.
+	Keys KeyMap `toml:"-" save:"-"`
+
+	// KeyChanges are the keyboard shortcuts of [SettingsData.Keys] that are
+	// not those of [DefaultKeys]: changed or added.
+	KeyChanges KeyMap `display:"-" toml:",omitempty"`
+
+	// KeysRemoved are the chords of the [DefaultKeys] that were removed
+	// from [SettingsData.Keys].
+	KeysRemoved []key.Chord `display:"-" toml:",omitempty"`
+
+	// KeysMap is the key map in the core settings that the key sequences of
+	// [SettingsData.KeyChanges] are for, whose first chords are updated when
+	// it changes (see [SettingsData.syncKeys]).
+	KeysMap keymap.MapName `display:"-"`
+
+	// OldKeys are all of the keyboard shortcuts, as saved by earlier
+	// versions, which are converted to [SettingsData.KeyChanges] (see
+	// [SettingsData.migrateKeys]).
+	OldKeys KeyMap `display:"-" save:"-" toml:"Keys,omitempty"`
+
+	// KeysKnown are the commands whose default keyboard shortcuts were
+	// added to the keys saved by earlier versions (see [SettingsData.OldKeys]).
+	KeysKnown []KeyFunctions `display:"-" save:"-" toml:",omitempty"`
+
+	// keysDefaults are the [DefaultKeys] that [SettingsData.Keys] were made
+	// from, against which their changes are found.
+	keysDefaults KeyMap
+
 	// executable paths for language servers, keyed by server id (gopls, typescript-language-server, pyright-langserver, pylsp, rust-analyzer, clangd, bash-language-server, vscode-json-language-server) -- paths or names to search in PATH if not an absolute path -- empty by default, meaning just search the PATH for the standard executable
 	LSExecs map[string]string `display:"-"`
 }
@@ -98,6 +135,7 @@ func (se *FileSettings) Defaults() {
 }
 
 func (se *SettingsData) Save() error {
+	se.syncKeys() // (the changes of the keys are saved)
 	err := tomlx.Save(se, se.Filename())
 	if err != nil {
 		return err
@@ -105,12 +143,12 @@ func (se *SettingsData) Save() error {
 	if se.SaveLangOpts {
 		AvailableLanguages.SaveSettings()
 	}
-	AvailableSplits.SaveSettings()
 	AvailableRegisters.SaveSettings()
 	return err
 }
 
 func (se *SettingsData) Open() error {
+	se.keysDefaults = nil // (the changes of the keys are opened)
 	err := tomlx.Open(se, se.Filename())
 	if err != nil {
 		return err
@@ -118,13 +156,13 @@ func (se *SettingsData) Open() error {
 	if se.SaveLangOpts {
 		AvailableLanguages.OpenSettings()
 	}
-	AvailableSplits.OpenSettings()
 	AvailableRegisters.OpenSettings()
 	return err
 }
 
 // Apply settings updates things according with settings
 func (se *SettingsData) Apply() { //types:add
+	se.syncKeys()
 }
 
 func (se *SettingsData) MakeToolbar(p *tree.Plan) {
@@ -133,9 +171,6 @@ func (se *SettingsData) MakeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(se.EditCmds).SetIcon(icons.KeyboardCommandKey)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(se.EditSplits).SetIcon(icons.VerticalSplit)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(se.EditRegisters).SetIcon(icons.Variables)
@@ -155,11 +190,6 @@ func (se *SettingsData) EditCmds() { //types:add
 	commands.Default().Edit(nil)
 }
 
-// EditSplits opens the SplitsView editor to customize saved splitter settings
-func (se *SettingsData) EditSplits() { //types:add
-	SplitsView(&AvailableSplits)
-}
-
 // EditRegisters opens the RegistersView editor to customize saved registers
 func (se *SettingsData) EditRegisters() { //types:add
 	RegistersView(&AvailableRegisters)
@@ -175,9 +205,6 @@ type ProjectSettings struct { //types:add
 
 	// editor settings
 	Editor text.EditorSettings `display:"inline"`
-
-	// current named-split config in use for configuring the splitters
-	SplitName SplitName
 
 	// the language associated with the most frequently encountered file
 	// extension in the file tree -- can be manually set here as well
@@ -242,12 +269,6 @@ type ProjectSettings struct { //types:add
 
 	// last register used
 	Register RegisterName `display:"-"`
-
-	// current splitter splits
-	Splits [4]float32 `display:"-"`
-
-	// current tabUnder setting for splits
-	TabsUnder bool `display:"-"`
 }
 
 // StandardIgnoreProblems are commonly ignored Go warnings, which are
@@ -343,17 +364,12 @@ func (cv *Code) Defaults() {
 	cv.Settings.VersionControl = vcs.NoVCS
 	cv.Settings.Files = Settings.Files
 	cv.Settings.Editor = core.SystemSettings.Editor
-	cv.Settings.Splits = [4]float32{.1, .5, .5, .3}
-	cv.Settings.TabsUnder = true
 	cv.Settings.Debug = cdebug.DefaultParams
 }
 
 // GrabSettings grabs the current project preference settings from various
 // places, e.g., prior to saving or editing.
 func (cv *Code) GrabSettings() {
-	sv := cv.Splits()
-	copy(cv.Settings.Splits[:], sv.Splits())
-	cv.Settings.TabsUnder = len(sv.Tiles) == 2
 	cv.Settings.Dirs.Copy(&cv.Files.Dirs)
 }
 
@@ -376,7 +392,6 @@ func (cv *Code) ApplySettings() {
 		for _, ln := range cv.OpenFiles.Values {
 			cv.ConfigLines(ln)
 		}
-		cv.ApplySplitsSettings(cv.Splits())
 	}
 	UpdateParserUse(cv)
 	cv.Settings.addStandardIgnores()
@@ -387,20 +402,9 @@ func (cv *Code) ApplySettings() {
 	// core.UpdateAll() // note: this is not necessary and is very slow
 }
 
-func (cv *Code) ApplySplitsSettings(sv *core.Splits) {
-	if cv.Settings.TabsUnder {
-		sv.SetTiles(core.TileSpan, core.TileSecondLong)
-	} else {
-		sv.SetTiles(core.TileSpan, core.TileSpan, core.TileSpan, core.TileSpan)
-	}
-	sv.SetSplits(cv.Settings.Splits[:]...)
-	sv.Update()
-}
-
 // ApplySettingsAction applies current settings to the project, and updates the project
 func (cv *Code) ApplySettingsAction() {
 	cv.ApplySettings()
-	cv.SplitsSetView(cv.Settings.SplitName)
 	cv.SetStatus("Applied settings")
 }
 
@@ -413,52 +417,6 @@ func (cv *Code) EditProjectSettings() { //types:add
 			cv.ApplySettingsAction()
 		})
 	}
-}
-
-func (cv *Code) CallSplitsSetView(ctx core.Widget) {
-	fb := core.NewSoloFuncButton(ctx).SetFunc(cv.SplitsSetView)
-	fb.Args[0].SetValue(cv.Settings.SplitName)
-	fb.CallFunc()
-}
-
-// SplitsSetView sets split view splitters to given named setting
-func (cv *Code) SplitsSetView(split SplitName) { //types:add
-	sv := cv.Splits()
-	sp, _, ok := AvailableSplits.SplitByName(split)
-	if ok {
-		cv.Settings.Splits = sp.Splits
-		cv.Settings.TabsUnder = sp.TabsUnder
-		cv.Settings.SplitName = split
-		cv.ApplySplitsSettings(sv)
-		if !cv.PanelIsOpen(cv.ActiveEditorIndex + TextEditor1Index) {
-			cv.SetActiveEditorIndex((cv.ActiveEditorIndex + 1) % 2)
-		}
-	}
-}
-
-// SplitsSave saves current splitter settings to named splitter settings under
-// existing name, and saves to settings file
-func (cv *Code) SplitsSave(split SplitName) { //types:add
-	sv := cv.Splits()
-	sp, _, ok := AvailableSplits.SplitByName(split)
-	if ok {
-		sp.SaveSplits(sv.Splits())
-		AvailableSplits.SaveSettings()
-	}
-}
-
-// SplitsSaveAs saves current splitter settings to new named splitter settings, and
-// saves to settings file
-func (cv *Code) SplitsSaveAs(name, desc string) { //types:add
-	sv := cv.Splits()
-	tabUnder := len(sv.Tiles) == 2
-	AvailableSplits.Add(name, desc, sv.Splits(), tabUnder)
-	AvailableSplits.SaveSettings()
-}
-
-// SplitsEdit opens the SplitsView editor to customize saved splitter settings
-func (cv *Code) SplitsEdit() { //types:add
-	SplitsView(&AvailableSplits)
 }
 
 // LangDefaults applies default language settings based on MainLang: the

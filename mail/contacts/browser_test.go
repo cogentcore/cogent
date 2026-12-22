@@ -7,6 +7,7 @@ package contacts
 import (
 	"image"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -145,27 +146,23 @@ func TestLabelChooser(t *testing.T) {
 }
 
 // TestBrowserSplits tests the proportions of the browser: 0.2 for the list
-// by default, and those set by the user, which are saved in the settings.
+// by default, and those set by the user, which are saved for the screen.
 func TestBrowserSplits(t *testing.T) {
-	t.Cleanup(func() { Settings.Splits = nil })
+	// not those saved by other tests (in the temporary data directory of
+	// the offscreen app)
+	os.Remove(filepath.Join(core.TheApp.AppDataDir(), "splits.json"))
 	s, err := Open(t.TempDir())
 	require.NoError(t, err)
 	b := core.NewBody()
 	br := NewBrowser(b).SetStore(s)
-	var sp *core.Splits
 	core.RenderImage(b, core.Locked(b, func() {
-		sp = br.Child(0).(*core.Splits)
+		sp := br.Child(0).(*core.Splits)
 		assert.Equal(t, []float32{0.2, 0.8}, sp.Splits(), "by default")
-		sp.SetSplits(0.3, 0.7)
-		sp.SendChange()
+		sp.ToggleHandle(0) // collapses the list, as by double clicking
 	}))
-	assert.Equal(t, []float32{0.3, 0.7}, Settings.Splits)
-	data, err := os.ReadFile(Settings.Filename())
-	require.NoError(t, err)
-	assert.Contains(t, string(data), "Splits", "saved")
 	b2 := core.NewBody()
 	br2 := NewBrowser(b2).SetStore(s)
 	core.RenderImage(b2, core.Locked(b2, func() {
-		assert.Equal(t, []float32{0.3, 0.7}, br2.Child(0).(*core.Splits).Splits(), "as the user set them")
+		assert.Equal(t, []float32{0, 1}, br2.Child(0).(*core.Splits).Splits(), "as the user set them")
 	}))
 }

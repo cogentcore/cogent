@@ -5,10 +5,11 @@
 package photos
 
 import (
-	"cogentcore.org/core/base/imagex/heic"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"cogentcore.org/core/base/imagex/heic"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

@@ -35,10 +35,15 @@ func (a *App) openMessageWindow(mr *messageRow) {
 	// "View Message:" windows share their remembered size and position,
 	// by the part of the title before the colon
 	b := core.NewBody("View Message: " + title)
+	var zoom float32 // of its messages alone (see [zoomMessages])
 	b.Styler(func(s *styles.Style) {
 		s.Direction = styles.Column
 		s.SetAbilities(true, abilities.Focusable) // to scroll with the keys
+		s.Zoom = zoom
 	})
+	zoomKeys := func(e events.Event) { zoomMessages(e, b, &zoom) }
+	b.OnFirst(events.KeyChord, zoomKeys) // with the focus in it
+	b.OnKeyChord(zoomKeys)               // with the focus on it, as when it opens
 	newest := msgs[0]
 	which := "this message"
 	if len(msgs) > 1 {

@@ -13,7 +13,7 @@ const ActionsN Actions = 13
 
 var _ActionsValueMap = map[string]Actions{`NoAction`: 0, `Move`: 1, `Reshape`: 2, `Rotate`: 3, `BoxSelect`: 4, `SetStrokeColor`: 5, `SetFillColor`: 6, `SetOpacity`: 7, `NewElement`: 8, `NewText`: 9, `NewPath`: 10, `NodeMove`: 11, `CtrlMove`: 12}
 
-var _ActionsDescMap = map[Actions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: ``, 8: ``, 9: ``, 10: ``, 11: ``, 12: ``}
+var _ActionsDocMap = map[Actions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: ``, 8: ``, 9: ``, 10: ``, 11: ``, 12: ``}
 
 var _ActionsMap = map[Actions]string{0: `NoAction`, 1: `Move`, 2: `Reshape`, 3: `Rotate`, 4: `BoxSelect`, 5: `SetStrokeColor`, 6: `SetFillColor`, 7: `SetOpacity`, 8: `NewElement`, 9: `NewText`, 10: `NewPath`, 11: `NodeMove`, 12: `CtrlMove`}
 
@@ -32,8 +32,8 @@ func (i Actions) Int64() int64 { return int64(i) }
 // SetInt64 sets the Actions value from an int64.
 func (i *Actions) SetInt64(in int64) { *i = Actions(in) }
 
-// Desc returns the description of the Actions value.
-func (i Actions) Desc() string { return enums.Desc(i, _ActionsDescMap) }
+// Doc returns the description of the Actions value.
+func (i Actions) Doc() string { return enums.Doc(i, _ActionsDocMap) }
 
 // ActionsValues returns all possible values for the type Actions.
 func ActionsValues() []Actions { return _ActionsValues }
@@ -54,7 +54,7 @@ const DistributesN Distributes = 8
 
 var _DistributesValueMap = map[string]Distributes{`distribute-lefts`: 0, `distribute-centers`: 1, `distribute-rights`: 2, `distribute-gaps-horiz`: 3, `distribute-tops`: 4, `distribute-middles`: 5, `distribute-bottoms`: 6, `distribute-gaps-vert`: 7}
 
-var _DistributesDescMap = map[Distributes]string{0: `distribute left edges evenly`, 1: `distribute horizontal centers evenly`, 2: `distribute right edges evenly`, 3: `make the horizontal gaps between items the same`, 4: `distribute top edges evenly`, 5: `distribute vertical centers evenly`, 6: `distribute bottom edges evenly`, 7: `make the vertical gaps between items the same`}
+var _DistributesDocMap = map[Distributes]string{0: `distribute left edges evenly`, 1: `distribute horizontal centers evenly`, 2: `distribute right edges evenly`, 3: `make the horizontal gaps between items the same`, 4: `distribute top edges evenly`, 5: `distribute vertical centers evenly`, 6: `distribute bottom edges evenly`, 7: `make the vertical gaps between items the same`}
 
 var _DistributesMap = map[Distributes]string{0: `distribute-lefts`, 1: `distribute-centers`, 2: `distribute-rights`, 3: `distribute-gaps-horiz`, 4: `distribute-tops`, 5: `distribute-middles`, 6: `distribute-bottoms`, 7: `distribute-gaps-vert`}
 
@@ -73,8 +73,8 @@ func (i Distributes) Int64() int64 { return int64(i) }
 // SetInt64 sets the Distributes value from an int64.
 func (i *Distributes) SetInt64(in int64) { *i = Distributes(in) }
 
-// Desc returns the description of the Distributes value.
-func (i Distributes) Desc() string { return enums.Desc(i, _DistributesDescMap) }
+// Doc returns the description of the Distributes value.
+func (i Distributes) Doc() string { return enums.Doc(i, _DistributesDocMap) }
 
 // DistributesValues returns all possible values for the type Distributes.
 func DistributesValues() []Distributes { return _DistributesValues }
@@ -97,7 +97,7 @@ const AlignAnchorsN AlignAnchors = 4
 
 var _AlignAnchorsValueMap = map[string]AlignAnchors{`First`: 0, `Last`: 1, `Drawing`: 2, `SelectBox`: 3}
 
-var _AlignAnchorsDescMap = map[AlignAnchors]string{0: `AlignFirst aligns to the first selected item.`, 1: `AlignLast aligns to the last selected item.`, 2: `AlignDrawing aligns to the drawing (the page).`, 3: `AlignSelectBox aligns to the bounding box of the selection.`}
+var _AlignAnchorsDocMap = map[AlignAnchors]string{0: `AlignFirst aligns to the first selected item.`, 1: `AlignLast aligns to the last selected item.`, 2: `AlignDrawing aligns to the drawing (the page).`, 3: `AlignSelectBox aligns to the bounding box of the selection.`}
 
 var _AlignAnchorsMap = map[AlignAnchors]string{0: `First`, 1: `Last`, 2: `Drawing`, 3: `SelectBox`}
 
@@ -116,8 +116,8 @@ func (i AlignAnchors) Int64() int64 { return int64(i) }
 // SetInt64 sets the AlignAnchors value from an int64.
 func (i *AlignAnchors) SetInt64(in int64) { *i = AlignAnchors(in) }
 
-// Desc returns the description of the AlignAnchors value.
-func (i AlignAnchors) Desc() string { return enums.Desc(i, _AlignAnchorsDescMap) }
+// Doc returns the description of the AlignAnchors value.
+func (i AlignAnchors) Doc() string { return enums.Doc(i, _AlignAnchorsDocMap) }
 
 // AlignAnchorsValues returns all possible values for the type AlignAnchors.
 func AlignAnchorsValues() []AlignAnchors { return _AlignAnchorsValues }
@@ -140,7 +140,7 @@ const AlignsN Aligns = 12
 
 var _AlignsValueMap = map[string]Aligns{`align-right-anchor`: 0, `align-left`: 1, `align-center`: 2, `align-right`: 3, `align-left-anchor`: 4, `align-baseline-horiz`: 5, `align-bottom-anchor`: 6, `align-top`: 7, `align-middle`: 8, `align-bottom`: 9, `align-top-anchor`: 10, `align-baseline-vert`: 11}
 
-var _AlignsDescMap = map[Aligns]string{0: `align right edges to left edge of anchor item`, 1: `align left edges`, 2: `align horizontal centers`, 3: `align right edges`, 4: `align left edges to right edge of anchor item`, 5: `align left text baseline edges`, 6: `align bottom edges to top edge of anchor item`, 7: `align top edges`, 8: `align middle vertical point`, 9: `align bottom edges`, 10: `align top edges to bottom edge of anchor item`, 11: `align baseline points vertically`}
+var _AlignsDocMap = map[Aligns]string{0: `align right edges to left edge of anchor item`, 1: `align left edges`, 2: `align horizontal centers`, 3: `align right edges`, 4: `align left edges to right edge of anchor item`, 5: `align left text baseline edges`, 6: `align bottom edges to top edge of anchor item`, 7: `align top edges`, 8: `align middle vertical point`, 9: `align bottom edges`, 10: `align top edges to bottom edge of anchor item`, 11: `align baseline points vertically`}
 
 var _AlignsMap = map[Aligns]string{0: `align-right-anchor`, 1: `align-left`, 2: `align-center`, 3: `align-right`, 4: `align-left-anchor`, 5: `align-baseline-horiz`, 6: `align-bottom-anchor`, 7: `align-top`, 8: `align-middle`, 9: `align-bottom`, 10: `align-top-anchor`, 11: `align-baseline-vert`}
 
@@ -157,8 +157,8 @@ func (i Aligns) Int64() int64 { return int64(i) }
 // SetInt64 sets the Aligns value from an int64.
 func (i *Aligns) SetInt64(in int64) { *i = Aligns(in) }
 
-// Desc returns the description of the Aligns value.
-func (i Aligns) Desc() string { return enums.Desc(i, _AlignsDescMap) }
+// Doc returns the description of the Aligns value.
+func (i Aligns) Doc() string { return enums.Doc(i, _AlignsDocMap) }
 
 // AlignsValues returns all possible values for the type Aligns.
 func AlignsValues() []Aligns { return _AlignsValues }
@@ -179,7 +179,7 @@ const BBoxPointsN BBoxPoints = 6
 
 var _BBoxPointsValueMap = map[string]BBoxPoints{`BBLeft`: 0, `BBCenter`: 1, `BBRight`: 2, `BBTop`: 3, `BBMiddle`: 4, `BBBottom`: 5}
 
-var _BBoxPointsDescMap = map[BBoxPoints]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``}
+var _BBoxPointsDocMap = map[BBoxPoints]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``}
 
 var _BBoxPointsMap = map[BBoxPoints]string{0: `BBLeft`, 1: `BBCenter`, 2: `BBRight`, 3: `BBTop`, 4: `BBMiddle`, 5: `BBBottom`}
 
@@ -198,8 +198,8 @@ func (i BBoxPoints) Int64() int64 { return int64(i) }
 // SetInt64 sets the BBoxPoints value from an int64.
 func (i *BBoxPoints) SetInt64(in int64) { *i = BBoxPoints(in) }
 
-// Desc returns the description of the BBoxPoints value.
-func (i BBoxPoints) Desc() string { return enums.Desc(i, _BBoxPointsDescMap) }
+// Doc returns the description of the BBoxPoints value.
+func (i BBoxPoints) Doc() string { return enums.Doc(i, _BBoxPointsDocMap) }
 
 // BBoxPointsValues returns all possible values for the type BBoxPoints.
 func BBoxPointsValues() []BBoxPoints { return _BBoxPointsValues }
@@ -222,7 +222,7 @@ const GradHandlesN GradHandles = 7
 
 var _GradHandlesValueMap = map[string]GradHandles{`start`: 0, `end`: 1, `center`: 2, `radiusx`: 3, `radiusy`: 4, `focal`: 5, `stop`: 6}
 
-var _GradHandlesDescMap = map[GradHandles]string{0: `GradStart is the start of the axis of a linear gradient, where its first stop is.`, 1: `GradEnd is the end of the axis of a linear gradient, where its last stop is.`, 2: `GradCenter is the center of a radial gradient, where its first stop is. Dragging it moves the whole gradient, and with Shift only its focus.`, 3: `GradRadiusX is the end of the horizontal radius of a radial gradient, where its last stop is.`, 4: `GradRadiusY is the end of the vertical radius of a radial gradient.`, 5: `GradFocal is the focus of a radial gradient, when it is not its center.`, 6: `GradStop is a stop between the ends of a gradient.`}
+var _GradHandlesDocMap = map[GradHandles]string{0: `GradStart is the start of the axis of a linear gradient, where its first stop is.`, 1: `GradEnd is the end of the axis of a linear gradient, where its last stop is.`, 2: `GradCenter is the center of a radial gradient, where its first stop is. Dragging it moves the whole gradient, and with Shift only its focus.`, 3: `GradRadiusX is the end of the horizontal radius of a radial gradient, where its last stop is.`, 4: `GradRadiusY is the end of the vertical radius of a radial gradient.`, 5: `GradFocal is the focus of a radial gradient, when it is not its center.`, 6: `GradStop is a stop between the ends of a gradient.`}
 
 var _GradHandlesMap = map[GradHandles]string{0: `start`, 1: `end`, 2: `center`, 3: `radiusx`, 4: `radiusy`, 5: `focal`, 6: `stop`}
 
@@ -241,8 +241,8 @@ func (i GradHandles) Int64() int64 { return int64(i) }
 // SetInt64 sets the GradHandles value from an int64.
 func (i *GradHandles) SetInt64(in int64) { *i = GradHandles(in) }
 
-// Desc returns the description of the GradHandles value.
-func (i GradHandles) Desc() string { return enums.Desc(i, _GradHandlesDescMap) }
+// Doc returns the description of the GradHandles value.
+func (i GradHandles) Doc() string { return enums.Doc(i, _GradHandlesDocMap) }
 
 // GradHandlesValues returns all possible values for the type GradHandles.
 func GradHandlesValues() []GradHandles { return _GradHandlesValues }
@@ -265,7 +265,7 @@ const MarkerColorsN MarkerColors = 3
 
 var _MarkerColorsValueMap = map[string]MarkerColors{`Def`: 0, `Copy`: 1, `Cust`: 2}
 
-var _MarkerColorsDescMap = map[MarkerColors]string{0: `use the default color of marker (typically black)`, 1: `copy color of object using marker (create separate marker object per element)`, 2: `marker has its own separate custom color`}
+var _MarkerColorsDocMap = map[MarkerColors]string{0: `use the default color of marker (typically black)`, 1: `copy color of object using marker (create separate marker object per element)`, 2: `marker has its own separate custom color`}
 
 var _MarkerColorsMap = map[MarkerColors]string{0: `Def`, 1: `Copy`, 2: `Cust`}
 
@@ -284,8 +284,8 @@ func (i MarkerColors) Int64() int64 { return int64(i) }
 // SetInt64 sets the MarkerColors value from an int64.
 func (i *MarkerColors) SetInt64(in int64) { *i = MarkerColors(in) }
 
-// Desc returns the description of the MarkerColors value.
-func (i MarkerColors) Desc() string { return enums.Desc(i, _MarkerColorsDescMap) }
+// Doc returns the description of the MarkerColors value.
+func (i MarkerColors) Doc() string { return enums.Doc(i, _MarkerColorsDocMap) }
 
 // MarkerColorsValues returns all possible values for the type MarkerColors.
 func MarkerColorsValues() []MarkerColors { return _MarkerColorsValues }
@@ -308,7 +308,7 @@ const PaintTypesN PaintTypes = 5
 
 var _PaintTypesValueMap = map[string]PaintTypes{`Off`: 0, `Solid`: 1, `Linear`: 2, `Radial`: 3, `Inherit`: 4}
 
-var _PaintTypesDescMap = map[PaintTypes]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``}
+var _PaintTypesDocMap = map[PaintTypes]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``}
 
 var _PaintTypesMap = map[PaintTypes]string{0: `Off`, 1: `Solid`, 2: `Linear`, 3: `Radial`, 4: `Inherit`}
 
@@ -327,8 +327,8 @@ func (i PaintTypes) Int64() int64 { return int64(i) }
 // SetInt64 sets the PaintTypes value from an int64.
 func (i *PaintTypes) SetInt64(in int64) { *i = PaintTypes(in) }
 
-// Desc returns the description of the PaintTypes value.
-func (i PaintTypes) Desc() string { return enums.Desc(i, _PaintTypesDescMap) }
+// Doc returns the description of the PaintTypes value.
+func (i PaintTypes) Doc() string { return enums.Doc(i, _PaintTypesDocMap) }
 
 // PaintTypesValues returns all possible values for the type PaintTypes.
 func PaintTypesValues() []PaintTypes { return _PaintTypesValues }
@@ -351,7 +351,7 @@ const StandardSizesN StandardSizes = 22
 
 var _StandardSizesValueMap = map[string]StandardSizes{`CustomSize`: 0, `Img1280x720`: 1, `Img1920x1080`: 2, `Img3840x2160`: 3, `Img7680x4320`: 4, `Img1024x768`: 5, `Img720x480`: 6, `Img640x480`: 7, `Img320x240`: 8, `A4`: 9, `USLetter`: 10, `USLegal`: 11, `A0`: 12, `A1`: 13, `A2`: 14, `A3`: 15, `A5`: 16, `A6`: 17, `A7`: 18, `A8`: 19, `A9`: 20, `A10`: 21}
 
-var _StandardSizesDescMap = map[StandardSizes]string{0: `CustomSize = nonstandard`, 1: `Image 1280x720 Px = 720p`, 2: `Image 1920x1080 Px = 1080p HD`, 3: `Image 3840x2160 Px = 4K`, 4: `Image 7680x4320 Px = 8K`, 5: `Image 1024x768 Px = XGA`, 6: `Image 720x480 Px = DVD`, 7: `Image 640x480 Px = VGA`, 8: `Image 320x240 Px = old CRT`, 9: `A4 = 210 x 297 mm`, 10: `USLetter = 8.5 x 11 in = 612 x 792 pt`, 11: `USLegal = 8.5 x 14 in = 612 x 1008 pt`, 12: `A0 = 841 x 1189 mm`, 13: `A1 = 594 x 841 mm`, 14: `A2 = 420 x 594 mm`, 15: `A3 = 297 x 420 mm`, 16: `A5 = 148 x 210 mm`, 17: `A6 = 105 x 148 mm`, 18: `A7 = 74 x 105`, 19: `A8 = 52 x 74 mm`, 20: `A9 = 37 x 52`, 21: `A10 = 26 x 37`}
+var _StandardSizesDocMap = map[StandardSizes]string{0: `CustomSize = nonstandard`, 1: `Image 1280x720 Px = 720p`, 2: `Image 1920x1080 Px = 1080p HD`, 3: `Image 3840x2160 Px = 4K`, 4: `Image 7680x4320 Px = 8K`, 5: `Image 1024x768 Px = XGA`, 6: `Image 720x480 Px = DVD`, 7: `Image 640x480 Px = VGA`, 8: `Image 320x240 Px = old CRT`, 9: `A4 = 210 x 297 mm`, 10: `USLetter = 8.5 x 11 in = 612 x 792 pt`, 11: `USLegal = 8.5 x 14 in = 612 x 1008 pt`, 12: `A0 = 841 x 1189 mm`, 13: `A1 = 594 x 841 mm`, 14: `A2 = 420 x 594 mm`, 15: `A3 = 297 x 420 mm`, 16: `A5 = 148 x 210 mm`, 17: `A6 = 105 x 148 mm`, 18: `A7 = 74 x 105`, 19: `A8 = 52 x 74 mm`, 20: `A9 = 37 x 52`, 21: `A10 = 26 x 37`}
 
 var _StandardSizesMap = map[StandardSizes]string{0: `CustomSize`, 1: `Img1280x720`, 2: `Img1920x1080`, 3: `Img3840x2160`, 4: `Img7680x4320`, 5: `Img1024x768`, 6: `Img720x480`, 7: `Img640x480`, 8: `Img320x240`, 9: `A4`, 10: `USLetter`, 11: `USLegal`, 12: `A0`, 13: `A1`, 14: `A2`, 15: `A3`, 16: `A5`, 17: `A6`, 18: `A7`, 19: `A8`, 20: `A9`, 21: `A10`}
 
@@ -370,8 +370,8 @@ func (i StandardSizes) Int64() int64 { return int64(i) }
 // SetInt64 sets the StandardSizes value from an int64.
 func (i *StandardSizes) SetInt64(in int64) { *i = StandardSizes(in) }
 
-// Desc returns the description of the StandardSizes value.
-func (i StandardSizes) Desc() string { return enums.Desc(i, _StandardSizesDescMap) }
+// Doc returns the description of the StandardSizes value.
+func (i StandardSizes) Doc() string { return enums.Doc(i, _StandardSizesDocMap) }
 
 // StandardSizesValues returns all possible values for the type StandardSizes.
 func StandardSizesValues() []StandardSizes { return _StandardSizesValues }
@@ -394,7 +394,7 @@ const SpritesN Sprites = 30
 
 var _SpritesValueMap = map[string]Sprites{`none`: 0, `reshape-b-box`: 1, `sel-b-box`: 2, `node-point`: 3, `node-ctrl`: 4, `rubber-band`: 5, `align-match`: 6, `line-add`: 7, `gradient`: 8, `arc`: 9, `up-l`: 10, `up-c`: 11, `up-r`: 12, `dn-l`: 13, `dn-c`: 14, `dn-r`: 15, `lf-m`: 16, `rt-m`: 17, `move-to`: 18, `line-to`: 19, `cube-to`: 20, `quad-to`: 21, `arc-to`: 22, `close`: 23, `start`: 24, `end`: 25, `quad1`: 26, `cube1`: 27, `cube2`: 28, `arc1`: 29}
 
-var _SpritesDescMap = map[Sprites]string{0: `SpNone is used for subtypes`, 1: `SpReshapeBBox is a reshape bbox -- the overall active selection BBox for active manipulation`, 2: `SpSelBBox is a selection bounding box -- display only`, 3: `SpNodePoint is a main coordinate point for path node`, 4: `SpNodeCtrl is a control coordinate point for path node`, 5: `SpRubberBand is the draggable selection box`, 6: `SpAlignMatch is an alignment match (n of these),`, 7: `SpLineAdd is preview of new line to add`, 8: `SpGradient shows the handles of the gradients of the selection, for the gradient tool.`, 9: `SpArc shows the handles of the ends of the selected arcs, for the arc tool.`, 10: `Sprite bounding boxes are set as a &#34;bbox&#34; property on sprites`, 11: ``, 12: ``, 13: ``, 14: ``, 15: ``, 16: ``, 17: ``, 18: `Node points`, 19: ``, 20: ``, 21: ``, 22: ``, 23: ``, 24: ``, 25: ``, 26: ``, 27: ``, 28: ``, 29: `SpArc1 is the handle of an arc segment, at its middle, which bends it.`}
+var _SpritesDocMap = map[Sprites]string{0: `SpNone is used for subtypes`, 1: `SpReshapeBBox is a reshape bbox -- the overall active selection BBox for active manipulation`, 2: `SpSelBBox is a selection bounding box -- display only`, 3: `SpNodePoint is a main coordinate point for path node`, 4: `SpNodeCtrl is a control coordinate point for path node`, 5: `SpRubberBand is the draggable selection box`, 6: `SpAlignMatch is an alignment match (n of these),`, 7: `SpLineAdd is preview of new line to add`, 8: `SpGradient shows the handles of the gradients of the selection, for the gradient tool.`, 9: `SpArc shows the handles of the ends of the selected arcs, for the arc tool.`, 10: `Sprite bounding boxes are set as a &#34;bbox&#34; property on sprites`, 11: ``, 12: ``, 13: ``, 14: ``, 15: ``, 16: ``, 17: ``, 18: `Node points`, 19: ``, 20: ``, 21: ``, 22: ``, 23: ``, 24: ``, 25: ``, 26: ``, 27: ``, 28: ``, 29: `SpArc1 is the handle of an arc segment, at its middle, which bends it.`}
 
 var _SpritesMap = map[Sprites]string{0: `none`, 1: `reshape-b-box`, 2: `sel-b-box`, 3: `node-point`, 4: `node-ctrl`, 5: `rubber-band`, 6: `align-match`, 7: `line-add`, 8: `gradient`, 9: `arc`, 10: `up-l`, 11: `up-c`, 12: `up-r`, 13: `dn-l`, 14: `dn-c`, 15: `dn-r`, 16: `lf-m`, 17: `rt-m`, 18: `move-to`, 19: `line-to`, 20: `cube-to`, 21: `quad-to`, 22: `arc-to`, 23: `close`, 24: `start`, 25: `end`, 26: `quad1`, 27: `cube1`, 28: `cube2`, 29: `arc1`}
 
@@ -413,8 +413,8 @@ func (i Sprites) Int64() int64 { return int64(i) }
 // SetInt64 sets the Sprites value from an int64.
 func (i *Sprites) SetInt64(in int64) { *i = Sprites(in) }
 
-// Desc returns the description of the Sprites value.
-func (i Sprites) Desc() string { return enums.Desc(i, _SpritesDescMap) }
+// Doc returns the description of the Sprites value.
+func (i Sprites) Doc() string { return enums.Doc(i, _SpritesDocMap) }
 
 // SpritesValues returns all possible values for the type Sprites.
 func SpritesValues() []Sprites { return _SpritesValues }
@@ -435,7 +435,7 @@ const ToolsN Tools = 10
 
 var _ToolsValueMap = map[string]Tools{`SelectTool`: 0, `SelBoxTool`: 1, `NodeTool`: 2, `RectTool`: 3, `EllipseTool`: 4, `BezierTool`: 5, `TextTool`: 6, `PickerTool`: 7, `GradientTool`: 8, `ArcTool`: 9}
 
-var _ToolsDescMap = map[Tools]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: `PickerTool picks the fill or stroke of an item, which it applies as a fill or stroke to others (see [Canvas.PickPaint]).`, 8: `GradientTool edits the gradients of the selection with handles on them: their axes, radii and stops (see [SVG.GradientPress]).`, 9: `ArcTool draws arcs of ellipses, and edits the ends of the selected arcs with handles on them (see [SVG.ArcPress]).`}
+var _ToolsDocMap = map[Tools]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: `PickerTool picks the fill or stroke of an item, which it applies as a fill or stroke to others (see [Canvas.PickPaint]).`, 8: `GradientTool edits the gradients of the selection with handles on them: their axes, radii and stops (see [SVG.GradientPress]).`, 9: `ArcTool draws arcs of ellipses, and edits the ends of the selected arcs with handles on them (see [SVG.ArcPress]).`}
 
 var _ToolsMap = map[Tools]string{0: `SelectTool`, 1: `SelBoxTool`, 2: `NodeTool`, 3: `RectTool`, 4: `EllipseTool`, 5: `BezierTool`, 6: `TextTool`, 7: `PickerTool`, 8: `GradientTool`, 9: `ArcTool`}
 
@@ -452,8 +452,8 @@ func (i Tools) Int64() int64 { return int64(i) }
 // SetInt64 sets the Tools value from an int64.
 func (i *Tools) SetInt64(in int64) { *i = Tools(in) }
 
-// Desc returns the description of the Tools value.
-func (i Tools) Desc() string { return enums.Desc(i, _ToolsDescMap) }
+// Doc returns the description of the Tools value.
+func (i Tools) Doc() string { return enums.Doc(i, _ToolsDocMap) }
 
 // ToolsValues returns all possible values for the type Tools.
 func ToolsValues() []Tools { return _ToolsValues }

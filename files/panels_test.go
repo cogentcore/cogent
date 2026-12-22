@@ -235,7 +235,7 @@ func TestSplitsKey(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		b.AsyncLock()
 		defer b.AsyncUnlock()
-		assert.Equal(t, SplitName("Compact"), Settings.Splits)
+		assert.Equal(t, "Compact", fl.Splits().LayoutName())
 		assert.Equal(t, "Compact", fl.splitsChooser.CurrentItem.Value, "the toolbar")
 	})
 }

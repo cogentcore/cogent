@@ -93,11 +93,11 @@ func (dt *DirTable) rowAt(pos image.Point) (int, core.Widget) {
 		if !pos.In(cw.AsWidget().Geom.TotalBBox) {
 			continue
 		}
-		idx := i/nw + w.StartIndex
-		if idx >= len(dt.files) {
+		row := i/nw + w.StartSliceRow
+		if row >= len(dt.files) {
 			return -1, nil
 		}
-		return idx, cw
+		return w.SliceIndex(row), cw
 	}
 	return -1, nil
 }
@@ -109,7 +109,7 @@ func (dt *DirTable) dragStart(e events.Event) {
 	if idx < 0 {
 		return
 	}
-	if _, selected := dt.table.SelectedIndexes[idx]; !selected {
+	if !slices.Contains(dt.table.SelectedIndexes(), idx) {
 		dt.table.SelectIndexEvent(idx, events.SelectOne)
 	}
 	var paths []string

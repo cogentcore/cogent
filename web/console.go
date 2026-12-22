@@ -142,7 +142,7 @@ func (cp *ConsolePanel) Init() {
 // is shown.
 func (cp *ConsolePanel) SizeFinal() {
 	cp.Frame.SizeFinal()
-	shown := cp.Geom.Size.Actual.Total.Y > 1 && !cp.StateIs(states.Invisible)
+	shown := cp.Geom.Size.Actual.Total.Y > 1 && cp.StateIs(states.Displayable)
 	if cp.browser != nil && cp.browser.consoleShown.Swap(shown) != shown && shown {
 		cp.Defer(cp.refresh)
 	}
@@ -201,7 +201,7 @@ func (cp *ConsolePanel) changed() {
 func (br *Browser) ShowConsole(show bool) {
 	// (the splits set this as they render, after the layout, which would
 	// not give the panel its size the first time)
-	br.Console.SetState(!show, states.Invisible)
+	br.Console.SetState(show, states.Displayable)
 	if show {
 		br.Splits.SetSplits(0.75, 0.25)
 		br.consoleShown.Store(true)

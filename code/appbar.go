@@ -85,8 +85,7 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 		})
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Lookup).SetIcon(icons.Bolt).
-			SetShortcut(KeyLookup.Chord())
+		w.SetFunc(cv.Lookup).SetIcon(icons.Bolt).SetKey(keymap.Complete)
 	})
 
 	tree.Add(p, func(w *core.Separator) {})
@@ -128,40 +127,28 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 
 	tree.Add(p, func(w *core.Button) {
 		w.SetText("Splits").SetMenu(func(m *core.Scene, pos image.Point) {
-			core.NewButton(m).SetText("Set view").
-				SetMenu(func(mm *core.Scene, pos image.Point) {
-					for _, sp := range AvailableSplitNames {
-						sn := SplitName(sp)
-						mb := core.NewButton(mm).SetText(sp)
-						mb.OnClick(func(e events.Event) {
-							cv.SplitsSetView(sn)
-						})
-						if sn == cv.Settings.SplitName {
-							mb.SetSelected(true)
-						}
-					}
+			cur := ""
+			if sv := cv.Splits(); sv != nil {
+				cur = sv.LayoutName()
+			}
+			for _, l := range allSplits() {
+				sn := SplitName(l.Name)
+				core.NewButton(m).SetText(l.Name).SetSelected(l.Name == cur).OnClick(func(e events.Event) {
+					cv.SplitsSetView(sn)
 				})
+			}
+			core.NewSeparator(m)
 			core.NewFuncButton(m).SetFunc(cv.SplitsSaveAs).SetText("Save as").SetIcon(icons.SaveAs)
-			core.NewButton(m).SetText("Save").SetIcon(icons.Save).SetMenu(func(mm *core.Scene, pos image.Point) {
-				for _, sp := range AvailableSplitNames {
-					sn := SplitName(sp)
-					mb := core.NewButton(mm).SetText(sp)
-					mb.OnClick(func(e events.Event) {
-						cv.SplitsSave(sn)
-					})
-					if sn == cv.Settings.SplitName {
-						mb.SetSelected(true)
-					}
-				}
-			})
-			core.NewFuncButton(m).SetFunc(cv.SplitsEdit).SetText("Edit").SetIcon(icons.Edit)
+			core.NewFuncButton(m).SetFunc(cv.SplitsDelete).SetText("Delete").SetIcon(icons.Delete)
 		})
 	})
 }
 
 func (cv *Code) OverflowMenu(m *core.Scene, pos image.Point) {
 	core.NewButton(m).SetText("File").SetMenu(func(m *core.Scene, pos image.Point) {
-		core.NewFuncButton(m).SetFunc(cv.NewProject).SetIcon(icons.NewWindow).SetKey(keymap.New)
+		np := core.NewFuncButton(m).SetFunc(cv.NewProject)
+		np.SetIcon(icons.NewWindow).SetKey(keymap.New)
+		np.Args[0].SetTag(`filepicker:"folder"`) // the folder in which to make the project
 		core.NewFuncButton(m).SetFunc(cv.NewFile).SetText("New file").SetIcon(icons.NewWindow)
 
 		core.NewSeparator(m)
@@ -212,7 +199,6 @@ func (cv *Code) OverflowMenu(m *core.Scene, pos image.Point) {
 		core.NewFuncButton(m).SetFunc(cv.ReplaceInActive).SetText("Replace in file").
 			SetIcon(icons.FindReplace)
 
-		core.NewButton(m).SetText("Show completions").SetIcon(icons.CheckCircle).SetKey(keymap.Complete)
 		core.NewButton(m).SetText("Lookup symbol").SetIcon(icons.Search).SetKey(keymap.Lookup)
 		core.NewButton(m).SetText("Jump to line").SetIcon(icons.GoToLine).SetKey(keymap.Jump)
 

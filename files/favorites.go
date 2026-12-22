@@ -24,7 +24,7 @@ import (
 // of [core.FilePicker]: selecting one makes it the Root of the file tree.
 func (fl *Files) initFavorites(w *core.Table) {
 	w.SetReadOnly(true)
-	w.SelectedIndex = -1
+	w.ResetSelection()
 	w.SetSlice(&core.SystemSettings.FavPaths)
 	w.Styler(func(s *styles.Style) {
 		s.Cursor = cursors.Pointer
@@ -45,18 +45,18 @@ func (fl *Files) initFavorites(w *core.Table) {
 		if contextClick {
 			return
 		}
-		if path := favoriteAt(w.SelectedIndex); path != "" {
+		if path := favoriteAt(w.SelectedIndex()); path != "" {
 			fl.SetRoot(path)
 		}
 	})
 	w.Updater(func() {
-		w.ResetSelectedIndexes() // so that the same one can be selected again
+		w.ResetSelection() // so that the same one can be selected again
 	})
 	// (instead of the View of the table, which shows the fields of the
 	// favorite: here, View shows its files, and Edit edits it)
 	w.ContextMenus = nil
 	w.AddContextMenu(func(m *core.Scene, pos image.Point) {
-		idx := w.SelectedIndex
+		idx := w.SelectedIndex()
 		if path := favoriteAt(idx); path != "" {
 			core.NewButton(m).SetText("View").SetIcon(icons.Visibility).
 				SetTooltip("Show the files of " + path + " in a directory tab").

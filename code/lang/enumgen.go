@@ -13,7 +13,7 @@ const DiagSeverityN DiagSeverity = 4
 
 var _DiagSeverityValueMap = map[string]DiagSeverity{`Err`: 0, `Warn`: 1, `Info`: 2, `Hint`: 3}
 
-var _DiagSeverityDescMap = map[DiagSeverity]string{0: `DiagErr is an error that prevents compilation`, 1: `DiagWarn is a warning that should be addressed`, 2: `DiagInfo is an informational message`, 3: `DiagHint is a hint for possible improvement`}
+var _DiagSeverityDocMap = map[DiagSeverity]string{0: `DiagErr is an error that prevents compilation`, 1: `DiagWarn is a warning that should be addressed`, 2: `DiagInfo is an informational message`, 3: `DiagHint is a hint for possible improvement`}
 
 var _DiagSeverityMap = map[DiagSeverity]string{0: `Err`, 1: `Warn`, 2: `Info`, 3: `Hint`}
 
@@ -32,8 +32,8 @@ func (i DiagSeverity) Int64() int64 { return int64(i) }
 // SetInt64 sets the DiagSeverity value from an int64.
 func (i *DiagSeverity) SetInt64(in int64) { *i = DiagSeverity(in) }
 
-// Desc returns the description of the DiagSeverity value.
-func (i DiagSeverity) Desc() string { return enums.Desc(i, _DiagSeverityDescMap) }
+// Doc returns the description of the DiagSeverity value.
+func (i DiagSeverity) Doc() string { return enums.Doc(i, _DiagSeverityDocMap) }
 
 // DiagSeverityValues returns all possible values for the type DiagSeverity.
 func DiagSeverityValues() []DiagSeverity { return _DiagSeverityValues }

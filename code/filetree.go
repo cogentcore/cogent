@@ -14,7 +14,6 @@ import (
 	"cogentcore.org/core/filetree"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
-	"cogentcore.org/core/styles/states"
 )
 
 // FileNode is Code version of FileNode for FileTree
@@ -128,7 +127,7 @@ func (fn *FileNode) ContextMenu(m *core.Scene, pos image.Point) {
 	if ok {
 		core.NewButton(m).SetText("Command").SetIcon(icons.Terminal).
 			SetMenu(cv.nodeCommandsMenu(&fn.Node)).Styler(func(s *styles.Style) {
-			s.SetState(!fn.HasSelection(), states.Disabled)
+			s.SetEnabled(fn.HasSelection())
 		})
 		dir := fn.dir()
 		core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
@@ -137,12 +136,12 @@ func (fn *FileNode) ContextMenu(m *core.Scene, pos image.Point) {
 	}
 	core.NewFuncButton(m).SetFunc(fn.EditFiles).SetText("Edit").SetIcon(icons.Edit).
 		Styler(func(s *styles.Style) {
-			s.SetState(!fn.HasSelection(), states.Disabled)
+			s.SetEnabled(fn.HasSelection())
 		})
 	core.NewFuncButton(m).SetFunc(fn.SetRunExecs).SetText("Set Run Exec").
 		SetIcon(icons.PlayArrow).
 		Styler(func(s *styles.Style) {
-			s.SetState(!fn.HasSelection() || !fn.IsExec(), states.Disabled)
+			s.SetEnabled(fn.HasSelection() && fn.IsExec())
 		})
 }
 

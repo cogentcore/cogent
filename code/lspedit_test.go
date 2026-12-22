@@ -237,8 +237,8 @@ func TestEditorLookup(t *testing.T) {
 		t.Fatalf("first completion is not go to definition: %s", et.labels(3))
 	}
 	gd := et.matches[0]
-	if !strings.Contains(gd.Label, "strings.go") || !strings.Contains(gd.Desc, "Split") {
-		t.Errorf("go to definition item: label %q, desc %q", gd.Label, gd.Desc)
+	if !strings.Contains(gd.Label, "strings.go") || !strings.Contains(gd.Doc, "Split") {
+		t.Errorf("go to definition item: label %q, desc %q", gd.Label, gd.Doc)
 	}
 	if et.ls.gotoLoc == nil || filepath.Base(et.ls.gotoLoc.Filename) != "strings.go" {
 		t.Errorf("go to definition location: %v", et.ls.gotoLoc)

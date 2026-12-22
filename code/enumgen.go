@@ -13,7 +13,7 @@ const DebugBreakStatusN DebugBreakStatus = 4
 
 var _DebugBreakStatusValueMap = map[string]DebugBreakStatus{`BreakInactive`: 0, `BreakActive`: 1, `BreakCurrent`: 2, `PCCurrent`: 3}
 
-var _DebugBreakStatusDescMap = map[DebugBreakStatus]string{0: `DebugBreakInactive is an inactive break point`, 1: `DebugBreakActive is an active break point`, 2: `DebugBreakCurrent is the current break point`, 3: `DebugPCCurrent is the current program execution point, updated for every ShowFile action`}
+var _DebugBreakStatusDocMap = map[DebugBreakStatus]string{0: `DebugBreakInactive is an inactive break point`, 1: `DebugBreakActive is an active break point`, 2: `DebugBreakCurrent is the current break point`, 3: `DebugPCCurrent is the current program execution point, updated for every ShowFile action`}
 
 var _DebugBreakStatusMap = map[DebugBreakStatus]string{0: `BreakInactive`, 1: `BreakActive`, 2: `BreakCurrent`, 3: `PCCurrent`}
 
@@ -32,8 +32,8 @@ func (i DebugBreakStatus) Int64() int64 { return int64(i) }
 // SetInt64 sets the DebugBreakStatus value from an int64.
 func (i *DebugBreakStatus) SetInt64(in int64) { *i = DebugBreakStatus(in) }
 
-// Desc returns the description of the DebugBreakStatus value.
-func (i DebugBreakStatus) Desc() string { return enums.Desc(i, _DebugBreakStatusDescMap) }
+// Doc returns the description of the DebugBreakStatus value.
+func (i DebugBreakStatus) Doc() string { return enums.Doc(i, _DebugBreakStatusDocMap) }
 
 // DebugBreakStatusValues returns all possible values for the type DebugBreakStatus.
 func DebugBreakStatusValues() []DebugBreakStatus { return _DebugBreakStatusValues }
@@ -56,7 +56,7 @@ const LocationsN Locations = 4
 
 var _LocationsValueMap = map[string]Locations{`Open`: 0, `All`: 1, `Dir`: 2, `File`: 3}
 
-var _LocationsDescMap = map[Locations]string{0: `Open searches in all open directories in a filetree.`, 1: `All searches in all directories under the root path.`, 2: `Dir searches in the current active directory.`, 3: `File searches in the current active file.`}
+var _LocationsDocMap = map[Locations]string{0: `Open searches in all open directories in a filetree.`, 1: `All searches in all directories under the root path.`, 2: `Dir searches in the current active directory.`, 3: `File searches in the current active file.`}
 
 var _LocationsMap = map[Locations]string{0: `Open`, 1: `All`, 2: `Dir`, 3: `File`}
 
@@ -75,8 +75,8 @@ func (i Locations) Int64() int64 { return int64(i) }
 // SetInt64 sets the Locations value from an int64.
 func (i *Locations) SetInt64(in int64) { *i = Locations(in) }
 
-// Desc returns the description of the Locations value.
-func (i Locations) Desc() string { return enums.Desc(i, _LocationsDescMap) }
+// Doc returns the description of the Locations value.
+func (i Locations) Doc() string { return enums.Doc(i, _LocationsDocMap) }
 
 // LocationsValues returns all possible values for the type Locations.
 func LocationsValues() []Locations { return _LocationsValues }
@@ -92,6 +92,49 @@ func (i *Locations) UnmarshalText(text []byte) error {
 	return enums.UnmarshalText(i, text, "Locations")
 }
 
+var _KeyFunctionsValues = []KeyFunctions{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}
+
+// KeyFunctionsN is the highest valid value for type KeyFunctions, plus one.
+const KeyFunctionsN KeyFunctions = 25
+
+var _KeyFunctionsValueMap = map[string]KeyFunctions{`NextPanel`: 0, `PrevPanel`: 1, `FileOpen`: 2, `BufSelect`: 3, `BufClone`: 4, `BufSave`: 5, `BufSaveAs`: 6, `BufClose`: 7, `ExecCmd`: 8, `RectCopy`: 9, `RectCut`: 10, `RectPaste`: 11, `RegCopy`: 12, `RegPaste`: 13, `CommentOut`: 14, `Indent`: 15, `Jump`: 16, `SetSplit`: 17, `BuildProject`: 18, `RunProject`: 19, `Problems`: 20, `NextProblem`: 21, `SignatureHelp`: 22, `ExpandSelection`: 23, `ShrinkSelection`: 24}
+
+var _KeyFunctionsDocMap = map[KeyFunctions]string{0: `move to next panel to the right`, 1: `move to prev panel to the left`, 2: `open a new file in active texteditor`, 3: `select an open buffer to edit in active texteditor`, 4: `open active file in other view`, 5: `save active texteditor buffer to its file`, 6: `save as active texteditor buffer to its file`, 7: `close active texteditor buffer`, 8: `execute a command on active texteditor buffer`, 9: `copy rectangle`, 10: `cut rectangle`, 11: `paste rectangle`, 12: `copy selection to named register`, 13: `paste selection from named register`, 14: `comment out region`, 15: `indent region`, 16: `jump to line (as [keymap.Jump])`, 17: `set named splitter config`, 18: `build overall project`, 19: `run overall project`, 20: `report problems with open files.`, 21: `move to next problem (if problems tab open).`, 22: `show signature help for the callable at the cursor`, 23: `expand the selection to the next larger syntactic element`, 24: `shrink the selection to the next smaller syntactic element`}
+
+var _KeyFunctionsMap = map[KeyFunctions]string{0: `NextPanel`, 1: `PrevPanel`, 2: `FileOpen`, 3: `BufSelect`, 4: `BufClone`, 5: `BufSave`, 6: `BufSaveAs`, 7: `BufClose`, 8: `ExecCmd`, 9: `RectCopy`, 10: `RectCut`, 11: `RectPaste`, 12: `RegCopy`, 13: `RegPaste`, 14: `CommentOut`, 15: `Indent`, 16: `Jump`, 17: `SetSplit`, 18: `BuildProject`, 19: `RunProject`, 20: `Problems`, 21: `NextProblem`, 22: `SignatureHelp`, 23: `ExpandSelection`, 24: `ShrinkSelection`}
+
+// String returns the string representation of this KeyFunctions value.
+func (i KeyFunctions) String() string { return enums.String(i, _KeyFunctionsMap) }
+
+// SetString sets the KeyFunctions value from its string representation,
+// and returns an error if the string is invalid.
+func (i *KeyFunctions) SetString(s string) error {
+	return enums.SetString(i, s, _KeyFunctionsValueMap, "KeyFunctions")
+}
+
+// Int64 returns the KeyFunctions value as an int64.
+func (i KeyFunctions) Int64() int64 { return int64(i) }
+
+// SetInt64 sets the KeyFunctions value from an int64.
+func (i *KeyFunctions) SetInt64(in int64) { *i = KeyFunctions(in) }
+
+// Doc returns the description of the KeyFunctions value.
+func (i KeyFunctions) Doc() string { return enums.Doc(i, _KeyFunctionsDocMap) }
+
+// KeyFunctionsValues returns all possible values for the type KeyFunctions.
+func KeyFunctionsValues() []KeyFunctions { return _KeyFunctionsValues }
+
+// Values returns all possible values for the type KeyFunctions.
+func (i KeyFunctions) Values() []enums.Enum { return enums.Values(_KeyFunctionsValues) }
+
+// MarshalText implements the [encoding.TextMarshaler] interface.
+func (i KeyFunctions) MarshalText() ([]byte, error) { return []byte(i.String()), nil }
+
+// UnmarshalText implements the [encoding.TextUnmarshaler] interface.
+func (i *KeyFunctions) UnmarshalText(text []byte) error {
+	return enums.UnmarshalText(i, text, "KeyFunctions")
+}
+
 var _LangBackendsValues = []LangBackends{0, 1}
 
 // LangBackendsN is the highest valid value for type LangBackends, plus one.
@@ -99,7 +142,7 @@ const LangBackendsN LangBackends = 2
 
 var _LangBackendsValueMap = map[string]LangBackends{`LSP`: 0, `Parser`: 1}
 
-var _LangBackendsDescMap = map[LangBackends]string{0: `LangBackendLSP uses external language servers (gopls etc), which run as separate processes and provide full IDE-level language features for any file with an available server, except for languages set to use the parser in the Languages settings (Markdown and TeX by default)`, 1: `LangBackendParser uses the built-in interactive parse system, which runs in-process`}
+var _LangBackendsDocMap = map[LangBackends]string{0: `LangBackendLSP uses external language servers (gopls etc), which run as separate processes and provide full IDE-level language features for any file with an available server, except for languages set to use the parser in the Languages settings (Markdown and TeX by default)`, 1: `LangBackendParser uses the built-in interactive parse system, which runs in-process`}
 
 var _LangBackendsMap = map[LangBackends]string{0: `LSP`, 1: `Parser`}
 
@@ -118,8 +161,8 @@ func (i LangBackends) Int64() int64 { return int64(i) }
 // SetInt64 sets the LangBackends value from an int64.
 func (i *LangBackends) SetInt64(in int64) { *i = LangBackends(in) }
 
-// Desc returns the description of the LangBackends value.
-func (i LangBackends) Desc() string { return enums.Desc(i, _LangBackendsDescMap) }
+// Doc returns the description of the LangBackends value.
+func (i LangBackends) Doc() string { return enums.Doc(i, _LangBackendsDocMap) }
 
 // LangBackendsValues returns all possible values for the type LangBackends.
 func LangBackendsValues() []LangBackends { return _LangBackendsValues }
@@ -142,7 +185,7 @@ const SymScopesN SymScopes = 2
 
 var _SymScopesValueMap = map[string]SymScopes{`Package`: 0, `File`: 1}
 
-var _SymScopesDescMap = map[SymScopes]string{0: `SymScopePackage scopes list of symbols to the package of the active file`, 1: `SymScopeFile restricts the list of symbols to the active file`}
+var _SymScopesDocMap = map[SymScopes]string{0: `SymScopePackage scopes list of symbols to the package of the active file`, 1: `SymScopeFile restricts the list of symbols to the active file`}
 
 var _SymScopesMap = map[SymScopes]string{0: `Package`, 1: `File`}
 
@@ -161,8 +204,8 @@ func (i SymScopes) Int64() int64 { return int64(i) }
 // SetInt64 sets the SymScopes value from an int64.
 func (i *SymScopes) SetInt64(in int64) { *i = SymScopes(in) }
 
-// Desc returns the description of the SymScopes value.
-func (i SymScopes) Desc() string { return enums.Desc(i, _SymScopesDescMap) }
+// Doc returns the description of the SymScopes value.
+func (i SymScopes) Doc() string { return enums.Doc(i, _SymScopesDocMap) }
 
 // SymScopesValues returns all possible values for the type SymScopes.
 func SymScopesValues() []SymScopes { return _SymScopesValues }

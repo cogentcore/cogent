@@ -20,19 +20,9 @@ go install cogentcore.org/cogent/code/cmd/cogentcode@latest
 
 * See Releases on this github page for pre-built OS-specific app packages that install the compiled binaries.
 
-## MacOS environment variables
+## Environment variables
 
-When `Code` is run from an installed mac app bundle, it does not inherit the normal shell environment. To set environment variables in a way that extends to GUI apps, you must use:
-```sh
-launchctl setenv VAR VALUE
-```
-The `goal` shell automatically does this for you when setting any environment variables.
-
-This does not extend to the `PATH` variable, which requires this command:
-```sh
-sudo launchctl config user path $PATH
-```
-This only takes effect after a reboot.  Also, once done, then the default shell path will have that path, already, so commands to set the path in the shell will end up with duplicates.
+When Code is started from the desktop (such as the dock) on macOS and Linux, it gets the environment variables of your shell, such as the `PATH` set in `~/.bashrc` or `~/.zshrc`, by running it when it starts. Restart Code after changing them.
 
 # Future Plans
 

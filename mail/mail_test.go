@@ -24,6 +24,7 @@ import (
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/tree"
 	"github.com/cogentcore/go-imap/v2"
@@ -884,6 +885,9 @@ func TestSavedLayout(t *testing.T) {
 	old := *Settings
 	t.Cleanup(func() { *Settings = old })
 	Settings.File = filepath.Join(t.TempDir(), "settings.toml")
+	// the splits are saved for each screen, in the temporary data
+	// directory of the offscreen app
+	os.Remove(filepath.Join(core.TheApp.AppDataDir(), "splits.json"))
 	b, a := newTestApp(t, newIMAP(t))
 	core.RenderImage(b, func() {
 		require.NoError(t, a.cacheMessages())
@@ -893,15 +897,13 @@ func TestSavedLayout(t *testing.T) {
 		a.list.ColumnWidths = map[string]float32{"From": 123}
 		a.list.SetSortFieldName("Subject:up")
 		a.list.SendChange()
-		a.splits.SetSplits(0.2, 0.3, 0.5)
-		a.splits.SendChange()
+		a.splits.ToggleHandle(0) // collapses the sidebar, saved for the screen
 		acct := a.mailboxes.ChildByName(testEmail).(*MailboxTree)
 		assert.False(t, acct.Closed, "an account is open")
 		acct.Close()
 	}))
 	assert.Equal(t, map[string]float32{"From": 123}, Settings.ColumnWidths)
 	assert.Equal(t, "Subject:up", Settings.Sort)
-	assert.InDeltaSlice(t, []float32{0.2, 0.3, 0.5}, Settings.Splits, 0.001)
 	assert.Equal(t, map[string]bool{testEmail: false}, Settings.OpenMailboxes)
 	saved, err := os.ReadFile(Settings.File)
 	require.NoError(t, err)
@@ -915,7 +917,7 @@ func TestSavedLayout(t *testing.T) {
 	}), core.Locked(b2, func() {
 		assert.Equal(t, "Subject:up", a2.list.SortFieldName())
 		assert.Equal(t, float32(123), a2.list.ColumnWidths["From"])
-		assert.InDeltaSlice(t, []float32{0.2, 0.3, 0.5}, a2.splits.Splits(), 0.001)
+		assert.InDeltaSlice(t, []float32{0, 0.55, 0.45}, a2.splits.Splits(), 0.001)
 		assert.True(t, a2.mailboxes.ChildByName(testEmail).(*MailboxTree).Closed)
 	}))
 }
@@ -1813,18 +1815,28 @@ func TestMailKeys(t *testing.T) {
 func TestDefaultKeys(t *testing.T) {
 	sd := &SettingsData{}
 	sd.Defaults()
-	sd.addDefaultKeys()
+	sd.syncKeys()
 	assert.Equal(t, DefaultKeys(), sd.Keys)
+	assert.Empty(t, sd.KeyChanges)
 	delete(sd.Keys, "Command+X")
-	sd.addDefaultKeys()
+	sd.Keys["Command+Shift+L"] = KeyReply // a change
+	sd.syncKeys()
 	assert.NotContains(t, sd.Keys, key.Chord("Command+X"), "removed")
+	assert.Equal(t, []key.Chord{"Command+X"}, sd.KeysRemoved)
+	assert.Equal(t, KeyMap{"Command+Shift+L": KeyReply}, sd.KeyChanges, "only the changes are saved")
 
-	sd.KeysKnown = slices.DeleteFunc(sd.KeysKnown, func(f KeyFunctions) bool { return f == KeyRefresh || f == KeyStar })
-	delete(sd.Keys, "Command+Shift+N")
-	sd.Keys["Command+Shift+L"] = KeyReply // its chord is used
-	sd.addDefaultKeys()
+	// the keys saved by earlier versions, all of them, are converted to
+	// their changes, and the default keys of new actions are added
+	old := DefaultKeys()
+	delete(old, "Command+Shift+N") // the key of a new action
+	delete(old, "Command+X")       // removed
+	old["Command+Shift+L"] = KeyReply
+	sd = &SettingsData{OldKeys: old, KeysKnown: slices.DeleteFunc(KeyFunctionsValues(), func(f KeyFunctions) bool { return f == KeyRefresh })}
+	sd.syncKeys()
 	assert.Equal(t, KeyRefresh, sd.Keys["Command+Shift+N"], "a new action")
 	assert.Equal(t, KeyReply, sd.Keys["Command+Shift+L"], "not changed")
+	assert.Equal(t, []key.Chord{"Command+X"}, sd.KeysRemoved)
+	assert.Nil(t, sd.OldKeys)
 
 	x := key.Chord("Command+X")
 	assert.True(t, isTextKey(x.PlatformChord(), x), "Cut")
@@ -1938,6 +1950,36 @@ func TestSearchFoundMessage(t *testing.T) {
 		assert.Equal(t, "INBOX", a.showLabel)
 		require.Len(t, a.selectedRows, 1)
 		assert.Contains(t, rowMessages(a.selectedRows[0]), found, "its row, or that of its conversation")
-		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex))
+		assert.Equal(t, a.selectedRows[0], a.rowAt(a.list.SelectedIndex()))
 	}))
+}
+
+// TestPullRefresh tests that a pull down of the list of messages at its
+// top, as of two fingers on a trackpad, syncs the messages now.
+func TestPullRefresh(t *testing.T) {
+	b, a := newTestApp(t, newIMAP(t))
+	core.RenderImage(b, func() {
+		require.NoError(t, a.cacheMessages())
+	}, core.Locked(b, func() {
+		a.Update()
+	}), func() {
+		select {
+		case <-a.syncNow: // (any from before)
+		default:
+		}
+		b.AsyncLock()
+		bb := a.list.ListGrid.Geom.TotalBBox
+		b.AsyncUnlock()
+		pt := bb.Min.Add(image.Pt(20, 20))
+		src := b.Scene.RenderWindow().SystemWindow.Events()
+		for range 6 {
+			src.Scroll(pt, math32.Vec2(0, -30), 0)
+			time.Sleep(15 * time.Millisecond)
+		}
+		select {
+		case <-a.syncNow:
+		case <-time.After(2 * time.Second):
+			t.Error("the pull does not sync")
+		}
+	})
 }

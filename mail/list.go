@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"image"
 	"log/slog"
-	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -628,9 +627,9 @@ func newestFirst(x, y *messageRow) int {
 func (a *App) initList(w *core.TreeTable) {
 	w.SetReadOnly(true)
 	w.ReadOnlyKeyNav = true
-	w.ReadOnlyMultiSelect = true                                                                  // several selected rows are shown as selected
-	w.ShowField = a.listField                                                                     // before the items
-	w.HeaderIcons = map[string]icons.Icon{"Attachments": icons.AttachFile, "Starred": icons.Star} // narrow columns
+	w.ReadOnlyMultiSelect = true                                                                              // several selected rows are shown as selected
+	w.ShowField = a.listField                                                                                 // before the items
+	w.HeaderFunc = headerIcons(map[string]icons.Icon{"Attachments": icons.AttachFile, "Starred": icons.Star}) // narrow columns
 	w.FitWidth = a.compactList()
 	w.ContextMenus = nil // only that of the messages
 	w.AddContextMenu(a.messageMenu)
@@ -674,21 +673,21 @@ func (a *App) initList(w *core.TreeTable) {
 	}
 	// the clicks and selections, in the debug log, as for selecting several
 	w.OnFirst(events.Click, func(e events.Event) {
-		slog.Debug("mail: click on the list", "mods", e.Modifiers().String(), "mode", e.SelectMode().String(), "selected", len(w.SelectedIndexes))
+		slog.Debug("mail: click on the list", "mods", e.Modifiers().String(), "mode", e.SelectMode().String(), "selected", len(w.SelectedIndexes()))
 	})
 	w.OnSelect(func(e events.Event) {
 		a.selectedRows = a.rowsSelected()
-		slog.Debug("mail: selected in the list", "rows", len(a.selectedRows), "index", w.SelectedIndex)
+		slog.Debug("mail: selected in the list", "rows", len(a.selectedRows), "index", w.SelectedIndex())
 		if len(a.selectedRows) > 1 { // the first selected is read, not marked read
 			a.readRow(a.selectedRows[0], false)
 			return
 		}
-		if mr := a.rowAt(w.SelectedIndex); mr != nil {
+		if mr := a.rowAt(w.SelectedIndex()); mr != nil {
 			a.readRow(mr, true)
 		}
 	})
 	w.OnDoubleClick(func(e events.Event) {
-		mr := a.rowAt(w.SelectedIndex)
+		mr := a.rowAt(w.SelectedIndex())
 		if mr == nil {
 			return
 		}
@@ -699,6 +698,9 @@ func (a *App) initList(w *core.TreeTable) {
 		}
 		a.openMessageWindow(mr)
 	})
+	// a pull down of the messages at their top syncs them now, as is
+	// common on mobile (by a slide of a touch, or a scroll on a trackpad)
+	w.OnRefresh(a.SyncNow)
 	a.list = w
 }
 
@@ -736,10 +738,8 @@ func (a *App) readRow(mr *messageRow, markRead bool) {
 func (a *App) selectFirst() {
 	a.readMessage, a.selectedRows = nil, nil
 	if a.list != nil {
-		a.list.ResetSelectedIndexes()
-		a.list.SelectedIndex = -1
+		a.list.ResetSelection()
 		if mr := a.rowAt(0); mr != nil {
-			a.list.SelectedIndex = 0
 			a.list.SelectIndex(0)
 			a.selectedRows = []*messageRow{mr}
 			a.readRow(mr, false)
@@ -755,7 +755,7 @@ func (a *App) rowsSelected() []*messageRow {
 	if a.list == nil {
 		return nil
 	}
-	idxs := slices.Sorted(maps.Keys(a.list.SelectedIndexes))
+	idxs := a.list.SelectedIndexes()
 	var res []*messageRow
 	for _, i := range idxs {
 		if mr := a.rowAt(i); mr != nil {
@@ -794,9 +794,9 @@ func (a *App) rowAt(idx int) *messageRow {
 func (a *App) selectNext() func() {
 	idx := -1
 	if a.list != nil {
-		idx = a.list.SelectedIndex
-		if len(a.list.SelectedIndexes) > 1 { // the first of them
-			idx = slices.Min(slices.Collect(maps.Keys(a.list.SelectedIndexes)))
+		idx = a.list.SelectedIndex()
+		if sel := a.list.SelectedIndexes(); len(sel) > 1 { // the first of them
+			idx = sel[0]
 		}
 	}
 	return func() {
@@ -1080,8 +1080,7 @@ func (a *App) selectMessage(cm *CacheMessage) bool {
 		return false
 	}
 	mr := a.rowAt(idx)
-	a.list.ResetSelectedIndexes()
-	a.list.SelectedIndex = idx
+	a.list.ResetSelection()
 	a.list.SelectIndex(idx)
 	a.list.ScrollToIndex(idx)
 	a.selectedRows = []*messageRow{mr}
@@ -1108,5 +1107,16 @@ func searchKey(email, key string) string {
 func (a *App) FocusSearch() { //types:add
 	if a.searchField != nil {
 		a.searchField.SetFocus()
+	}
+}
+
+// headerIcons returns a [core.Table.HeaderFunc] that shows the given icons
+// in the headers of the columns of the fields with their names instead of
+// their labels, which are in their tooltips, as for narrow columns.
+func headerIcons(icns map[string]icons.Icon) func(field reflect.StructField, header *core.Button) {
+	return func(field reflect.StructField, header *core.Button) {
+		if ic, ok := icns[field.Name]; ok {
+			header.SetIcon(ic).SetText("")
+		}
 	}
 }

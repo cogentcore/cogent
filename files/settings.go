@@ -25,32 +25,25 @@ var Settings = &SettingsData{
 type SettingsData struct { //types:add
 	core.SettingsBase
 
-	// Splits is the layout of the panels: the file tree, the directory tabs,
-	// and the command tabs, which are to the right of the directory tabs,
-	// or under them in a compact layout.
-	Splits SplitName `default:"Wide"`
-
-	// SplitValues are the proportions of the panels in the Splits layout,
-	// as last set by moving them, which are restored at startup.
-	// They are reset to those of the layout when a layout is chosen.
-	SplitValues []float32 `display:"-"`
-
-	// TreeSplits are the proportions of the file tree and the favorites,
-	// as last set by moving them, which are restored at startup.
-	TreeSplits []float32 `display:"-"`
-
 	// ShowHidden shows the hidden files, whose names start with a dot.
 	ShowHidden bool
 
 	// Terminal is the command to run in terminals, with its arguments,
 	// such as goal; the default is the user's shell.
 	Terminal string
+
+	// StartWithDefaultTabs opens the default tabs, saved with Save tabs
+	// as default, in new windows, instead of the root folder and one
+	// terminal.
+	StartWithDefaultTabs bool
+
+	// DefaultTabs are the tabs saved with Save tabs as default.
+	DefaultTabs DefaultTabs `display:"-"`
 }
 
 // Apply applies the settings to the open [Files].
 func (se *SettingsData) Apply() {
 	for _, fl := range openFiles {
-		fl.applySplits()
 		if fl.Tree != nil && fl.Root != "" {
 			fl.Tree.OpenPath(fl.Root) // for ShowHidden
 		}

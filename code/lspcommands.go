@@ -16,7 +16,6 @@ import (
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
-	"cogentcore.org/core/styles/states"
 	"cogentcore.org/core/text/lines"
 	"cogentcore.org/core/text/parse/complete"
 	"cogentcore.org/core/text/parse/syms"
@@ -199,7 +198,7 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 			Text:  gotoDefCompletion,
 			Label: "Go to definition: " + locString(ls.cv, *loc),
 			Icon:  icons.JumpToElement,
-			Desc:  tip,
+			Doc:   tip,
 		})
 	}
 	if sym := symbolAt(ln, pos); sym != "" {
@@ -207,7 +206,7 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 			Text:  findRefsCompletion,
 			Label: "Find references: " + sym,
 			Icon:  icons.ManageSearch,
-			Desc:  "List all references to " + sym + " in the References tab",
+			Doc:   "List all references to " + sym + " in the References tab",
 		})
 	}
 	if md != "" {
@@ -215,7 +214,7 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 			Text:  docsCompletion,
 			Label: "Docs: " + docsSummary(tip),
 			Icon:  icons.Description,
-			Desc:  tip,
+			Doc:   tip,
 		})
 	}
 	ls.mu.Lock()
@@ -436,8 +435,8 @@ func (ls *LangService) quickFixButtons(m *core.Scene, tv *TextEditor) {
 	}
 	ls.Change(ln) // make sure the server has the current text
 	for _, ca := range ls.quickFixes(ln, diags) {
-		core.NewButton(m).SetText("Fix: "+actionTitle(&ca)).SetIcon(icons.Bolt).SetTooltip(ca.Description()).
-			SetState(ca.Disabled != nil, states.Disabled).OnClick(func(e events.Event) {
+		core.NewButton(m).SetText("Fix: " + actionTitle(&ca)).SetIcon(icons.Bolt).SetTooltip(ca.Description()).
+			SetEnabled(ca.Disabled == nil).OnClick(func(e events.Event) {
 			ls.applyCodeAction(ln, &ca)
 		})
 	}
@@ -448,13 +447,13 @@ func (ls *LangService) codeActionsMenu(m *core.Scene, tv *TextEditor) {
 	reg := actionRegion(tv)
 	actions, err := ls.lspB.CodeActionsQuick(ln, reg, ls.diagsIn(ln, reg))
 	if err != nil || len(actions) == 0 {
-		core.NewButton(m).SetText("No code actions here").SetState(true, states.Disabled)
+		core.NewButton(m).SetText("No code actions here").SetEnabled(false)
 		return
 	}
 	lsp.SortCodeActions(actions)
 	for _, ca := range actions {
 		core.NewButton(m).SetText(actionTitle(&ca)).SetTooltip(ca.Description()).
-			SetState(ca.Disabled != nil, states.Disabled).OnClick(func(e events.Event) {
+			SetEnabled(ca.Disabled == nil).OnClick(func(e events.Event) {
 			ls.applyCodeAction(ln, &ca)
 		})
 	}

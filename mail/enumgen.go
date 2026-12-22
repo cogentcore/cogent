@@ -13,7 +13,7 @@ const AccountTypesN AccountTypes = 4
 
 var _AccountTypesValueMap = map[string]AccountTypes{`Gmail`: 0, `Microsoft`: 1, `ICloud`: 2, `IMAP`: 3}
 
-var _AccountTypesDescMap = map[AccountTypes]string{0: `Gmail is a Google account, which is signed in to in the browser.`, 1: `Microsoft is a Microsoft 365 (Exchange Online) account of an organization, or a personal Outlook.com one, which is signed in to in the browser (as with the single sign-on of the organization). Its organization must allow IMAP, and may need to approve the app.`, 2: `ICloud is an iCloud account (as of an @icloud.com or @me.com address), which signs in with an app-specific password, made at account.apple.com under Sign-In and Security.`, 3: `IMAP is another account, which signs in with a password to its own IMAP and SMTP servers.`}
+var _AccountTypesDocMap = map[AccountTypes]string{0: `Gmail is a Google account, which is signed in to in the browser.`, 1: `Microsoft is a Microsoft 365 (Exchange Online) account of an organization, or a personal Outlook.com one, which is signed in to in the browser (as with the single sign-on of the organization). Its organization must allow IMAP, and may need to approve the app.`, 2: `ICloud is an iCloud account (as of an @icloud.com or @me.com address), which signs in with an app-specific password, made at account.apple.com under Sign-In and Security.`, 3: `IMAP is another account, which signs in with a password to its own IMAP and SMTP servers.`}
 
 var _AccountTypesMap = map[AccountTypes]string{0: `Gmail`, 1: `Microsoft`, 2: `ICloud`, 3: `IMAP`}
 
@@ -32,8 +32,8 @@ func (i AccountTypes) Int64() int64 { return int64(i) }
 // SetInt64 sets the AccountTypes value from an int64.
 func (i *AccountTypes) SetInt64(in int64) { *i = AccountTypes(in) }
 
-// Desc returns the description of the AccountTypes value.
-func (i AccountTypes) Desc() string { return enums.Desc(i, _AccountTypesDescMap) }
+// Doc returns the description of the AccountTypes value.
+func (i AccountTypes) Doc() string { return enums.Doc(i, _AccountTypesDocMap) }
 
 // AccountTypesValues returns all possible values for the type AccountTypes.
 func AccountTypesValues() []AccountTypes { return _AccountTypesValues }
@@ -56,7 +56,7 @@ const KeyFunctionsN KeyFunctions = 15
 
 var _KeyFunctionsValueMap = map[string]KeyFunctions{`Compose`: 0, `FocusSearch`: 1, `Reply`: 2, `ReplyAll`: 3, `Forward`: 4, `File`: 5, `Tag`: 6, `Delete`: 7, `MarkAsUnread`: 8, `Star`: 9, `RemoveAttachments`: 10, `MarkAsRead`: 11, `Refresh`: 12, `FocusNextPanel`: 13, `FocusPrevPanel`: 14}
 
-var _KeyFunctionsDescMap = map[KeyFunctions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: ``, 8: ``, 9: ``, 10: ``, 11: ``, 12: ``, 13: ``, 14: ``}
+var _KeyFunctionsDocMap = map[KeyFunctions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``, 7: ``, 8: ``, 9: ``, 10: ``, 11: ``, 12: ``, 13: ``, 14: ``}
 
 var _KeyFunctionsMap = map[KeyFunctions]string{0: `Compose`, 1: `FocusSearch`, 2: `Reply`, 3: `ReplyAll`, 4: `Forward`, 5: `File`, 6: `Tag`, 7: `Delete`, 8: `MarkAsUnread`, 9: `Star`, 10: `RemoveAttachments`, 11: `MarkAsRead`, 12: `Refresh`, 13: `FocusNextPanel`, 14: `FocusPrevPanel`}
 
@@ -75,8 +75,8 @@ func (i KeyFunctions) Int64() int64 { return int64(i) }
 // SetInt64 sets the KeyFunctions value from an int64.
 func (i *KeyFunctions) SetInt64(in int64) { *i = KeyFunctions(in) }
 
-// Desc returns the description of the KeyFunctions value.
-func (i KeyFunctions) Desc() string { return enums.Desc(i, _KeyFunctionsDescMap) }
+// Doc returns the description of the KeyFunctions value.
+func (i KeyFunctions) Doc() string { return enums.Doc(i, _KeyFunctionsDocMap) }
 
 // KeyFunctionsValues returns all possible values for the type KeyFunctions.
 func KeyFunctionsValues() []KeyFunctions { return _KeyFunctionsValues }
@@ -99,7 +99,7 @@ const SearchScopesN SearchScopes = 3
 
 var _SearchScopesValueMap = map[string]SearchScopes{`Mailbox`: 0, `Account`: 1, `Everywhere`: 2}
 
-var _SearchScopesDescMap = map[SearchScopes]string{0: `ScopeMailbox searches the mailbox being shown: the Trash only in the Trash, and the inboxes of all of the accounts when Inboxes is shown.`, 1: `ScopeAccount searches all of the mailboxes of the account being shown (of all of the accounts when Inboxes is shown), except its Trash, Spam, Drafts, and Outbox.`, 2: `ScopeEverywhere searches all of the mailboxes of all of the accounts, except their Trash, Spam, Drafts, and Outbox.`}
+var _SearchScopesDocMap = map[SearchScopes]string{0: `ScopeMailbox searches the mailbox being shown: the Trash only in the Trash, and the inboxes of all of the accounts when Inboxes is shown.`, 1: `ScopeAccount searches all of the mailboxes of the account being shown (of all of the accounts when Inboxes is shown), except its Trash, Spam, Drafts, and Outbox.`, 2: `ScopeEverywhere searches all of the mailboxes of all of the accounts, except their Trash, Spam, Drafts, and Outbox.`}
 
 var _SearchScopesMap = map[SearchScopes]string{0: `Mailbox`, 1: `Account`, 2: `Everywhere`}
 
@@ -118,8 +118,8 @@ func (i SearchScopes) Int64() int64 { return int64(i) }
 // SetInt64 sets the SearchScopes value from an int64.
 func (i *SearchScopes) SetInt64(in int64) { *i = SearchScopes(in) }
 
-// Desc returns the description of the SearchScopes value.
-func (i SearchScopes) Desc() string { return enums.Desc(i, _SearchScopesDescMap) }
+// Doc returns the description of the SearchScopes value.
+func (i SearchScopes) Doc() string { return enums.Doc(i, _SearchScopesDocMap) }
 
 // SearchScopesValues returns all possible values for the type SearchScopes.
 func SearchScopesValues() []SearchScopes { return _SearchScopesValues }
@@ -142,7 +142,7 @@ const ListViewsN ListViews = 5
 
 var _ListViewsValueMap = map[string]ListViews{`Conversations`: 0, `Compact`: 1, `Labels`: 2, `Attachments`: 3, `Stars`: 4}
 
-var _ListViewsDescMap = map[ListViews]string{0: `ViewConversations groups the messages into conversations, instead of showing each one on its own.`, 1: `ViewCompact shows each message in two lines, in one column, as always on mobile.`, 2: `ViewLabels shows the other labels of the messages, in a column, or after the subject in the compact view.`, 3: `ViewAttachments shows the number of attachments of the messages, in a column, or after the subject in the compact view, empty for none.`, 4: `ViewStars shows the stars of the starred messages, in a column, or before the sender in the compact view.`}
+var _ListViewsDocMap = map[ListViews]string{0: `ViewConversations groups the messages into conversations, instead of showing each one on its own.`, 1: `ViewCompact shows each message in two lines, in one column, as always on mobile.`, 2: `ViewLabels shows the other labels of the messages, in a column, or after the subject in the compact view.`, 3: `ViewAttachments shows the number of attachments of the messages, in a column, or after the subject in the compact view, empty for none.`, 4: `ViewStars shows the stars of the starred messages, in a column, or before the sender in the compact view.`}
 
 var _ListViewsMap = map[ListViews]string{0: `Conversations`, 1: `Compact`, 2: `Labels`, 3: `Attachments`, 4: `Stars`}
 
@@ -171,8 +171,8 @@ func (i ListViews) Int64() int64 { return int64(i) }
 // SetInt64 sets the ListViews value from an int64.
 func (i *ListViews) SetInt64(in int64) { *i = ListViews(in) }
 
-// Desc returns the description of the ListViews value.
-func (i ListViews) Desc() string { return enums.Desc(i, _ListViewsDescMap) }
+// Doc returns the description of the ListViews value.
+func (i ListViews) Doc() string { return enums.Doc(i, _ListViewsDocMap) }
 
 // ListViewsValues returns all possible values for the type ListViews.
 func ListViewsValues() []ListViews { return _ListViewsValues }

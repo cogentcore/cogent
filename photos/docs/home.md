@@ -47,7 +47,7 @@ The context menu of a tag has **Rename tag** and **Delete tag** (which removes i
 
 ## Search and go to
 
-Type in the search field (`Command+Alt+F`) to show the photos of the tag shown that match all of its words. Words match the start of the words in the tags, descriptions, the dates (as `2017`, `february`, or `sunday`), the cameras, the names of the files, and `video` or `photo`, as `kyoto 2017`.
+Type in the search field (`Command+Alt+F`) to show the photos of the tag shown that match all of its words. Words match the start of the words in the tags, descriptions, the dates (as `2017`, `february`, or `sunday`), the cameras, the names of the files, and `video` or `photo`, as `kyoto 2017`. A word or a "phrase" after a field name and a colon matches only in that field: `tag:`, `doc:` (the description), `when:`, `camera:`, `kind:`, or `name:`, as `doc:sunset`, and a `-` before a term shows the photos that do not match it, as `-tag:kyoto`.
 
 Click **Go to** (`Control+J`) to go to the first photo taken on a date, in the order of the photos, or the next one after it if none was taken on that day.
 

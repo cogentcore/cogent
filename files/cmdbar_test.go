@@ -5,6 +5,7 @@
 package main
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"cogentcore.org/core/cli/commands"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
 	"cogentcore.org/core/text/terminal"
 	"cogentcore.org/core/tree"
@@ -92,7 +94,18 @@ func TestCommandBar(t *testing.T) {
 		assert.Equal(t, []string{"Git", "Ls"}, []string{entries[0].Text, entries[1].Text})
 		assert.NotNil(t, entries[0].Menu, "the menu of the subcommands of git")
 		assert.Nil(t, entries[1].Menu, "ls has none")
-		assert.NotNil(t, tb.ChildByName("edit-commands"), "the edit button")
+		assert.True(t, entries[0].AbilityIs(abilities.Draggable), "to another place")
+		assert.False(t, core.AsWidget(tb.Child(0)).AbilityIs(abilities.Draggable), "it moves the window")
+		assert.Nil(t, tb.ChildByName("edit-commands"), "it is in the Settings menu")
+		var items []string
+		menu := core.NewScene()
+		fl.settingsMenu(menu, image.Point{})
+		for _, c := range menu.Children {
+			if bt := core.AsButton(c); bt != nil {
+				items = append(items, bt.Text)
+			}
+		}
+		assert.Equal(t, []string{"Save tabs as default", "Open default tabs", "Edit commands", "Settings"}, items)
 		_, isTerminal := tb.Child(0).(*core.FuncButton)
 		assert.True(t, isTerminal, "Terminal first")
 		sep := tb.ChildByName("commands-separator")

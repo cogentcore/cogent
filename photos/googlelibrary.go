@@ -128,7 +128,7 @@ func (lc *libraryClient) upload(ctx context.Context, filename, ext string) (stri
 type newItem struct {
 	Token    string
 	Filename string
-	Desc     string
+	Doc      string
 }
 
 // create adds the given uploaded photos (at most [libraryBatch]) to Google
@@ -146,7 +146,7 @@ func (lc *libraryClient) create(ctx context.Context, items []newItem) ([]string,
 		Items []item `json:"newMediaItems"`
 	}{}
 	for _, it := range items {
-		desc := it.Desc
+		desc := it.Doc
 		if r := []rune(desc); len(r) > 1000 {
 			desc = string(r[:1000])
 		}

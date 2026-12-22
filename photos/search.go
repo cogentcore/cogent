@@ -32,8 +32,8 @@ type searchDoc struct {
 	// AlpineLEGO is also Alpine LEGO), and without their years.
 	Tags string
 
-	// Desc is the description of the photo.
-	Desc string
+	// Doc is the description of the photo.
+	Doc string
 
 	// When is the year, month, and weekday the photo was taken, in words.
 	When string
@@ -54,7 +54,7 @@ type searchDoc struct {
 
 // newSearchDoc returns the [searchDoc] of the given photo.
 func newSearchDoc(ph *Photo) *searchDoc {
-	doc := &searchDoc{Desc: ph.Desc, Date: ph.DateTaken}
+	doc := &searchDoc{Doc: ph.Doc, Date: ph.DateTaken}
 	var tags []string
 	for _, t := range ph.Tags { // the groups and the name
 		for _, p := range strings.Split(t, tagSep) {
@@ -108,7 +108,7 @@ func searchMapping() mapping.IndexMapping {
 	for _, f := range []string{"Tags", "When", "Camera", "Kind", "Name"} {
 		doc.AddFieldMappingsAt(f, words)
 	}
-	doc.AddFieldMappingsAt("Desc", text)
+	doc.AddFieldMappingsAt("Doc", text)
 	doc.AddFieldMappingsAt("Date", bleve.NewDateTimeFieldMapping())
 	m := bleve.NewIndexMapping()
 	m.DefaultMapping = doc
@@ -116,15 +116,36 @@ func searchMapping() mapping.IndexMapping {
 	return m
 }
 
+// searchVersion is the version of the [searchDoc]s and their mapping,
+// which is changed when they change (as when Desc was renamed Doc): an
+// index of another version is made again, by [Library.Scan], which adds
+// all of the photos to a new index.
+const searchVersion = "2"
+
+// searchVersionKey is the internal key of the index of its [searchVersion].
+var searchVersionKey = []byte("version")
+
 // openSearch opens the search index in the given directory,
-// creating it if needed.
+// creating it if needed, or again if it is of another [searchVersion].
 func openSearch(dir string) (*searchIndex, error) {
 	idx, err := bleve.Open(dir)
+	if err == nil {
+		if v, _ := idx.GetInternal(searchVersionKey); string(v) != searchVersion {
+			idx.Close()
+			if err := os.RemoveAll(dir); err != nil {
+				return nil, fmt.Errorf("removing the old search index: %w", err)
+			}
+			err = bleve.ErrorIndexPathDoesNotExist
+		}
+	}
 	if errors.Is(err, bleve.ErrorIndexPathDoesNotExist) {
 		if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 			return nil, err
 		}
 		idx, err = bleve.New(dir, searchMapping())
+		if err == nil {
+			err = idx.SetInternal(searchVersionKey, []byte(searchVersion))
+		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("opening the search index: %w", err)
@@ -196,8 +217,8 @@ func (si *searchIndex) search(search string) (map[string]bool, error) {
 
 // searchFields are the fields that can be searched on their own, as
 // field:words, by their names in lower case.
-var searchFields = map[string]string{"tag": "Tags", "tags": "Tags", "desc": "Desc",
-	"description": "Desc", "when": "When", "year": "When", "month": "When",
+var searchFields = map[string]string{"tag": "Tags", "tags": "Tags", "doc": "Doc",
+	"desc": "Doc", "description": "Doc", "when": "When", "year": "When", "month": "When",
 	"camera": "Camera", "kind": "Kind", "name": "Name", "file": "Name"}
 
 // query returns the query for the given search: all of its terms must

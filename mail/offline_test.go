@@ -282,7 +282,7 @@ func TestStartupOpen(t *testing.T) {
 			mt := c.(*MailboxTree)
 			assert.False(t, mt.Closed, mt.mailbox.email)
 			require.NotEmpty(t, mt.Children, mt.mailbox.email)
-			assert.False(t, mt.Children[0].(*MailboxTree).StateIs(states.Invisible), mt.mailbox.email)
+			assert.True(t, mt.Children[0].(*MailboxTree).StateIs(states.Displayable), mt.mailbox.email)
 		}
 	}))
 }

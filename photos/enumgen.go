@@ -13,7 +13,7 @@ const KeyFunctionsN KeyFunctions = 7
 
 var _KeyFunctionsValueMap = map[string]KeyFunctions{`Tag`: 0, `RotateLeft`: 1, `RotateRight`: 2, `FocusSearch`: 3, `FocusNextPanel`: 4, `FocusPrevPanel`: 5, `PlayLive`: 6}
 
-var _KeyFunctionsDescMap = map[KeyFunctions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``}
+var _KeyFunctionsDocMap = map[KeyFunctions]string{0: ``, 1: ``, 2: ``, 3: ``, 4: ``, 5: ``, 6: ``}
 
 var _KeyFunctionsMap = map[KeyFunctions]string{0: `Tag`, 1: `RotateLeft`, 2: `RotateRight`, 3: `FocusSearch`, 4: `FocusNextPanel`, 5: `FocusPrevPanel`, 6: `PlayLive`}
 
@@ -32,8 +32,8 @@ func (i KeyFunctions) Int64() int64 { return int64(i) }
 // SetInt64 sets the KeyFunctions value from an int64.
 func (i *KeyFunctions) SetInt64(in int64) { *i = KeyFunctions(in) }
 
-// Desc returns the description of the KeyFunctions value.
-func (i KeyFunctions) Desc() string { return enums.Desc(i, _KeyFunctionsDescMap) }
+// Doc returns the description of the KeyFunctions value.
+func (i KeyFunctions) Doc() string { return enums.Doc(i, _KeyFunctionsDocMap) }
 
 // KeyFunctionsValues returns all possible values for the type KeyFunctions.
 func KeyFunctionsValues() []KeyFunctions { return _KeyFunctionsValues }
@@ -56,7 +56,7 @@ const OrientationsN Orientations = 10
 
 var _OrientationsValueMap = map[string]Orientations{`NoOrient`: 0, `Rotated0`: 1, `FlippedH`: 2, `Rotated180`: 3, `FlippedV`: 4, `FlippedHRotated90L`: 5, `Rotated90L`: 6, `FlippedHRotated90R`: 7, `Rotated90R`: 8, `OrientUndef`: 9}
 
-var _OrientationsDescMap = map[Orientations]string{0: `NoOrient means no orientation was set: the image is upright.`, 1: `Rotated0 means the image is upright as is.`, 2: `FlippedH means the image is flipped horizontally (mirrored).`, 3: `Rotated180 means the image is turned 180 degrees.`, 4: `FlippedV means the image is flipped vertically.`, 5: `FlippedHRotated90L means the image is flipped horizontally and turned 90 degrees left (transposed).`, 6: `Rotated90L means the image is turned 90 degrees left: it is shown turned 90 degrees clockwise.`, 7: `FlippedHRotated90R means the image is flipped horizontally and turned 90 degrees right (transversed).`, 8: `Rotated90R means the image is turned 90 degrees right: it is shown turned 90 degrees counterclockwise.`, 9: `OrientUndef is an undefined orientation.`}
+var _OrientationsDocMap = map[Orientations]string{0: `NoOrient means no orientation was set: the image is upright.`, 1: `Rotated0 means the image is upright as is.`, 2: `FlippedH means the image is flipped horizontally (mirrored).`, 3: `Rotated180 means the image is turned 180 degrees.`, 4: `FlippedV means the image is flipped vertically.`, 5: `FlippedHRotated90L means the image is flipped horizontally and turned 90 degrees left (transposed).`, 6: `Rotated90L means the image is turned 90 degrees left: it is shown turned 90 degrees clockwise.`, 7: `FlippedHRotated90R means the image is flipped horizontally and turned 90 degrees right (transversed).`, 8: `Rotated90R means the image is turned 90 degrees right: it is shown turned 90 degrees counterclockwise.`, 9: `OrientUndef is an undefined orientation.`}
 
 var _OrientationsMap = map[Orientations]string{0: `NoOrient`, 1: `Rotated0`, 2: `FlippedH`, 3: `Rotated180`, 4: `FlippedV`, 5: `FlippedHRotated90L`, 6: `Rotated90L`, 7: `FlippedHRotated90R`, 8: `Rotated90R`, 9: `OrientUndef`}
 
@@ -75,8 +75,8 @@ func (i Orientations) Int64() int64 { return int64(i) }
 // SetInt64 sets the Orientations value from an int64.
 func (i *Orientations) SetInt64(in int64) { *i = Orientations(in) }
 
-// Desc returns the description of the Orientations value.
-func (i Orientations) Desc() string { return enums.Desc(i, _OrientationsDescMap) }
+// Doc returns the description of the Orientations value.
+func (i Orientations) Doc() string { return enums.Doc(i, _OrientationsDocMap) }
 
 // OrientationsValues returns all possible values for the type Orientations.
 func OrientationsValues() []Orientations { return _OrientationsValues }
@@ -99,7 +99,7 @@ const SortOrdersN SortOrders = 2
 
 var _SortOrdersValueMap = map[string]SortOrders{`NewestFirst`: 0, `OldestFirst`: 1}
 
-var _SortOrdersDescMap = map[SortOrders]string{0: `NewestFirst shows the newest photos first, at the top.`, 1: `OldestFirst shows the oldest photos first, at the top.`}
+var _SortOrdersDocMap = map[SortOrders]string{0: `NewestFirst shows the newest photos first, at the top.`, 1: `OldestFirst shows the oldest photos first, at the top.`}
 
 var _SortOrdersMap = map[SortOrders]string{0: `NewestFirst`, 1: `OldestFirst`}
 
@@ -118,8 +118,8 @@ func (i SortOrders) Int64() int64 { return int64(i) }
 // SetInt64 sets the SortOrders value from an int64.
 func (i *SortOrders) SetInt64(in int64) { *i = SortOrders(in) }
 
-// Desc returns the description of the SortOrders value.
-func (i SortOrders) Desc() string { return enums.Desc(i, _SortOrdersDescMap) }
+// Doc returns the description of the SortOrders value.
+func (i SortOrders) Doc() string { return enums.Doc(i, _SortOrdersDocMap) }
 
 // SortOrdersValues returns all possible values for the type SortOrders.
 func SortOrdersValues() []SortOrders { return _SortOrdersValues }

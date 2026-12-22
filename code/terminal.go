@@ -7,7 +7,9 @@ package code
 import (
 	"fmt"
 	"image"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -300,7 +302,7 @@ func (cv *Code) tabsPanelKeys() bool {
 
 // terminalFunctions are the key functions of Code that work in a
 // terminal (see [Code.terminalKeys]).
-var terminalFunctions = map[keymap.Functions]bool{
+var terminalFunctions = map[KeyFunctions]bool{
 	KeyNextPanel: true,
 	KeyPrevPanel: true,
 }
@@ -315,12 +317,12 @@ var terminalFunctions = map[keymap.Functions]bool{
 // once, and goes on to the terminal before the next chord if that does
 // not complete one, so that the sequences of the shell, such as
 // Control+X Control+E, still work.
-func (cv *Code) terminalKeys(tm *terminal.Terminal, e events.Event, kc key.Chord, kf keymap.Functions) {
+func (cv *Code) terminalKeys(tm *terminal.Terminal, e events.Event, kc key.Chord) {
 	// the second chord of a sequence
 	if cv.KeySeq1 != "" {
 		seq := cv.KeySeq1
 		cv.KeySeq1 = ""
-		if kf2 := keymap.Of(seq + " " + kc); terminalFunctions[kf2] {
+		if kf2, ok := keyOf(seq + " " + kc); ok && terminalFunctions[kf2] {
 			e.SetHandled()
 			cv.SetStatus(string(seq + " " + kc))
 			cv.terminalKeyFunction(kf2)
@@ -331,8 +333,9 @@ func (cv *Code) terminalKeys(tm *terminal.Terminal, e events.Event, kc key.Chord
 	}
 
 	// single chords, and the start of a sequence
+	kf, isCode := keyOf(kc)
 	switch {
-	case terminalFunctions[kf]:
+	case isCode && terminalFunctions[kf]:
 		e.SetHandled()
 		cv.terminalKeyFunction(kf)
 	case terminal.KeyFunction(e) == keymap.New:
@@ -346,7 +349,7 @@ func (cv *Code) terminalKeys(tm *terminal.Terminal, e events.Event, kc key.Chord
 }
 
 // terminalKeyFunction does the given one of the [terminalFunctions].
-func (cv *Code) terminalKeyFunction(kf keymap.Functions) {
+func (cv *Code) terminalKeyFunction(kf KeyFunctions) {
 	switch kf {
 	case KeyNextPanel:
 		cv.FocusNextPanel()
@@ -356,15 +359,9 @@ func (cv *Code) terminalKeyFunction(kf keymap.Functions) {
 }
 
 // startsTerminalSequence returns whether the given chord is the first of
-// a key sequence of one of the [terminalFunctions] in the active key map.
+// a key sequence of one of the [terminalFunctions] in [SettingsData.Keys].
 func startsTerminalSequence(kc key.Chord) bool {
-	prefix := string(kc) + " "
-	for ch, kf := range *keymap.ActiveMap {
-		if terminalFunctions[kf] && strings.HasPrefix(string(ch), prefix) {
-			return true
-		}
-	}
-	return false
+	return startsKeySequence(kc, slices.Collect(maps.Keys(terminalFunctions))...)
 }
 
 // chordText returns the control character that the given Control+letter

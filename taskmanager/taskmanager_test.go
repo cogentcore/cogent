@@ -59,13 +59,13 @@ func TestTaskManager(t *testing.T) {
 		assert.Equal(t, "sleep", tasks(tv)[i].Name)
 		tv.SelectIndexEvent(i, events.SelectOne)
 	}), updated, updated, core.Locked(b, func() {
-		require.GreaterOrEqual(t, tv.SelectedIndex, 0)
-		require.Equal(t, int32(cmd.Process.Pid), tasks(tv)[tv.SelectedIndex].PID, "still selected after the updates")
+		require.GreaterOrEqual(t, tv.SelectedIndex(), 0)
+		require.Equal(t, int32(cmd.Process.Pid), tasks(tv)[tv.SelectedIndex()].PID, "still selected after the updates")
 		tv.Send(events.DoubleClick)
 	}), core.Locked(b, func() {
 		assert.NotNil(t, core.ButtonByText(core.TopScene(b), "OK"), "the info dialog")
 		// (only the sleep task, which is selected, as checked above)
-		require.Equal(t, int32(cmd.Process.Pid), tasks(tv)[tv.SelectedIndex].PID)
+		require.Equal(t, int32(cmd.Process.Pid), tasks(tv)[tv.SelectedIndex()].PID)
 		core.ButtonByText(b.Scene, "End task").Send(events.Click)
 	}), func() {
 		done := make(chan error)

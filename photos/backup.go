@@ -74,8 +74,8 @@ type GoogleBackup struct {
 	Mod   time.Time
 	Bytes int64
 
-	// Desc is the description of the photo there.
-	Desc string `json:",omitempty"`
+	// Doc is the description of the photo there.
+	Doc string `json:",omitempty"`
 
 	// Albums are the IDs of the albums it is in there.
 	Albums []string `json:",omitempty"`
@@ -597,7 +597,7 @@ func (bk *backup) upload(ctx context.Context) error {
 			bk.res.FromGoogle++
 			continue
 		}
-		files = append(files, file{ph, lib.PhotoFile(ph), ph.Ext, ph.Desc})
+		files = append(files, file{ph, lib.PhotoFile(ph), ph.Ext, ph.Doc})
 	}
 	lib.mu.RUnlock()
 	slices.Reverse(files) // the oldest first, as in Google Photos
@@ -630,8 +630,8 @@ func (bk *backup) upload(ctx context.Context) error {
 					errs[j] = fmt.Errorf("%s: %w", f.ph.Filename(), err)
 					return
 				}
-				items[j] = newItem{Token: tok, Filename: f.ph.Filename(), Desc: f.desc}
-				backups[j] = &GoogleBackup{Mod: st.ModTime(), Bytes: st.Size(), Desc: f.desc}
+				items[j] = newItem{Token: tok, Filename: f.ph.Filename(), Doc: f.desc}
+				backups[j] = &GoogleBackup{Mod: st.ModTime(), Bytes: st.Size(), Doc: f.desc}
 			}()
 		}
 		wg.Wait()
@@ -959,8 +959,8 @@ func (bk *backup) setDescs(ctx context.Context) error {
 		if !bk.in(ph) {
 			continue
 		}
-		if b := bk.ours(ph); b != nil && bk.wants(ph) && ph.Desc != b.Desc {
-			descs = append(descs, desc{ph, b.ID, ph.Desc})
+		if b := bk.ours(ph); b != nil && bk.wants(ph) && ph.Doc != b.Doc {
+			descs = append(descs, desc{ph, b.ID, ph.Doc})
 		}
 	}
 	lib.mu.RUnlock()
@@ -974,7 +974,7 @@ func (bk *backup) setDescs(ctx context.Context) error {
 		lib.mu.Lock()
 		var err error
 		if b := bk.of(d.ph); b != nil && b.ID == d.id {
-			b.Desc = d.desc
+			b.Doc = d.desc
 			err = lib.store.put(d.ph)
 		}
 		lib.mu.Unlock()

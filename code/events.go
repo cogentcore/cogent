@@ -10,7 +10,6 @@ import (
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
-	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/styles/states"
 )
@@ -37,7 +36,7 @@ func (cv *Code) codeKeys(e events.Event) {
 	}
 	if tm := cv.focusedTerminal(); tm != nil {
 		cv.lastTerminal = tm
-		cv.terminalKeys(tm, e, kc, kf)
+		cv.terminalKeys(tm, e, kc)
 		return
 	}
 	// not in a key sequence (Control+X Control+K etc)
@@ -46,8 +45,15 @@ func (cv *Code) codeKeys(e events.Event) {
 		return
 	}
 	if cv.KeySeq1 != "" {
-		kc2 := string(cv.KeySeq1) + " " + string(kc)
-		kf2 := keymap.Of(key.Chord(kc2))
+		kc2 := cv.KeySeq1 + " " + kc
+		if f, ok := keyOf(kc2); ok {
+			e.SetHandled()
+			cv.SetStatus(string(kc2))
+			cv.KeySeq1 = ""
+			cv.keyFunction(f)
+			return
+		}
+		kf2 := keymap.Of(kc2)
 		if kf2 == keymap.None || kf == keymap.CancelSelect || kc == "Escape" {
 			if core.DebugSettings.KeyEventTrace {
 				fmt.Printf("KeyMap sequence: %v aborted\n", cv.KeySeq1)
@@ -57,11 +63,16 @@ func (cv *Code) codeKeys(e events.Event) {
 			cv.KeySeq1 = ""
 			return
 		}
-		cv.SetStatus(kc2)
+		cv.SetStatus(string(kc2))
 		cv.KeySeq1 = ""
 		kf = kf2
 	} else {
-		if kf == keymap.MultiA || kf == keymap.MultiB {
+		if f, ok := keyOf(kc); ok {
+			e.SetHandled()
+			cv.keyFunction(f)
+			return
+		}
+		if kf == keymap.MultiA || kf == keymap.MultiB || startsKeySequence(kc) {
 			e.SetHandled()
 			tv := cv.ActiveEditor()
 			if tv != nil {
@@ -88,91 +99,71 @@ func (cv *Code) codeKeys(e events.Event) {
 			cv.Settings.Find.Find = string(atv.Selection().ToBytes())
 		}
 		cv.CallFind(atv)
+	case keymap.Complete:
+		// the lookup at the cursor, which shows the completions, after the
+		// quick fixes of an error there and go to definition
+		e.SetHandled()
+		cv.Lookup()
 	}
-	if e.IsHandled() {
-		return
-	}
+}
+
+// keyFunction does the given command of Code, of its keyboard shortcut
+// in [SettingsData.Keys].
+func (cv *Code) keyFunction(kf KeyFunctions) {
+	atv := cv.ActiveEditor()
 	switch kf {
 	case KeyNextPanel:
-		e.SetHandled()
 		cv.FocusNextPanel()
 	case KeyPrevPanel:
-		e.SetHandled()
 		cv.FocusPrevPanel()
 	case KeyFileOpen:
-		e.SetHandled()
 		cv.CallViewFile(atv)
 	case KeyBufSelect:
-		e.SetHandled()
 		cv.SelectOpenFile()
 	case KeyBufClone:
-		e.SetHandled()
 		cv.CloneActiveView()
 	case KeyBufSave:
-		e.SetHandled()
 		cv.SaveActiveView()
 	case KeyBufSaveAs:
-		e.SetHandled()
 		cv.CallSaveActiveViewAs(atv)
 	case KeyBufClose:
-		e.SetHandled()
 		cv.CloseActiveView()
 	case KeyExecCmd:
-		e.SetHandled()
 		core.CallFunc(atv, cv.ExecCmd)
 	case KeyRectCut:
-		e.SetHandled()
 		cv.CutRect()
 	case KeyRectCopy:
-		e.SetHandled()
 		cv.CopyRect()
 	case KeyRectPaste:
-		e.SetHandled()
 		cv.PasteRect()
 	case KeyRegCopy:
-		e.SetHandled()
 		core.CallFunc(atv, cv.RegisterCopy)
 	case KeyRegPaste:
-		e.SetHandled()
 		cv.RegisterPaste(atv)
 	case KeyCommentOut:
-		e.SetHandled()
 		cv.CommentOut()
 	case KeyIndent:
-		e.SetHandled()
 		cv.Indent()
 	case KeyJump:
-		e.SetHandled()
 		tv := cv.ActiveEditor()
 		if tv != nil {
 			tv.JumpToLinePrompt()
 		}
 	case KeySetSplit:
-		e.SetHandled()
 		cv.CallSplitsSetView(atv)
 	case KeyBuildProject:
-		e.SetHandled()
 		cv.RunBuild()
 	case KeyRunProject:
-		e.SetHandled()
 		cv.Run()
 	case KeyProblems:
-		e.SetHandled()
 		cv.ShowProblems(cv.Settings.ProblemsLoc)
 	case KeyNextProblem:
-		e.SetHandled()
 		cv.NextProblem()
-	case KeyLookup:
-		e.SetHandled()
-		cv.Lookup()
 	case KeySignatureHelp:
-		e.SetHandled()
 		cv.ShowSignatureHelp()
 	case KeyExpandSelection:
-		e.SetHandled()
 		cv.ExpandSelection()
 	case KeyShrinkSelection:
-		e.SetHandled()
 		cv.ShrinkSelection()
 	}
 }

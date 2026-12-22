@@ -13,7 +13,7 @@ const FormatsN Formats = 5
 
 var _FormatsValueMap = map[string]Formats{`html`: 0, `pdf`: 1, `docx`: 2, `epub`: 3, `latex`: 4}
 
-var _FormatsDescMap = map[Formats]string{0: `HTML is a single standalone .html file.`, 1: `PDF, via LaTeX, with full math support.`, 2: `DOCX is a Microsoft Word compatible .docx file.`, 3: `EPUB is a standard eBook .epub file.`, 4: `LaTeX is a latex file, which can be further customized.`}
+var _FormatsDocMap = map[Formats]string{0: `HTML is a single standalone .html file.`, 1: `PDF, via LaTeX, with full math support.`, 2: `DOCX is a Microsoft Word compatible .docx file.`, 3: `EPUB is a standard eBook .epub file.`, 4: `LaTeX is a latex file, which can be further customized.`}
 
 var _FormatsMap = map[Formats]string{0: `html`, 1: `pdf`, 2: `docx`, 3: `epub`, 4: `latex`}
 
@@ -32,8 +32,8 @@ func (i Formats) Int64() int64 { return int64(i) }
 // SetInt64 sets the Formats value from an int64.
 func (i *Formats) SetInt64(in int64) { *i = Formats(in) }
 
-// Desc returns the description of the Formats value.
-func (i Formats) Desc() string { return enums.Desc(i, _FormatsDescMap) }
+// Doc returns the description of the Formats value.
+func (i Formats) Doc() string { return enums.Doc(i, _FormatsDocMap) }
 
 // FormatsValues returns all possible values for the type Formats.
 func FormatsValues() []Formats { return _FormatsValues }
