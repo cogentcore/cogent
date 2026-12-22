@@ -91,6 +91,9 @@ func (cv *Code) commandDir() string {
 // run with sh, such as that of a script of the commands (see
 // [commands.Commands.ScriptCommandLine]).
 func commandTabName(cmdline string) string {
+	if file, ok := strings.CutSuffix(cmdline, ".cmd"); ok && !strings.ContainsAny(file, " \t") {
+		return file[strings.LastIndexAny(file, `\/`)+1:] // (a script on Windows)
+	}
 	if file, ok := strings.CutPrefix(cmdline, "/bin/sh "); ok {
 		if n := len(file); n > 2 && file[0] == '\'' && file[n-1] == '\'' {
 			file = file[1 : n-1] // (a quoted path, of one word)

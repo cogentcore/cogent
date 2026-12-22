@@ -45,9 +45,10 @@ func TestCommandTabName(t *testing.T) {
 		"ls":                                   "ls",
 		"make":                                 "make",
 		"core run web":                         "core run web",
-		"/bin/sh '/a/Cogent Core/scripts/run/git/gitprune'": "gitprune",
-		"/bin/sh /a/scripts/run/commands/psgrep":            "psgrep",
-		"":                                                  "command",
+		"/bin/sh '/a/Cogent Core/scripts/run/git/gitprune'":         "gitprune",
+		"/bin/sh /a/scripts/run/commands/psgrep":                    "psgrep",
+		`C:\Users\a\AppData\Local\CogentCore\run\go\go-install.cmd`: "go-install",
+		"": "command",
 	} {
 		assert.Equal(t, name, commandTabName(cmdline), cmdline)
 	}
