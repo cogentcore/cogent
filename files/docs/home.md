@@ -26,8 +26,11 @@ The toolbar has these items:
 
 - **Up**: shows the parent folder in the current directory tab.
 - **Terminal**: opens a new terminal in the folder of the current directory tab.
-- **Save tabs as default**: saves the folders of the directory tabs and the working directories of the terminals as the default tabs.
-- **Open default tabs**: opens the default tabs that are not open already.
+- **Settings**: a menu with these items:
+    - **Save tabs as default**: saves the folders of the directory tabs and the working directories of the terminals as the default tabs.
+    - **Open default tabs**: opens the default tabs that are not open already.
+    - **Edit commands**: edits the commands and categories of the command bar.
+    - **Settings**: opens the settings of Files and of all Cogent Core apps.
 - **Layout chooser**: picks a layout of the panels (see Layouts below).
 - **More menu** (the three dots): the standard Cogent Core items, such as Search, Help, Settings, and Window (New window, Close window, Quit).
 
@@ -85,7 +88,7 @@ The command bar under the toolbar has a button for each command and category of 
 
 When you run a command line, it is sent to the last terminal you used, as if you had typed it there. If there is no terminal, a new one opens in the current directory. Choosers in the forms, such as one for git branches, use that terminal's working directory, or else the current directory.
 
-You can drag the buttons to reorder them. To edit the commands and categories, or add your own scripts and macros, click the pencil button at the end of the bar. The commands are shared with Cogent Code and the other Cogent Core apps.
+You can drag the buttons to reorder them. To edit the commands and categories, or add your own scripts and macros, choose **Edit commands** from the **Settings** menu in the toolbar. The commands are shared with Cogent Code and the other Cogent Core apps.
 
 ## Keyboard shortcuts
 
@@ -122,9 +125,9 @@ Choosing a layout resets the panel sizes to that layout's defaults. Double-click
 
 ## Settings
 
-To open the settings, choose **Settings** from the More menu (`Command+,`). The Files settings are:
+To open the settings, choose **Settings** from the **Settings** menu in the toolbar, or from the More menu (`Command+,`). The Files settings are:
 - **ShowHidden**: shows hidden files (names starting with a dot) in the file tree and the directory tables.
 - **Terminal**: the command, with its arguments, to run in new terminals, such as `goal`. If it is empty, terminals run your default shell.
-- **StartWithDefaultTabs**: new windows open the default tabs, saved with **Save tabs as default** in the toolbar, instead of the root folder and one terminal.
+- **StartWithDefaultTabs**: new windows open the default tabs, saved with **Save tabs as default** in the **Settings** menu, instead of the root folder and one terminal.
 
 The settings are saved in the `settings.toml` file in the app's data directory.

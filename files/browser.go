@@ -453,11 +453,9 @@ func (fl *Files) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(fl.TerminalHere).SetText("Terminal").SetIcon(icons.Terminal)
 	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(fl.SaveDefaultTabs).SetText("Save tabs as default").SetIcon(icons.Save)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(fl.OpenDefaultTabs).SetText("Open default tabs").SetIcon(icons.Tab)
+	tree.Add(p, func(w *core.Button) {
+		w.SetText("Settings").SetIcon(icons.Settings).SetTooltip("The default tabs, the commands of the toolbar, and the settings")
+		w.SetMenu(fl.settingsMenu)
 	})
 	tree.Add(p, func(w *core.Chooser) {
 		fl.splitsChooser = w
@@ -471,4 +469,15 @@ func (fl *Files) MakeToolbar(p *tree.Plan) {
 			fl.SplitsSetView(SplitName(w.CurrentItem.Value.(string)))
 		})
 	})
+}
+
+// settingsMenu adds the items of the Settings menu of the toolbar.
+func (fl *Files) settingsMenu(m *core.Scene, pos image.Point) {
+	core.NewFuncButton(m).SetFunc(fl.SaveDefaultTabs).SetText("Save tabs as default").SetIcon(icons.Save)
+	core.NewFuncButton(m).SetFunc(fl.OpenDefaultTabs).SetText("Open default tabs").SetIcon(icons.Tab)
+	core.NewButton(m).SetText("Edit commands").SetIcon(icons.Edit).
+		SetTooltip("Edit the commands of the toolbar and their categories").
+		OnClick(func(e events.Event) { theCommands().Edit(fl) })
+	core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(core.SettingsWindow).SetText("Settings").SetIcon(icons.Settings)
 }
