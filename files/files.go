@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"cogentcore.org/cogent/files/docs"
+	"cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/exec"
 	"cogentcore.org/core/content"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/tree"
@@ -27,6 +29,8 @@ import (
 var appIcon string
 
 func main() {
+	// started from the desktop, it does not have the PATH of the shell
+	errors.Log(exec.LoadShellEnv())
 	TheConsole.Init()
 	core.AppIcon = appIcon
 	content.SetAppHelp(docs.FS)

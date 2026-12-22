@@ -161,18 +161,8 @@ These keys are the same in every key map:
 
 On macOS, the standard Cogent Core keys include `Command+S` to save, `Command+F` to find, `Command+R` to replace, `Control+S` for interactive search, `Control+G` to cancel a selection, `Control+L` to recenter, `Control+[` and `Control+]` for back and forward, and `Command+Shift+V` for the paste history.
 
-## Environment variables on macOS
+## Environment variables
 
-When you run Code from an installed macOS app bundle, it does not inherit the environment of your shell, so tools such as `go` or the language servers may not be found. To set environment variables for GUI apps, use:
+When you start Code from the desktop (the dock, a launcher, or a file manager) on macOS or Linux, it gets the environment variables of your shell, such as the `PATH` that you set in `~/.bashrc` or `~/.zshrc`, so that it finds tools such as `go`, `core`, and the language servers. It does this by running your shell when it starts, for at most 5 seconds. When you start Code from a terminal, it has the variables of that terminal.
 
-```sh
-launchctl setenv VAR VALUE
-```
-
-The `goal` shell does this for you automatically when you set an environment variable. This does not work for `PATH`, which needs:
-
-```sh
-sudo launchctl config user path $PATH
-```
-
-This takes effect only after you restart your computer. After that, your shell starts with that path already, so commands in your shell startup files that add to the path will create duplicates.
+After you change the variables in your shell startup files, restart Code.
