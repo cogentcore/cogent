@@ -50,8 +50,8 @@ func (fl *Files) terminalDirs() []string {
 }
 
 // SaveDefaultTabs saves the current directory tabs and terminals as the
-// default tabs, which Open default tabs opens, and new windows with the
-// StartWithDefaultTabs setting.
+// default tabs, which Open default tabs opens, and new windows from now on,
+// as it turns on the StartWithDefaultTabs setting.
 func (fl *Files) SaveDefaultTabs() { //types:add
 	var dt DefaultTabs
 	for _, t := range fl.DirTables() {
@@ -62,8 +62,9 @@ func (fl *Files) SaveDefaultTabs() { //types:add
 	}
 	dt.Terminals = fl.terminalDirs()
 	Settings.DefaultTabs = dt
+	Settings.StartWithDefaultTabs = true
 	core.ErrorSnackbar(fl, core.SaveSettings(Settings), "Error saving settings")
-	core.MessageSnackbar(fl, "Saved the tabs as the default")
+	core.MessageSnackbar(fl, "Saved the tabs as the default, for new windows")
 }
 
 // OpenDefaultTabs opens the default tabs saved with Save tabs as default:

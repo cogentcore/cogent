@@ -27,7 +27,7 @@ The toolbar has these items:
 - **Up**: shows the parent folder in the current directory tab.
 - **Terminal**: opens a new terminal in the folder of the current directory tab.
 - **Settings**: a menu with these items:
-    - **Save tabs as default**: saves the folders of the directory tabs and the working directories of the terminals as the default tabs.
+    - **Save tabs as default**: saves the folders of the directory tabs and the working directories of the terminals as the default tabs, and turns on the `StartWithDefaultTabs` setting, so that new windows open them.
     - **Open default tabs**: opens the default tabs that are not open already.
     - **Edit commands**: edits the commands and categories of the command bar.
     - **Settings**: opens the settings of Files and of all Cogent Core apps.
@@ -128,6 +128,6 @@ Choosing a layout resets the panel sizes to that layout's defaults. Double-click
 To open the settings, choose **Settings** from the **Settings** menu in the toolbar, or from the More menu (`Command+,`). The Files settings are:
 - **ShowHidden**: shows hidden files (names starting with a dot) in the file tree and the directory tables.
 - **Terminal**: the command, with its arguments, to run in new terminals, such as `goal`. If it is empty, terminals run your default shell.
-- **StartWithDefaultTabs**: new windows open the default tabs, saved with **Save tabs as default** in the **Settings** menu, instead of the root folder and one terminal.
+- **StartWithDefaultTabs**: new windows open the default tabs, saved with **Save tabs as default** in the **Settings** menu, instead of the root folder and one terminal. **Save tabs as default** turns this on.
 
 The settings are saved in the `settings.toml` file in the app's data directory.

@@ -5,6 +5,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -32,7 +33,11 @@ func TestDefaultTabs(t *testing.T) {
 	}))
 	assert.Equal(t, DefaultTabs{Dirs: []string{root, docs, src}, CurrentDir: 1, Terminals: []string{root, src}}, Settings.DefaultTabs)
 
-	Settings.StartWithDefaultTabs = true
+	assert.True(t, Settings.StartWithDefaultTabs, "saving them turns it on")
+	saved, err := os.ReadFile(Settings.File)
+	assert.NoError(t, err)
+	assert.Contains(t, string(saved), "StartWithDefaultTabs = true")
+
 	b = core.NewBody()
 	fl = NewFiles(b).SetRoot(docs)
 	core.RenderImage(b, core.Locked(b, func() {

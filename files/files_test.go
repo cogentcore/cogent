@@ -307,10 +307,14 @@ func TestSplitsSettings(t *testing.T) {
 	// restored in a new window
 	b = core.NewBody()
 	fl = NewFiles(b).SetRoot(root)
+	b.AddTopBar(func(bar *core.Frame) {
+		core.NewToolbar(bar).Maker(fl.MakeToolbar)
+	})
 	core.AssertRender(t, b, "splits-restored", func() {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
 		assert.Equal(t, "Compact", fl.Splits().LayoutName())
+		assert.Equal(t, "Compact", fl.splitsChooser.CurrentItem.Value, "the toolbar")
 		assert.InDeltaSlice(t, []float32{.2, .6, .4}, fl.Splits().Splits(), .01)
 		assert.InDeltaSlice(t, []float32{1, 0}, fl.LeftSplits().Splits(), .01)
 	})
