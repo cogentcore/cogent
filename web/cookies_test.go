@@ -30,6 +30,8 @@ func TestPersistentCookies(t *testing.T) {
 	waitSaved := func(pj *persistentJar) {
 		t.Helper()
 		assert.Eventually(t, func() bool {
+			pj.saveMu.Lock() // not while saving
+			defer pj.saveMu.Unlock()
 			pj.mu.Lock()
 			defer pj.mu.Unlock()
 			return pj.timer == nil
