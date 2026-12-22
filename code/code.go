@@ -837,6 +837,6 @@ func NewCodeWindow(path, projnm, root string, doPath bool) *Code {
 		cv.openProject(core.Filename(path))
 	}
 
-	b.NewWindow().SetBorderless(true).Run()
+	b.NewWindow().Run()
 	return cv
 }

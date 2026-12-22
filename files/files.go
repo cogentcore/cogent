@@ -38,7 +38,7 @@ func main() {
 	}
 	b := core.NewBody("Cogent Files")
 	InitBody(b, root)
-	b.NewWindow().SetHideOnClose(true).SetBorderless(true).RunMain()
+	b.NewWindow().SetHideOnClose(true).RunMain()
 }
 
 // InitBody initializes the given body of a window as a Files window, with

@@ -45,5 +45,5 @@ func main() {
 	b.OnShow(func(e events.Event) {
 		a.GetMail()
 	})
-	b.NewWindow().SetHideOnClose(true).SetBorderless(true).RunMain()
+	b.NewWindow().SetHideOnClose(true).RunMain()
 }
