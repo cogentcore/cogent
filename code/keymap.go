@@ -223,7 +223,7 @@ func (se *SettingsData) syncKeys() {
 		se.KeyChanges, se.KeysRemoved = keymap.KeyChanges(se.Keys, se.keysDefaults)
 	}
 	if am := keymap.ActiveMapName; se.KeysMap != am {
-		if old, _, ok := keymap.AvailableMaps.MapByName(se.KeysMap); ok {
+		if old := availableMap(se.KeysMap); old != nil {
 			remap := remapKeySequences(old, keymap.ActiveMap)
 			changes := KeyMap{}
 			for c, f := range se.KeyChanges {
@@ -240,6 +240,16 @@ func (se *SettingsData) syncKeys() {
 	se.Keys = keymap.ApplyKeyChanges(se.keysDefaults, se.KeyChanges, se.KeysRemoved)
 }
 
+// availableMap returns the available key map of the given name, or nil if
+// there is none, or if the name is empty, as it is before it is first set.
+func availableMap(name keymap.MapName) *keymap.Map {
+	if name == "" {
+		return nil
+	}
+	km, _, _ := keymap.AvailableMaps.MapByName(name)
+	return km
+}
+
 // migrateKeys converts the keyboard shortcuts saved by earlier versions,
 // which saved all of them ([SettingsData.OldKeys]), to the changes from the
 // defaults: a key with any default function of its chord, for any key map,
@@ -248,8 +258,8 @@ func (se *SettingsData) syncKeys() {
 // of the commands then known ([SettingsData.KeysKnown]) that are not there
 // were removed.
 func (se *SettingsData) migrateKeys() {
-	km, _, ok := keymap.AvailableMaps.MapByName(se.KeysMap)
-	if !ok {
+	km := availableMap(se.KeysMap)
+	if km == nil {
 		km = keymap.ActiveMap
 		se.KeysMap = keymap.ActiveMapName
 	}

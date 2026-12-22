@@ -68,6 +68,13 @@ func TestKeysMapChange(t *testing.T) {
 	assert.True(t, startsKeySequence("Control+X"))
 }
 
+// TestAvailableMap tests that an empty key map name, as before it is first
+// set, is not looked up, which logs an error.
+func TestAvailableMap(t *testing.T) {
+	assert.Nil(t, availableMap(""))
+	assert.NotNil(t, availableMap("MacEmacs"))
+}
+
 // saveKeySettings saves the key map and the key settings, restoring them
 // at the end of the test, and resets the key settings.
 func saveKeySettings(t *testing.T) {
