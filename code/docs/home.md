@@ -98,7 +98,7 @@ For Markdown and TeX, Code uses its own built-in parser instead of a language se
 
 ## Build, run, and debug
 
-These are in the **Tools** menu; **Build** and **Run** also have buttons in the toolbar (a wrench and a triangle).
+These are in the **Tools** menu; **Build** and **Run** also have buttons in the toolbar.
 
 * **Build** runs the **BuildCommand** of the project settings; by default `go build -v` for Go, `latexmk -pdf` for TeX, and otherwise `make`.
 * **Run** runs the **RunCommand**; by default `core run` for Go, and otherwise the **RunExec** executable, which you can choose from the context menu of a file in the file tree.

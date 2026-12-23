@@ -70,13 +70,13 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 
 	tree.Add(p, func(w *core.Separator) {})
 
-	// these are also in the Tools menu, with their names
+	// these are also in the Tools menu
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.RunBuild).SetText("").SetIcon(icons.Build).
+		w.SetFunc(cv.RunBuild).SetText("Build").SetIcon(icons.Build).
 			SetShortcut(KeyBuildProject.Chord())
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Run).SetText("").SetIcon(icons.PlayArrow).
+		w.SetFunc(cv.Run).SetText("Run").SetIcon(icons.PlayArrow).
 			SetShortcut(KeyRunProject.Chord())
 	})
 }
