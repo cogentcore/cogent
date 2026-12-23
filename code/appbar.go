@@ -5,50 +5,56 @@
 package code
 
 import (
+	"html"
 	"image"
+	"strings"
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/keymap"
+	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/units"
+	"cogentcore.org/core/text/rich"
 	"cogentcore.org/core/tree"
 )
 
+// MakeToolbar makes the toolbar: the name of the project, the menus, which
+// have all of the actions, and buttons with only icons for those that are
+// most used with the mouse.
 func (cv *Code) MakeToolbar(p *tree.Plan) {
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.UpdateFiles).SetText("").SetIcon(icons.Refresh).SetShortcut("Command+U")
-	})
-
-	tree.Add(p, func(w *core.Separator) {})
-
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Open recent").SetMenu(func(m *core.Scene, pos image.Point) {
-			for _, rp := range RecentPaths {
-				core.NewButton(m).SetText(rp).OnClick(func(e events.Event) {
-					cv.OpenRecent(core.Filename(rp))
-				})
+	tree.AddAt(p, "project-name", func(w *core.Text) {
+		cv.projectName = w
+		w.SetType(core.TextTitleMedium)
+		w.Styler(func(s *styles.Style) {
+			s.SetTextWrap(false)
+			s.Font.Weight = rich.Bold
+			s.Text.Ellipsis = true
+			s.Max.X.Em(16) // leaves room for the menus
+			s.Margin.SetRight(units.Dp(8))
+			if cv.IsEmpty() {
+				s.Display = styles.DisplayNone
 			}
-			core.NewSeparator(m)
-			core.NewButton(m).SetText("Clear recent paths").OnClick(func(e events.Event) {
-				RecentPaths = nil
-			})
-			core.NewButton(m).SetText("Edit recent paths").OnClick(func(e events.Event) {
-				cv.EditRecentPaths()
-			})
+		})
+		w.Updater(func() {
+			w.SetText(html.EscapeString(cv.Name))
+			w.SetTooltip(string(cv.ProjectRoot))
 		})
 	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.OpenPath).
-			SetText("Open").SetIcon(icons.Open).SetKey(keymap.Open)
-		cv.ConfigActiveFilename(w)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.SaveActiveView).SetText("Save").
-			SetIcon(icons.Save).SetKey(keymap.Save)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.SaveAll).SetIcon(icons.Save)
+
+	menu := func(name string, fun func(m *core.Scene)) {
+		tree.AddAt(p, strings.ToLower(name)+"-menu", func(w *core.Button) {
+			w.SetText(name).SetMenu(func(m *core.Scene, pos image.Point) { fun(m) })
+		})
+	}
+	menu("File", cv.fileMenu)
+	menu("Edit", cv.editMenu)
+	menu("View", cv.viewMenu)
+	menu("Tools", cv.toolsMenu)
+	tree.AddAt(p, "command-menu", func(w *core.Button) {
+		w.SetText("Command").SetShortcut(KeyExecCmd.Chord())
+		w.SetMenu(func(m *core.Scene, pos image.Point) { cv.commandsMenu(m) })
 	})
 
 	tree.Add(p, func(w *core.Separator) {})
@@ -64,193 +70,190 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 
 	tree.Add(p, func(w *core.Separator) {})
 
-	// todo: this does not work to apply project defaults!
+	// these are also in the Tools menu, with their names
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Find).SetIcon(icons.FindReplace)
-		cv.ConfigFindButton(w)
-	})
-
-	tree.Add(p, func(w *core.Separator) {})
-
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Symbols).SetIcon(icons.List)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Spell).SetIcon(icons.Spellcheck)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.ShowProblems).SetIcon(icons.BugReport).SetText("Problems")
-		w.OnFirst(events.Click, func(e events.Event) {
-			w.Args[0].SetValue(cv.Settings.ProblemsLoc) // prompt with the saved scope
-		})
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Lookup).SetIcon(icons.Bolt).SetKey(keymap.Complete)
-	})
-
-	tree.Add(p, func(w *core.Separator) {})
-
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.RunBuild).SetText("Build").SetIcon(icons.Build).
+		w.SetFunc(cv.RunBuild).SetText("").SetIcon(icons.Build).
 			SetShortcut(KeyBuildProject.Chord())
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Run).SetIcon(icons.PlayArrow).
+		w.SetFunc(cv.Run).SetText("").SetIcon(icons.PlayArrow).
 			SetShortcut(KeyRunProject.Chord())
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Debug).SetIcon(icons.Debug)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.DebugTest).SetIcon(icons.Debug)
-		w.Args[0].SetValue(cv.Settings.Debug.TestName)
-	})
-
-	tree.Add(p, func(w *core.Separator) {})
-
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Commit).SetIcon(icons.Star)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.VCSLog).SetText("VCS log").SetIcon(icons.List)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.EditProjectSettings).SetText("Settings").SetIcon(icons.Edit)
-	})
-
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Command").SetShortcut(KeyExecCmd.Chord())
-		w.SetMenu(func(m *core.Scene, pos image.Point) { cv.commandsMenu(m) })
-	})
-
-	tree.Add(p, func(w *core.Separator) {})
-
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Splits").SetMenu(func(m *core.Scene, pos image.Point) {
-			cur := ""
-			if sv := cv.Splits(); sv != nil {
-				cur = sv.LayoutName()
-			}
-			for _, l := range allSplits() {
-				sn := SplitName(l.Name)
-				core.NewButton(m).SetText(l.Name).SetSelected(l.Name == cur).OnClick(func(e events.Event) {
-					cv.SplitsSetView(sn)
-				})
-			}
-			core.NewSeparator(m)
-			core.NewFuncButton(m).SetFunc(cv.SplitsSaveAs).SetText("Save as").SetIcon(icons.SaveAs)
-			core.NewFuncButton(m).SetFunc(cv.SplitsDelete).SetText("Delete").SetIcon(icons.Delete)
-		})
 	})
 }
 
+// OverflowMenu adds the help to the overflow menu of the toolbar, which
+// otherwise has only the standard items of all apps, and the items of the
+// toolbar that do not fit.
 func (cv *Code) OverflowMenu(m *core.Scene, pos image.Point) {
-	core.NewButton(m).SetText("File").SetMenu(func(m *core.Scene, pos image.Point) {
-		np := core.NewFuncButton(m).SetFunc(cv.NewProject)
-		np.SetIcon(icons.NewWindow).SetKey(keymap.New)
-		np.Args[0].SetTag(`filepicker:"folder"`) // the folder in which to make the project
-		core.NewFuncButton(m).SetFunc(cv.NewFile).SetText("New file").SetIcon(icons.NewWindow)
+	core.NewFuncButton(m).SetFunc(cv.HelpWiki).SetText("Help").SetIcon(icons.Help)
+}
 
-		core.NewSeparator(m)
+// fileMenu adds the items of the File menu: files, projects, and the
+// settings of the project.
+func (cv *Code) fileMenu(m *core.Scene) {
+	core.NewButton(m).SetText("Open recent").SetIcon(icons.History).SetMenu(cv.recentMenu)
+	cv.ConfigActiveFilename(core.NewFuncButton(m).SetFunc(cv.OpenPath)).
+		SetText("Open").SetIcon(icons.Open).SetKey(keymap.Open)
+	core.NewFuncButton(m).SetFunc(cv.OpenProject).SetIcon(icons.Open)
+	core.NewFuncButton(m).SetFunc(cv.NewFile).SetText("New file").SetIcon(icons.NewWindow)
+	np := core.NewFuncButton(m).SetFunc(cv.NewProject)
+	np.SetIcon(icons.NewWindow).SetKey(keymap.New)
+	np.Args[0].SetTag(`filepicker:"folder"`) // the folder in which to make the project
 
-		core.NewFuncButton(m).SetFunc(cv.OpenProject).SetIcon(icons.Open)
+	core.NewSeparator(m)
 
-		core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(cv.SaveActiveView).SetText("Save").
+		SetIcon(icons.Save).SetKey(keymap.Save)
+	cv.ConfigActiveFilename(core.NewFuncButton(m).SetFunc(cv.SaveActiveViewAs)).
+		SetText("Save as").SetIcon(icons.SaveAs).SetKey(keymap.SaveAs)
+	core.NewFuncButton(m).SetFunc(cv.SaveAll).SetIcon(icons.Save)
+	core.NewFuncButton(m).SetFunc(cv.RevertActiveView).SetText("Revert file").
+		SetIcon(icons.Undo)
+	core.NewFuncButton(m).SetFunc(cv.CloseActiveView).SetText("Close file").SetIcon(icons.Close).
+		SetShortcut(KeyBufClose.Chord())
 
-		core.NewFuncButton(m).SetFunc(cv.SaveProject).SetIcon(icons.Save)
+	core.NewSeparator(m)
 
-		cv.ConfigActiveFilename(core.NewFuncButton(m).SetFunc(cv.SaveProjectAs)).SetIcon(icons.SaveAs)
+	core.NewFuncButton(m).SetFunc(cv.SaveProject).SetIcon(icons.Save)
+	cv.ConfigActiveFilename(core.NewFuncButton(m).SetFunc(cv.SaveProjectAs)).SetIcon(icons.SaveAs)
+	core.NewFuncButton(m).SetFunc(cv.EditProjectSettings).SetText("Project settings").SetIcon(icons.Settings)
+}
 
-		core.NewSeparator(m)
-
-		core.NewFuncButton(m).SetFunc(cv.RevertActiveView).SetText("Revert file").
-			SetIcon(icons.Undo)
-
-		cv.ConfigActiveFilename(core.NewFuncButton(m).SetFunc(cv.SaveActiveViewAs)).
-			SetText("Save File As").SetIcon(icons.SaveAs).SetKey(keymap.SaveAs)
-
+// recentMenu adds the [RecentPaths] to the given menu.
+func (cv *Code) recentMenu(m *core.Scene, pos image.Point) {
+	for _, rp := range RecentPaths {
+		core.NewButton(m).SetText(rp).OnClick(func(e events.Event) {
+			cv.OpenRecent(core.Filename(rp))
+		})
+	}
+	core.NewSeparator(m)
+	core.NewButton(m).SetText("Clear recent paths").OnClick(func(e events.Event) {
+		RecentPaths = nil
 	})
-
-	core.NewButton(m).SetText("Edit").SetMenu(func(m *core.Scene, pos image.Point) {
-		core.NewButton(m).SetText("Paste history").SetIcon(icons.Paste).
-			SetKey(keymap.PasteHist)
-
-		core.NewFuncButton(m).SetFunc(cv.RegisterPaste).SetIcon(icons.Paste).
-			SetShortcut(KeyRegPaste.Chord())
-		core.NewFuncButton(m).SetFunc(cv.RegisterCopy).SetIcon(icons.Copy).
-			SetShortcut(KeyRegCopy.Chord())
-
-		core.NewSeparator(m)
-
-		core.NewFuncButton(m).SetFunc(cv.CopyRect).SetIcon(icons.Copy).
-			SetShortcut(KeyRectCopy.Chord())
-		core.NewFuncButton(m).SetFunc(cv.CutRect).SetIcon(icons.Cut).
-			SetShortcut(KeyRectCut.Chord())
-		core.NewFuncButton(m).SetFunc(cv.PasteRect).SetIcon(icons.Paste).
-			SetShortcut(KeyRectPaste.Chord())
-
-		core.NewSeparator(m)
-
-		core.NewButton(m).SetText("Undo").SetIcon(icons.Undo).SetKey(keymap.Undo)
-		core.NewButton(m).SetText("Redo").SetIcon(icons.Redo).SetKey(keymap.Redo)
-
-		core.NewSeparator(m)
-
-		core.NewFuncButton(m).SetFunc(cv.ReplaceInActive).SetText("Replace in file").
-			SetIcon(icons.FindReplace)
-
-		core.NewButton(m).SetText("Lookup symbol").SetIcon(icons.Search).SetKey(keymap.Lookup)
-		core.NewButton(m).SetText("Jump to line").SetIcon(icons.GoToLine).SetKey(keymap.Jump)
-
-		core.NewSeparator(m)
-
-		core.NewFuncButton(m).SetFunc(cv.CommentOut).SetText("Comment region").
-			SetIcon(icons.Comment).SetShortcut(KeyCommentOut.Chord())
-		core.NewFuncButton(m).SetFunc(cv.Indent).SetIcon(icons.FormatIndentIncrease).
-			SetShortcut(KeyIndent.Chord())
-		core.NewFuncButton(m).SetFunc(cv.ReCase).SetIcon(icons.MatchCase)
-		core.NewFuncButton(m).SetFunc(cv.JoinParaLines).SetIcon(icons.Join)
-		core.NewFuncButton(m).SetFunc(cv.TabsToSpaces).SetIcon(icons.TabMove)
-		core.NewFuncButton(m).SetFunc(cv.SpacesToTabs).SetIcon(icons.TabMove)
+	core.NewButton(m).SetText("Edit recent paths").OnClick(func(e events.Event) {
+		cv.EditRecentPaths()
 	})
+}
 
-	core.NewButton(m).SetText("View").SetMenu(func(m *core.Scene, pos image.Point) {
-		core.NewFuncButton(m).SetFunc(cv.FocusPrevPanel).SetText("Focus prev").SetIcon(icons.KeyboardArrowLeft).
-			SetShortcut(KeyPrevPanel.Chord())
-		core.NewFuncButton(m).SetFunc(cv.FocusNextPanel).SetText("Focus next").SetIcon(icons.KeyboardArrowRight).
-			SetShortcut(KeyNextPanel.Chord())
-		core.NewFuncButton(m).SetFunc(cv.CloneActiveView).SetText("Clone active").SetIcon(icons.Copy).
-			SetShortcut(KeyBufClone.Chord())
+// editMenu adds the items of the Edit menu, for editing the text and
+// finding things in it.
+func (cv *Code) editMenu(m *core.Scene) {
+	core.NewButton(m).SetText("Undo").SetIcon(icons.Undo).SetKey(keymap.Undo)
+	core.NewButton(m).SetText("Redo").SetIcon(icons.Redo).SetKey(keymap.Redo)
 
-		core.NewSeparator(m)
+	core.NewSeparator(m)
 
-		core.NewFuncButton(m).SetFunc(cv.CloseActiveView).SetText("Close file").SetIcon(icons.Close).
-			SetShortcut(KeyBufClose.Chord())
-		core.NewFuncButton(m).SetFunc(cv.OpenConsoleTab).SetText("Open console").SetIcon(icons.Terminal)
+	// todo: this does not work to apply project defaults!
+	cv.ConfigFindButton(core.NewFuncButton(m).SetFunc(cv.Find)).SetIcon(icons.FindReplace).SetKey(keymap.Find)
+	core.NewFuncButton(m).SetFunc(cv.ReplaceInActive).SetText("Replace in file").
+		SetIcon(icons.FindReplace).SetKey(keymap.Replace)
+	core.NewButton(m).SetText("Jump to line").SetIcon(icons.GoToLine).SetKey(keymap.Jump)
 
-		core.NewSeparator(m)
+	core.NewSeparator(m)
 
-		core.NewFuncButton(m).SetFunc(cv.OpenTerminal).SetText("Open terminal").SetIcon(icons.Terminal)
-		core.NewFuncButton(m).SetFunc(cv.NewTerminal).SetText("New terminal").SetIcon(icons.Add)
-		core.NewFuncButton(m).SetFunc(cv.TerminalCdToFile).SetText("Terminal cd to file").SetIcon(icons.Folder)
-		core.NewFuncButton(m).SetFunc(cv.TerminalCdToProject).SetText("Terminal cd to project").SetIcon(icons.FolderOpen)
-		core.NewFuncButton(m).SetFunc(cv.PrevTab).SetText("Previous tab").SetIcon(icons.ArrowBack)
-		core.NewFuncButton(m).SetFunc(cv.NextTab).SetText("Next tab").SetIcon(icons.ArrowForward)
+	core.NewButton(m).SetText("Paste history").SetIcon(icons.Paste).
+		SetKey(keymap.PasteHist)
+	core.NewFuncButton(m).SetFunc(cv.RegisterPaste).SetIcon(icons.Paste).
+		SetShortcut(KeyRegPaste.Chord())
+	core.NewFuncButton(m).SetFunc(cv.RegisterCopy).SetIcon(icons.Copy).
+		SetShortcut(KeyRegCopy.Chord())
+	core.NewFuncButton(m).SetFunc(cv.CopyRect).SetIcon(icons.Copy).
+		SetShortcut(KeyRectCopy.Chord())
+	core.NewFuncButton(m).SetFunc(cv.CutRect).SetIcon(icons.Cut).
+		SetShortcut(KeyRectCut.Chord())
+	core.NewFuncButton(m).SetFunc(cv.PasteRect).SetIcon(icons.Paste).
+		SetShortcut(KeyRectPaste.Chord())
+
+	core.NewSeparator(m)
+
+	core.NewFuncButton(m).SetFunc(cv.CommentOut).SetText("Comment region").
+		SetIcon(icons.Comment).SetShortcut(KeyCommentOut.Chord())
+	core.NewFuncButton(m).SetFunc(cv.Indent).SetIcon(icons.FormatIndentIncrease).
+		SetShortcut(KeyIndent.Chord())
+	core.NewFuncButton(m).SetFunc(cv.ReCase).SetIcon(icons.MatchCase)
+	core.NewFuncButton(m).SetFunc(cv.JoinParaLines).SetIcon(icons.Join)
+	core.NewFuncButton(m).SetFunc(cv.TabsToSpaces).SetIcon(icons.TabMove)
+	core.NewFuncButton(m).SetFunc(cv.SpacesToTabs).SetIcon(icons.TabMove)
+}
+
+// viewMenu adds the items of the View menu, for what is shown where in
+// the window: its splits, panels, tabs, and terminals.
+func (cv *Code) viewMenu(m *core.Scene) {
+	core.NewButton(m).SetText("Splits").SetIcon(icons.ViewColumn).SetMenu(cv.splitsMenu)
+	core.NewFuncButton(m).SetFunc(cv.FocusPrevPanel).SetText("Focus prev").SetIcon(icons.KeyboardArrowLeft).
+		SetShortcut(KeyPrevPanel.Chord())
+	core.NewFuncButton(m).SetFunc(cv.FocusNextPanel).SetText("Focus next").SetIcon(icons.KeyboardArrowRight).
+		SetShortcut(KeyNextPanel.Chord())
+	core.NewFuncButton(m).SetFunc(cv.CloneActiveView).SetText("Clone active").SetIcon(icons.Copy).
+		SetShortcut(KeyBufClone.Chord())
+	core.NewFuncButton(m).SetFunc(cv.PrevTab).SetText("Previous tab").SetIcon(icons.ArrowBack)
+	core.NewFuncButton(m).SetFunc(cv.NextTab).SetText("Next tab").SetIcon(icons.ArrowForward)
+
+	core.NewSeparator(m)
+
+	core.NewFuncButton(m).SetFunc(cv.UpdateFiles).SetIcon(icons.Refresh).SetShortcut("Command+U")
+
+	core.NewSeparator(m)
+
+	core.NewFuncButton(m).SetFunc(cv.OpenConsoleTab).SetText("Open console").SetIcon(icons.Terminal)
+	core.NewFuncButton(m).SetFunc(cv.OpenTerminal).SetText("Open terminal").SetIcon(icons.Terminal)
+	core.NewFuncButton(m).SetFunc(cv.NewTerminal).SetText("New terminal").SetIcon(icons.Add)
+	core.NewFuncButton(m).SetFunc(cv.TerminalCdToFile).SetText("Terminal cd to file").SetIcon(icons.Folder)
+	core.NewFuncButton(m).SetFunc(cv.TerminalCdToProject).SetText("Terminal cd to project").SetIcon(icons.FolderOpen)
+}
+
+// splitsMenu adds the named layouts of the splits to the given menu.
+func (cv *Code) splitsMenu(m *core.Scene, pos image.Point) {
+	cur := ""
+	if sv := cv.Splits(); sv != nil {
+		cur = sv.LayoutName()
+	}
+	for _, l := range allSplits() {
+		sn := SplitName(l.Name)
+		core.NewButton(m).SetText(l.Name).SetSelected(l.Name == cur).OnClick(func(e events.Event) {
+			cv.SplitsSetView(sn)
+		})
+	}
+	core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(cv.SplitsSaveAs).SetText("Save as").SetIcon(icons.SaveAs)
+	core.NewFuncButton(m).SetFunc(cv.SplitsDelete).SetText("Delete").SetIcon(icons.Delete)
+}
+
+// toolsMenu adds the items of the Tools menu: language features, building,
+// running, and debugging, and version control.
+func (cv *Code) toolsMenu(m *core.Scene) {
+	core.NewFuncButton(m).SetFunc(cv.Lookup).SetIcon(icons.Bolt).SetKey(keymap.Complete)
+	core.NewButton(m).SetText("Lookup symbol").SetIcon(icons.Search).SetKey(keymap.Lookup)
+	core.NewFuncButton(m).SetFunc(cv.Symbols).SetIcon(icons.List)
+	pb := core.NewFuncButton(m).SetFunc(cv.ShowProblems)
+	pb.SetText("Problems").SetIcon(icons.BugReport).SetShortcut(KeyProblems.Chord())
+	pb.OnFirst(events.Click, func(e events.Event) {
+		pb.Args[0].SetValue(cv.Settings.ProblemsLoc) // prompt with the saved scope
 	})
+	core.NewFuncButton(m).SetFunc(cv.Spell).SetIcon(icons.Spellcheck)
 
-	core.NewButton(m).SetText("Command").SetMenu(func(m *core.Scene, pos image.Point) {
-		core.NewFuncButton(m).SetFunc(cv.DebugAttach).SetText("Debug attach").SetIcon(icons.Debug)
-		core.NewFuncButton(m).SetFunc(cv.VCSUpdateAll).SetText("VCS update all").SetIcon(icons.Update)
+	core.NewSeparator(m)
 
-		core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(cv.RunBuild).SetText("Build").SetIcon(icons.Build).
+		SetShortcut(KeyBuildProject.Chord())
+	core.NewFuncButton(m).SetFunc(cv.Run).SetIcon(icons.PlayArrow).
+		SetShortcut(KeyRunProject.Chord())
+	core.NewFuncButton(m).SetFunc(cv.Debug).SetIcon(icons.Debug)
+	dt := core.NewFuncButton(m).SetFunc(cv.DebugTest)
+	dt.SetIcon(icons.Debug)
+	dt.Args[0].SetValue(cv.Settings.Debug.TestName)
+	core.NewFuncButton(m).SetFunc(cv.DebugAttach).SetText("Debug attach").SetIcon(icons.Debug)
 
-		core.NewFuncButton(m).SetFunc(cv.CountWords).SetText("Count words all").SetIcon(icons.Counter5)
-		core.NewFuncButton(m).SetFunc(cv.CountWordsRegion).SetText("Count words region").SetIcon(icons.Counter3)
+	core.NewSeparator(m)
 
-		core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(cv.Commit).SetIcon(icons.Star)
+	core.NewFuncButton(m).SetFunc(cv.VCSLog).SetText("VCS log").SetIcon(icons.List)
+	core.NewFuncButton(m).SetFunc(cv.VCSUpdateAll).SetText("VCS update all").SetIcon(icons.Update)
 
-		core.NewFuncButton(m).SetFunc(cv.HelpWiki).SetText("Help").SetIcon(icons.Help)
-	})
+	core.NewSeparator(m)
+
+	core.NewFuncButton(m).SetFunc(cv.CountWords).SetText("Count words all").SetIcon(icons.Counter5)
+	core.NewFuncButton(m).SetFunc(cv.CountWordsRegion).SetText("Count words region").SetIcon(icons.Counter3)
 }
 
 func (cv *Code) MenuSearch(items *[]core.ChooserItem) {

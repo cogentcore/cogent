@@ -32,19 +32,19 @@ We plan to incorporate [gopls](https://github.com/golang/tools/tree/master/gopls
 
 ## General
 
-The toolbar has lots of buttons to accomplish many tasks.  Depending on how wide your window is, these buttons can migrate to the `overflow menu` (three vertical dots) at the end of the toolbar.  In addition, some less-frequent functions are always found in that overflow menu, so you can look through there as well.
+The toolbar starts with the name of the project, and then the `File`, `Edit`, `View`, `Tools`, and `Command` menus, which have everything that Code can do, followed by buttons to go back and forward through your cursor history, and to `Build` and `Run`.  Depending on how wide your window is, some of these can migrate to the `overflow menu` (three vertical dots) at the end of the toolbar, which also has the standard items of all Cogent Core apps.
 
 Cogent Code is based on the notion of a "project",  which is just a directory containing files.
 
-* Use `Open` in toolbar to open an existing directory (e.g., a github project repository, etc).
+* Use `File/Open` to open an existing directory (e.g., a github project repository, etc).
 
-* Or `File/New Project`  in the `:` overflow menu to create a new directory for a new project.
+* Or `File/New project` to create a new directory for a new project.
 
-The project has its own specific `Settings` which can be accessed from the toolbar button of that name.  The permanent overflow menu `Settings` option is for the overall Cogent Core global settings, which include some important options for Code as well.  The project-specific Settings are saved in a `.code` file at the top level of your project, and are auto-saved whenever you edit the project settings, and whenever you click `Save All`.
+The project has its own specific settings, in `File/Project settings`.  The `Settings` option of the overflow menu is for the overall Cogent Core global settings, which include some important options for Code as well.  The project-specific Settings are saved in a `.code` file at the top level of your project, and are auto-saved whenever you edit the project settings, and whenever you do `File/Save all`.
 
 A major design goal for Cogent Code is to replicate the `emacs`-like ability to use relatively-easy-to-remember keyboard sequences to do just about everything, without ever touching the mouse. 
 
-The `Splits` menu can be used to to configure the size and layout of the different panels used in Code, which are as follows:
+The `View/Splits` menu can be used to configure the size and layout of the different panels used in Code, which are as follows:
 
 * __File Browser__ (on the left) -- click on files here to edit / run / view etc.  Use the Context Menu (hint: *always check the context menu!* -- i.e., right-mouse-click or whatever it is on your Mac) to run commands, or delete, rename, etc files (multiple files can be operated on at once).  You can also use drag-and-drop to move files into other subdirectories etc.
 
@@ -164,7 +164,7 @@ The debugger (currently only supported for Go) runs through a Debug Tab, which p
 
 * `Debug Test` operates on the file in the active editor view, to determine the directory to debug tests in.
 
-* `Debug Attach` in the Command menu allows you to attach to a running process.
+* `Debug attach` in the Tools menu allows you to attach to a running process.
 
 In general, everything works through double-clicking.  If you want to move to a different frame in the Stack, double click on it.  If you want detail on a specific variable, double-click on it, etc..
 
