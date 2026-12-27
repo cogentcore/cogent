@@ -24,6 +24,7 @@ import (
 	"cogentcore.org/core/base/datasize"
 	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/colors"
+	"cogentcore.org/core/colors/matcolor"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/htmlcore"
@@ -58,10 +59,12 @@ type readMessageParsed struct {
 }
 
 // shownMessage is a message as shown, with its file, which is another
-// once its attachments are removed, when it is shown again.
+// once its attachments are removed, when it is shown again, and whether it
+// is in the colors of the dark theme (see [htmlcore.Context.SetDarkMode]).
 type shownMessage struct {
 	message  *CacheMessage
 	filename string
+	dark     bool
 }
 
 // Attachment represents an email attachment when reading a message.
@@ -115,7 +118,7 @@ func (dmf *DisplayMessageFrame) Init() {
 				inApp(dmf, func() { theApp.downloadNow(theApp.accountOf(dmf.Message), dmf.Message) })
 				return
 			}
-			if (shownMessage{dmf.Message, dmf.Message.Filename}) != w.Property("readMessage") {
+			if (shownMessage{dmf.Message, dmf.Message.Filename, matcolor.SchemeIsDark}) != w.Property("readMessage") {
 				core.ErrorSnackbar(w, dmf.displayMessageContents(w), "Error reading message")
 				header.Update() // with the attachments, which are now parsed
 			}
@@ -162,10 +165,12 @@ var messageImages = htmlcore.NewImageCache(200 << 20)
 // of the given message, with a bar on the left of quoted text, in which a
 // mailto: link opens a reply to the message to its addresses. Its images
 // are gotten in the background, after it is shown, as there can be many.
+// With the dark theme, the colors of the message are adapted to it, with
+// those set here, which are thus always those of the light one.
 func messageContext(cm *CacheMessage) *htmlcore.Context {
-	bar := colors.AsHex(colors.ToUniform(colors.Scheme.Primary.Base))
-	text := colors.AsHex(colors.ToUniform(colors.Scheme.OnSurfaceVariant))
-	return htmlcore.NewContext().SetDelayedImageLoad(true).SetImageCache(messageImages).SetStyle(fmt.Sprintf(
+	bar := colors.AsHex(colors.ToUniform(colors.Schemes.Light.Primary.Base))
+	text := colors.AsHex(colors.ToUniform(colors.Schemes.Light.OnSurfaceVariant))
+	return htmlcore.NewContext().SetDelayedImageLoad(true).SetImageCache(messageImages).SetDarkMode(matcolor.SchemeIsDark).SetStyle(fmt.Sprintf(
 		"blockquote { margin: 0.5em 0 0.5em 0.25em; padding-left: 0.75em; border-left: 3px solid %s; color: %s; }", bar, text)).
 		SetOpenURL(func(u string, e events.Event) {
 			if isMailto(u) { // also from a window of messages
@@ -479,7 +484,7 @@ func msgIDList(v string) []string {
 // displayMessageContents updates the given frame to display the contents of
 // the current message, if it does not already.
 func (dmf *DisplayMessageFrame) displayMessageContents(w *core.Frame) error {
-	w.SetProperty("readMessage", shownMessage{dmf.Message, dmf.Message.Filename})
+	w.SetProperty("readMessage", shownMessage{dmf.Message, dmf.Message.Filename, matcolor.SchemeIsDark})
 	w.DeleteChildren()
 	htmls, images, shown, err := parseMessage(dmf.Message)
 	if err != nil {
