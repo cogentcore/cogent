@@ -63,8 +63,9 @@ func (a *App) setStarred(email string, msgs []*CacheMessage, star bool) {
 
 // setFlagOn sets whether the given messages of the given account have the
 // given flag, as \Seen or \Flagged: right away in the app, so that it shows
-// as soon as they are clicked on, and then on the server, where a failure
-// is shown, and the next sync gets their flags again.
+// as soon as they are clicked on, and then on the server. If that fails, an
+// error is shown and their flags are put back: a sync would not do so, as
+// it only gets the messages that changed on the server.
 func (a *App) setFlagOn(email string, msgs []*CacheMessage, flag imap.Flag, on bool) {
 	var change []*CacheMessage
 	for _, cm := range msgs {
@@ -81,7 +82,7 @@ func (a *App) setFlagOn(email string, msgs []*CacheMessage, flag imap.Flag, on b
 	if on {
 		op = imap.StoreFlagsAdd
 	}
-	a.actionOn(email, change, func(c *imapclient.Client, cm *CacheMessage) error {
+	a.actionOn(email, change, &serverAction{what: flagAction(flag, on), kind: string(flag), retry: true, do: func(c *imapclient.Client, cm *CacheMessage) error {
 		for _, label := range cm.Labels {
 			if label.UID == 0 { // a Gmail label, whose message has the flags in its mailbox
 				continue
@@ -96,7 +97,26 @@ func (a *App) setFlagOn(email string, msgs []*CacheMessage, flag imap.Flag, on b
 			}
 		}
 		return nil
+	},
+		// again, as a sync may have gotten the old ones while trying
+		succeeded: func(cm *CacheMessage) { setFlag(cm, flag, on) },
+		failed:    func(cm *CacheMessage) { setFlag(cm, flag, !on) },
 	})
+}
+
+// flagAction returns the [serverAction.what] of [App.setFlagOn].
+func flagAction(flag imap.Flag, on bool) string {
+	switch {
+	case flag == imap.FlagSeen && on:
+		return "mark %s as read"
+	case flag == imap.FlagSeen:
+		return "mark %s as unread"
+	case flag == imap.FlagFlagged && on:
+		return "star %s"
+	case flag == imap.FlagFlagged:
+		return "unstar %s"
+	}
+	return "change the " + string(flag) + " flag of %s"
 }
 
 // setFlag sets whether the given message has the given flag.

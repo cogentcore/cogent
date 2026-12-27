@@ -400,6 +400,9 @@ func (sess *gmailSession) Login(username, password string) error {
 }
 
 func (sess *gmailSession) Select(name string, options *imap.SelectOptions) (*imap.SelectData, error) {
+	if err := sess.s.failure("SELECT"); err != nil {
+		return nil, err
+	}
 	u := sess.u
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -736,6 +739,9 @@ func (sess *gmailSession) fetchEntry(w *imapserver.FetchResponseWriter, e *gmail
 }
 
 func (sess *gmailSession) Store(w *imapserver.FetchWriter, numSet imap.NumSet, flags *imap.StoreFlags, options *imap.StoreOptions) error {
+	if err := sess.s.failure("STORE"); err != nil {
+		return err
+	}
 	u := sess.u
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -776,6 +782,9 @@ func (sess *gmailSession) Store(w *imapserver.FetchWriter, numSet imap.NumSet, f
 }
 
 func (sess *gmailSession) StoreGmailLabels(w *imapserver.FetchWriter, numSet imap.NumSet, store *imap.StoreGmailLabels) error {
+	if err := sess.s.failure("STORE"); err != nil {
+		return err
+	}
 	u := sess.u
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -851,6 +860,9 @@ func (sess *gmailSession) Copy(numSet imap.NumSet, dest string) (*imap.CopyData,
 }
 
 func (sess *gmailSession) Move(w *imapserver.MoveWriter, numSet imap.NumSet, dest string) error {
+	if err := sess.s.failure("MOVE"); err != nil {
+		return err
+	}
 	u := sess.u
 	u.mu.Lock()
 	defer u.mu.Unlock()

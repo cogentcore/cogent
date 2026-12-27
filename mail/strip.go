@@ -75,9 +75,10 @@ func (a *App) RemoveAttachments() { //types:add
 			// each in its account, as of the selected messages of all of
 			// the inboxes
 			a.byAccount(msgs, func(email string, msgs []*CacheMessage, then ...func()) {
-				a.actionOn(email, msgs, func(c *imapclient.Client, cm *CacheMessage) error {
+				// (not tried again, as it adds the new version first)
+				a.actionOn(email, msgs, &serverAction{what: "remove the attachments of %s", kind: "attachments", do: func(c *imapclient.Client, cm *CacheMessage) error {
 					return a.removeAttachments(c, email, cm)
-				}, then...)
+				}}, then...)
 			}, a.updateReading)
 		})
 	})

@@ -70,6 +70,38 @@ type Server struct {
 
 	mu       sync.Mutex
 	msgCount int
+	fail     map[string]int // see [Server.FailNext]
+}
+
+// FailNext makes the server refuse the next n of the given commands of the
+// Gmail-like accounts (SELECT, STORE, for flags and labels, or MOVE) with
+// the error that Gmail has now and then, without doing them.
+func (s *Server) FailNext(command string, n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail == nil {
+		s.fail = map[string]int{}
+	}
+	s.fail[command] = n
+}
+
+// FailsLeft returns how many of the given commands are still to be refused
+// (see [Server.FailNext]).
+func (s *Server) FailsLeft(command string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.fail[command]
+}
+
+// failure returns the error of the given command, if it is to be refused.
+func (s *Server) failure(command string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail[command] == 0 {
+		return nil
+	}
+	s.fail[command]--
+	return &imap.Error{Type: imap.StatusResponseTypeNo, Text: "System Error (Failure)"}
 }
 
 // New starts a new server with the given options. It has the standard
