@@ -54,7 +54,15 @@ func TestCommandKeepsEditorFocus(t *testing.T) {
 	waitCode(t, 5*time.Second, "the menu search", func() bool {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
-		return core.TopScene(b) != b.Scene
+		// (its search field gets the focus, and the keys, after it is shown)
+		if top := core.TopScene(b); top != b.Scene {
+			for cw := range top.AllWidgets() {
+				if tf, ok := cw.(*core.TextField); ok && tf.StateIs(states.Focused) {
+					return true
+				}
+			}
+		}
+		return false
 	})
 	typeText(src, "Command > Ls")
 	time.Sleep(300 * time.Millisecond) // (the completion of the menu search)

@@ -44,6 +44,7 @@ func (a *App) openMessageWindow(mr *messageRow) {
 	zoomKeys := func(e events.Event) { zoomMessages(e, b, &zoom) }
 	b.OnFirst(events.KeyChord, zoomKeys) // with the focus in it
 	b.OnKeyChord(zoomKeys)               // with the focus on it, as when it opens
+	addRawMenu(b.Scene, func() core.Widget { return b })
 	newest := msgs[0]
 	which := "this message"
 	if len(msgs) > 1 {

@@ -62,6 +62,10 @@ type persistentJar struct {
 	// saved, by domain, path, and name, to list them (see [ShowCookies]).
 	session map[string]savedCookie
 	timer   *time.Timer
+
+	// saveMu is held while the cookies are being saved, so that saves are
+	// one at a time. It is locked before mu.
+	saveMu sync.Mutex
 }
 
 // newPersistentJar returns a new [persistentJar], with the public suffix
@@ -223,6 +227,8 @@ func (pj *persistentJar) saveLater() {
 
 // save saves the persistent cookies that have not expired.
 func (pj *persistentJar) save() {
+	pj.saveMu.Lock()
+	defer pj.saveMu.Unlock()
 	pj.mu.Lock()
 	pj.timer = nil
 	now := time.Now()
@@ -240,11 +246,20 @@ func (pj *persistentJar) save() {
 		slog.Error("web: saving cookies", "err", err)
 		return
 	}
-	if err := jsonx.Save(list, file); err != nil {
+	if err := writeCookies(list, file); err != nil {
 		slog.Error("web: saving cookies", "err", err)
-		return
 	}
-	os.Chmod(file, 0600) // cookies can sign in to accounts
+}
+
+// writeCookies writes the given cookies to the given file, which only the
+// user can read from the start, as cookies can sign in to accounts.
+func writeCookies(list []savedCookie, file string) error {
+	b, err := jsonx.WriteBytes(list)
+	if err != nil {
+		return err
+	}
+	os.Chmod(file, 0600) // if it exists, its mode is otherwise kept
+	return os.WriteFile(file, b, 0600)
 }
 
 // ClearCookies removes all of the cookies of the pages, including those

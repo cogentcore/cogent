@@ -5,11 +5,13 @@
 package web
 
 import (
-	"cogentcore.org/core/core"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"cogentcore.org/core/colors"
+	"cogentcore.org/core/core"
 	"cogentcore.org/core/htmlcore/htmlengine"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,4 +54,27 @@ func TestSettingsUserAgent(t *testing.T) {
 	Settings.Apply()
 	assert.Equal(t, defaultUserAgent, Settings.UserAgent, "the default when it is cleared")
 	assert.Equal(t, defaultUserAgent, htmlengine.UserAgent)
+}
+
+// TestDarkPages tests that pages, and their scripts, are in dark colors with
+// DarkPages when the theme is dark, and not otherwise.
+func TestDarkPages(t *testing.T) {
+	// the first window applies the settings, with the theme of them
+	core.RenderImage(core.NewBody())
+	defer func() {
+		Settings.DarkPages = false
+		colors.SetScheme(false)
+	}()
+	for _, tt := range []struct{ setting, theme, dark bool }{{true, true, true}, {false, true, false}, {true, false, false}} {
+		Settings.DarkPages = tt.setting
+		colors.SetScheme(tt.theme)
+		b, pg := newScriptPage(t, map[string]string{"/": `<html><body><p>page</p></body></html>`})
+		core.RenderImage(b, func() { settle(pg) }, func() {
+			require.NotNil(t, pg.scripts)
+			v, err := pg.scripts.engine.RunString(`String(matchMedia("(prefers-color-scheme: dark)").matches)`)
+			require.NoError(t, err)
+			assert.Equal(t, fmt.Sprint(tt.dark), v, "%+v", tt)
+			assert.Equal(t, tt.dark, pg.scripts.context().DarkMode, "%+v", tt)
+		})
+	}
 }

@@ -42,70 +42,6 @@ func (a *App) readMessages() []*CacheMessage {
 	return append([]*CacheMessage{a.readMessage}, a.readMessage.replies...)
 }
 
-// action executes the given function for each of the messages being read
-// ([App.readMessages]) in a goroutine with proper locking. This should be
-// used for any user action that interacts with messages in IMAP. It also
-// automatically saves the cache after the action is completed. Any then
-// function is called after the app is updated, with the lock of the window.
-func (a *App) action(f func(c *imapclient.Client, cm *CacheMessage) error, then ...func()) {
-	a.byAccount(a.readMessages(), func(email string, msgs []*CacheMessage, then ...func()) {
-		a.actionOn(email, msgs, f, then...)
-	}, then...)
-}
-
-// actionOn is [App.action] for the given messages of the given account.
-func (a *App) actionOn(email string, msgs []*CacheMessage, f func(c *imapclient.Client, cm *CacheMessage) error, then ...func()) {
-	// Use a goroutine to prevent GUI freezing and a double mutex deadlock
-	// with a combination of the renderContext mutex and the imapMu.
-	done := func() { // with the lock of the window
-		for _, f := range then {
-			f()
-		}
-	}
-	msgs = slices.DeleteFunc(slices.Clone(msgs), (*CacheMessage).isLocal) // not on the server
-	if len(msgs) == 0 {
-		done()
-		return
-	}
-	notConnected := fmt.Errorf("%s is not connected: try again once it is", email)
-	mu := a.imapMu[email]
-	if mu == nil || a.imapClient[email] == nil {
-		core.ErrorSnackbar(a, notConnected, "Offline")
-		done()
-		return
-	}
-	go func() {
-		mu.Lock()
-		a.AsyncLock() // the clients are changed with the lock of the window
-		c := a.imapClient[email]
-		a.AsyncUnlock()
-		if c == nil { // dropped while waiting
-			mu.Unlock()
-			a.AsyncLock()
-			core.ErrorSnackbar(a, notConnected, "Offline")
-			done()
-			a.AsyncUnlock()
-			return
-		}
-		var err error
-		for _, cm := range msgs {
-			if err = f(c, cm); err != nil {
-				break
-			}
-		}
-		serr := a.saveMessages(email, msgs...)
-		mu.Unlock()
-		a.AsyncLock() // also for the snackbars
-		core.ErrorSnackbar(a, err, "Error performing action")
-		core.ErrorSnackbar(a, serr, "Error saving messages")
-		a.updateMail()
-		for _, f := range then {
-			f()
-		}
-		a.AsyncUnlock()
-	}()
-}
-
 // tableLabel is used for displaying labels in a table
 // for user selection.
 type tableLabel struct {
@@ -185,7 +121,7 @@ func (a *App) label(newLabels []string) {
 
 // setLabels changes the labels of each of the messages being read
 // to those that the given function returns for it. Any then function
-// is called after, as for [App.action].
+// is called after, as for [App.actionOn].
 func (a *App) setLabels(labelsFor func(cm *CacheMessage) []string, then ...func()) {
 	a.byAccount(a.readMessages(), func(email string, msgs []*CacheMessage, then ...func()) {
 		a.setLabelsOn(email, msgs, labelsFor, then...)
@@ -208,7 +144,13 @@ func (a *App) setLabelsOn(email string, msgs []*CacheMessage, labelsFor func(cm 
 	for _, f := range then {
 		f()
 	}
-	a.actionOn(email, msgs, func(c *imapclient.Client, cm *CacheMessage) error {
+	what := "file %s"
+	if trash := a.trash[email]; trash != "" && !slices.ContainsFunc(msgs, func(cm *CacheMessage) bool {
+		return !slices.Equal(targets[cm], []string{trash})
+	}) {
+		what = "delete %s"
+	}
+	a.actionOn(email, msgs, &serverAction{what: what, kind: "labels", retry: true, do: func(c *imapclient.Client, cm *CacheMessage) error {
 		newLabels := targets[cm]
 		if len(cm.Labels) == 0 {
 			return nil
@@ -216,11 +158,17 @@ func (a *App) setLabelsOn(email string, msgs []*CacheMessage, labelsFor func(cm 
 		if a.gmail[email] {
 			return a.setGmailLabels(c, email, cm, newLabels)
 		}
-		// resultantLabels are the labels we apply to cm.Labels after
-		// the process is over.
-		resultantLabels := slices.Clone(cm.Labels)
+		// The labels are saved to the cache after each step, with the lock
+		// of the window, as it shows them, so that trying again after an
+		// error does not do the steps that are done again, as copying it.
+		setLabels := func(labels []Label) {
+			a.AsyncLock()
+			cm.Labels = labels
+			a.AsyncUnlock()
+		}
+		oldLabels := slices.Clone(cm.Labels)
 		// We copy the message from its first label to all of the new labels.
-		src := cm.Labels[0]
+		src := oldLabels[0]
 		for _, newLabel := range newLabels {
 			if slices.ContainsFunc(cm.Labels, func(label Label) bool {
 				return label.Name == newLabel
@@ -234,11 +182,10 @@ func (a *App) setLabelsOn(email string, msgs []*CacheMessage, labelsFor func(cm 
 			if err != nil {
 				return err
 			}
-			// Add this new label to the cache.
-			resultantLabels = append(resultantLabels, Label{newLabel, cd.DestUIDs[0].Start})
+			setLabels(append(slices.Clone(cm.Labels), Label{newLabel, cd.DestUIDs[0].Start}))
 		}
 		// We remove the message from each old label.
-		for _, label := range cm.Labels {
+		for _, label := range oldLabels {
 			if slices.Contains(newLabels, label.Name) {
 				continue // Still have this label.
 			}
@@ -257,17 +204,12 @@ func (a *App) setLabelsOn(email string, msgs []*CacheMessage, labelsFor func(cm 
 			if err != nil {
 				return err
 			}
-			resultantLabels = slices.DeleteFunc(resultantLabels, func(l Label) bool {
+			setLabels(slices.DeleteFunc(slices.Clone(cm.Labels), func(l Label) bool {
 				return l == label
-			})
+			}))
 		}
-		// Save resultantLabels to the cache, with the lock of the window,
-		// as it shows the labels.
-		a.AsyncLock()
-		cm.Labels = resultantLabels
-		a.AsyncUnlock()
 		return nil
-	}, func() { a.clearPending(targets) })
+	}}, func() { a.clearPending(targets) })
 }
 
 // setPending sets the labels that the given messages are shown with,
@@ -282,11 +224,14 @@ func (a *App) setPending(targets map[*CacheMessage][]string) {
 }
 
 // clearPending stops showing the given messages with their pending labels,
-// once the server has changed them (or failed to), updating the app.
+// once the server has changed them (or failed to), updating the app. Those
+// with other ones by now, from a newer action, still are.
 // It must be called with the lock of the window.
 func (a *App) clearPending(targets map[*CacheMessage][]string) {
-	for cm := range targets {
-		delete(a.pendingLabels, cm)
+	for cm, labels := range targets {
+		if slices.Equal(a.pendingLabels[cm], labels) {
+			delete(a.pendingLabels, cm)
+		}
 	}
 	a.updateMail()
 }
@@ -545,6 +490,9 @@ func (a *App) setGmailLabels(c *imapclient.Client, email string, cm *CacheMessag
 	}
 	for _, attr := range []imap.MailboxAttr{imap.MailboxAttrTrash, imap.MailboxAttrJunk} {
 		mb := a.specialUse[email][attr]
+		if mb != "" && mb == view.Name && slices.Equal(labels, []string{mb}) {
+			return nil // there already, as when trying again what did work
+		}
 		if mb == "" || mb == view.Name || !slices.Contains(labels, mb) {
 			continue
 		}
@@ -582,6 +530,10 @@ func (a *App) setGmailLabels(c *imapclient.Client, email string, cm *CacheMessag
 			}
 		}
 		if dst := movedUID(md); len(add) > 0 && dst > 0 {
+			// where it is now, for trying again if this fails
+			a.AsyncLock()
+			cm.Labels = []Label{{dest, dst}}
+			a.AsyncUnlock()
 			if err := a.selectMailbox(c, email, dest); err != nil {
 				return err
 			}
@@ -602,7 +554,7 @@ func (a *App) setGmailLabels(c *imapclient.Client, email string, cm *CacheMessag
 	}
 	var add, remove []string
 	for _, l := range labels {
-		if l != view.Name && !slices.ContainsFunc(cm.Labels, func(x Label) bool { return x.Name == l }) {
+		if l != view.Name && l != a.specialUse[email][imap.MailboxAttrAll] && !slices.ContainsFunc(cm.Labels, func(x Label) bool { return x.Name == l }) {
 			add = append(add, a.gmailLabel(email, l))
 		}
 	}
@@ -632,5 +584,8 @@ func (a *App) setGmailLabels(c *imapclient.Client, email string, cm *CacheMessag
 	a.AsyncLock()
 	cm.Labels = res
 	a.AsyncUnlock()
+	if view.Name != a.specialUse[email][imap.MailboxAttrAll] {
+		a.SyncNow() // for its UID in All Mail, as moved there above
+	}
 	return nil
 }

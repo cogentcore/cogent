@@ -72,6 +72,8 @@ The context menu of a message (and the toolbar) has these actions, which apply t
 - **Mark as read** and **Mark as unread** (`Command+Shift+U`).
 - **Remove attachments** (`Command+X`): removes the attachments of the messages, to save space, both here and on the server, replacing each with a note of its name and size. The attachments cannot be recovered, so it asks first.
 
+The context menu of the message being read, and of one in a window of its own, has **View raw**, which shows the raw content of the message, with all of its headers, as it was received.
+
 The context menu of a mailbox has **Mark all as read**, and for your own mailboxes (folders and labels) **New folder**, **Rename folder**, and **Delete folder**. The standard mailboxes of the server (Inbox, Drafts, Sent, Spam, Trash, and Starred) cannot be renamed or deleted, but other mailboxes with the same names can, such as the "Sent Messages" and "Deleted Messages" labels that other mail apps make on Gmail, which are shown with their own names. The context menu of an account has **Sync now**.
 
 ## Search

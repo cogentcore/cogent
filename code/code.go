@@ -102,6 +102,9 @@ type Code struct {
 	// language service backends (LSP / parse) for this window
 	langSvc *LangService `set:"-" json:"-" xml:"-"`
 
+	// projectName is the name of the project in the toolbar, if it has one.
+	projectName *core.Text
+
 	// lastTerminal is the last terminal used, for terminal commands.
 	lastTerminal *terminal.Terminal
 
@@ -443,10 +446,14 @@ func (cv *Code) OpenFile(fnm string) { //types:add
 	cv.openPath(core.Filename(abfn))
 }
 
-// SetWindowNameTitle sets the window name and title based on current project name
+// SetWindowNameTitle sets the window name and title based on current project
+// name, which is also shown at the start of the toolbar.
 func (cv *Code) SetWindowNameTitle() {
 	title := "Cogent Code • " + cv.Name
 	cv.Scene.Body.SetTitle(title)
+	if cv.projectName != nil && cv.projectName.This != nil {
+		cv.projectName.Update()
+	}
 }
 
 // OpenPath creates a new project by opening given path, which can either be a

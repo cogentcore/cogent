@@ -277,6 +277,11 @@ type App struct {
 	// window.
 	pendingLabels map[*CacheMessage][]string
 
+	// latestActions are the latest actions on the messages that are not
+	// done yet on the server, as those waiting to be tried again (see
+	// [App.actionOn]). It is used with the lock of the window.
+	latestActions map[actionKey]*serverAction
+
 	// contacts is the store of the contacts, opened when first used
 	// (see [App.contactsStore]).
 	contacts *contacts.Store
@@ -598,6 +603,7 @@ func (a *App) selectMailbox(c *imapclient.Client, email string, mailbox string) 
 	}
 	sd, err := c.Select(mailbox, nil).Wait()
 	if err != nil {
+		a.setSelected(email, "") // none is selected after it fails
 		return fmt.Errorf("selecting mailbox: %w", err)
 	}
 	a.setSelected(email, mailbox)

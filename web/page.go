@@ -472,6 +472,7 @@ func (pg *Page) openPost(url string, post *postRequest, mode historyMode, index,
 	pg.failed = ""
 	pg.opened(url)
 	ctx := pg.Context.NewPage()
+	ctx.DarkMode = Settings.darkPages()
 	pg.zoom = Site(url).Zoom
 	if pg.frame != nil {
 		pg.zoom = pg.topPage().zoom // frames are zoomed with their page
@@ -843,6 +844,7 @@ func (pg *Page) readMedia(m *pageMedia, width float32) {
 	gen := pg.load.Add(1)
 	canceled := func() bool { return pg.load.Load() != gen }
 	ctx := pg.Context.NewPage()
+	ctx.DarkMode = Settings.darkPages()
 	ctx.Zoom = pg.zoom
 	ctx.MediaWidth = width
 	ctx.MediaHeight = pg.viewportHeight()

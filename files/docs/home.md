@@ -71,7 +71,7 @@ You can select several files in a directory table with the usual modifier keys (
 - **Rename**: renames the selected file (only one at a time).
 - **Info**: shows information about the selected file.
 - **New folder**: makes a folder in the folder that the table shows.
-- For folders: **Terminal here** and **Add to favorites**.
+- For folders: **Terminal here**, **Add to favorites**, **Make zip**, and **Make tar.gz**. The last two make an archive of each selected folder, beside it: `docs.zip` for `docs`, or `docs_1.zip` if that exists. It has everything in the folder, including hidden files. The file tree has these items too.
 
 The file tree has its own context menu, with Open, Duplicate, Delete, Rename, New file, New folder, Sort by, copy, cut and paste, and version control items for files in a Git repository.
 

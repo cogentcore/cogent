@@ -7,6 +7,7 @@ package web
 import (
 	"strings"
 
+	"cogentcore.org/core/colors/matcolor"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/htmlcore/htmlengine"
 )
@@ -43,6 +44,13 @@ type SettingsData struct { //types:add
 	// their scripts take much of the time that pages take to load.
 	BlockAds bool
 
+	// DarkPages shows pages in dark colors when the theme of the app is
+	// dark: with their own dark styles, if they have them, and with their
+	// light backgrounds inverted, with the text on them, while colored
+	// backgrounds and images are kept. It applies to pages opened (or
+	// reloaded) after it, or the theme, is changed.
+	DarkPages bool
+
 	// Bookmarks are the bookmarks of pages, which are edited with
 	// [EditBookmarks]: the top-level ones are in the bookmarks bar of the
 	// browser, and groups have bookmarks in them.
@@ -64,4 +72,10 @@ func (se *SettingsData) Apply() {
 		se.UserAgent = defaultUserAgent
 	}
 	htmlengine.UserAgent = se.UserAgent
+}
+
+// darkPages returns whether pages are read in dark colors now (see
+// [SettingsData.DarkPages]).
+func (se *SettingsData) darkPages() bool {
+	return se.DarkPages && matcolor.SchemeIsDark
 }
