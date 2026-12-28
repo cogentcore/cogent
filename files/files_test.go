@@ -334,7 +334,7 @@ func menuItems(menu func(m *core.Scene, pos image.Point)) []string {
 }
 
 // TestContextMenus tests that the directory items of the context menus,
-// Terminal here and Add to favorites, are only for directories.
+// Terminal here, Add to favorites, Make zip and Make tar.gz, are only for directories.
 func TestContextMenus(t *testing.T) {
 	root := testRoot(t)
 	testSettings(t)
@@ -344,7 +344,7 @@ func TestContextMenus(t *testing.T) {
 		b.AsyncLock()
 		defer b.AsyncUnlock()
 		dt := fl.CurrentDirTable()
-		dirItems := []string{"Terminal here", "Add to favorites"}
+		dirItems := []string{"Terminal here", "Add to favorites", "Make zip", "Make tar.gz"}
 
 		dt.table.ResetSelection() // this directory
 		assert.Subset(t, menuItems(dt.contextMenu), dirItems)

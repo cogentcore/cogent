@@ -46,7 +46,8 @@ func (ft *FileTree) Init() {
 // double-clicking shows the files of a directory in a directory tab, as the
 // right arrow on an open directory does, and opens a file in its default
 // app, as Enter does, and the context menu of a directory has
-// View, which also shows its files, and the [Files.dirMenuItems] (that of
+// View, which also shows its files, the [Files.dirMenuItems], and the
+// [Files.archiveMenuItems] (that of
 // a file has [core.OpenWithMenuItems] from [filetree.Node]). App bundles (see
 // [isApp]) open as apps.
 func initNode(fn *filetree.Node) {
@@ -67,6 +68,16 @@ func initNode(fn *filetree.Node) {
 				fl.OpenDir(string(fn.Filepath))
 			})
 		fl.dirMenuItems(m, string(fn.Filepath))
+		var dirs []string // the selected ones, or this one
+		fn.SelectedFunc(func(sn *filetree.Node) {
+			if sn.IsDir() {
+				dirs = append(dirs, string(sn.Filepath))
+			}
+		})
+		if !slices.Contains(dirs, string(fn.Filepath)) {
+			dirs = []string{string(fn.Filepath)}
+		}
+		fl.archiveMenuItems(m, dirs)
 		core.NewSeparator(m)
 	})
 	fn.OnFirst(events.KeyChord, func(e events.Event) {

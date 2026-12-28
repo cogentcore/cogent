@@ -357,6 +357,18 @@ func (dt *DirTable) contextMenu(m *core.Scene, pos image.Point) {
 			fl.dirMenuItems(m, dir)
 		}
 	}
+	dirs := []string{dt.Dir} // or each of the selected ones, among any files
+	if fi != nil {
+		dirs = nil
+		for _, sf := range dt.SelectedFiles() {
+			if sf.IsDir() {
+				dirs = append(dirs, sf.Path)
+			}
+		}
+	}
+	if fl, ok := ParentFiles(dt); ok && len(dirs) > 0 {
+		fl.archiveMenuItems(m, dirs)
+	}
 	if fi == nil {
 		core.NewSeparator(m)
 		core.NewFuncButton(m).SetFunc(dt.NewFolder).SetIcon(icons.CreateNewFolder)
