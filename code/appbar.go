@@ -92,7 +92,7 @@ func (cv *Code) OverflowMenu(m *core.Scene, pos image.Point) {
 // settings of the project.
 func (cv *Code) fileMenu(m *core.Scene) {
 	core.NewButton(m).SetText("Open recent").SetIcon(icons.History).SetMenu(cv.recentMenu)
-	cv.ConfigActiveFilename(core.NewFuncButton(m).SetFunc(cv.OpenPath)).
+	cv.ConfigOpenFilename(core.NewFuncButton(m).SetFunc(cv.OpenPath)).
 		SetText("Open").SetIcon(icons.Open).SetKey(keymap.Open)
 	core.NewFuncButton(m).SetFunc(cv.OpenProject).SetIcon(icons.Open)
 	core.NewFuncButton(m).SetFunc(cv.NewFile).SetText("New file").SetIcon(icons.NewWindow)

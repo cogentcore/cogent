@@ -270,6 +270,15 @@ func (cv *Code) ConfigActiveFilename(fb *core.FuncButton) *core.FuncButton {
 	return fb
 }
 
+// ConfigOpenFilename configures the first arg of given FuncButton, for a
+// file to open, to use the ActiveFilename, with all of the files shown, not
+// only those with the same extension as the active one.
+func (cv *Code) ConfigOpenFilename(fb *core.FuncButton) *core.FuncButton {
+	cv.ConfigActiveFilename(fb)
+	fb.Args[0].SetTag(`filepicker:"all"`)
+	return fb
+}
+
 func (cv *Code) CallSaveActiveViewAs(ctx core.Widget) {
 	cv.ConfigActiveFilename(core.NewSoloFuncButton(ctx).SetFunc(cv.SaveActiveViewAs)).CallFunc()
 }
@@ -399,7 +408,7 @@ func (cv *Code) AutosaveCheck(tv *TextEditor, vidx int, ln *lines.Lines) bool {
 
 // CallViewFile calls ViewFile with ActiveFilename set as arg
 func (cv *Code) CallViewFile(ctx core.Widget) {
-	cv.ConfigActiveFilename(core.NewSoloFuncButton(ctx).SetFunc(cv.ViewFile)).CallFunc()
+	cv.ConfigOpenFilename(core.NewSoloFuncButton(ctx).SetFunc(cv.ViewFile)).CallFunc()
 }
 
 // ViewFile views file in an existing TextEditor if it is already viewing that
