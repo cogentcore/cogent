@@ -1,7 +1,7 @@
 codeberg.org/go-pdf/fpdf v0.12.0 h1:g8E/1VqGqB2lZUUaqQrrTnA0IEJLPTTX1DZ0qS/ZmhU=
 codeberg.org/go-pdf/fpdf v0.12.0/go.mod h1:WJNJ2bvCj81rZBdhOf7lKOGoSl+OKMXcIcXqDcP8r5Y=
-cogentcore.org/core v0.5.69 h1:uwcvX+TMDc9euFTX/Yapx2nFjqV9nzXimMJdgF+rpMo=
-cogentcore.org/core v0.5.69/go.mod h1:Bi1b6/3LQE1GuGpZD34OZzB7BwP9CFAN43oLa6VJqE0=
+cogentcore.org/core v0.5.71 h1:pExFfWStezsXzw0Cd3M0Yamhp6rJyR/V/O1zxF19ZSs=
+cogentcore.org/core v0.5.71/go.mod h1:Bi1b6/3LQE1GuGpZD34OZzB7BwP9CFAN43oLa6VJqE0=
 cogentcore.org/lab v0.2.33 h1:rs/gES/7yg7wBBoxDGY8qBmkmzhjCAusJqBcIdZjAe4=
 cogentcore.org/lab v0.2.33/go.mod h1:B0gTXDlSOmdgGShfhR+sb+RFlzOGlSYBhRl1NNsMWS8=
 git.sr.ht/~sbinet/overlayfs v0.1.1 h1:HvCHXT1cs8RMSjNLQXxPPosB2hgR3tRC8RniH0f3ESg=
