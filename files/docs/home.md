@@ -72,6 +72,7 @@ You can select several files in a directory table with the usual modifier keys (
 - **Info**: shows information about the selected file.
 - **New folder**: makes a folder in the folder that the table shows.
 - For folders: **Terminal here**, **Add to favorites**, **Make zip**, and **Make tar.gz**. The last two make an archive of each selected folder, beside it: `docs.zip` for `docs`, or `docs_1.zip` if that exists. It has everything in the folder, including hidden files. The file tree has these items too.
+- For files in a Git (or Subversion) repository: **Add to Git**, **Delete from Git** (which keeps the file itself), **Commit to Git**, **Revert from Git** (after you confirm, as it loses your changes), **Diff Git**, **Log Git**, and **Blame Git**. Commit is for one file or folder at a time, and Delete, Diff, and Blame are only for files.
 
 The file tree has its own context menu, with Open, Duplicate, Delete, Rename, New file, New folder, Sort by, copy, cut and paste, and version control items for files in a Git repository.
 

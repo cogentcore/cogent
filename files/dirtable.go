@@ -402,6 +402,7 @@ func (dt *DirTable) contextMenu(m *core.Scene, pos image.Point) {
 			core.NewForm(d).SetStruct(fi).SetReadOnly(true)
 			d.AddOKOnly().RunWindowDialog(dt)
 		})
+	dt.vcsMenuItems(m, fi)
 	core.NewSeparator(m)
 	core.NewFuncButton(m).SetFunc(dt.NewFolder).SetIcon(icons.CreateNewFolder)
 }
