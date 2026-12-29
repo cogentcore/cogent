@@ -809,14 +809,21 @@ func TestScriptsHoverMenu(t *testing.T) {
 	core.RenderImage(b, func() { settle(pg) }, func() {
 		b.AsyncLock()
 		item, shown := find("item", "Case studies")
+		before, _ := find("other", "")
 		b.AsyncUnlock()
 		assert.False(t, shown, "hidden before the hover")
 		ev := b.Scene.RenderWindow().SystemWindow.Events()
 		ev.MouseMove(item)
 		assert.Eventually(t, shownNow, 3*time.Second, 20*time.Millisecond, "shown on the hover")
-		b.AsyncLock()
-		other, _ := find("other", "") // below the submenu that is shown
-		b.AsyncUnlock()
+		// the element after it moves down when the submenu is laid out, which
+		// is after its text is there: its old position is in the submenu
+		var other image.Point
+		assert.Eventually(t, func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			other, _ = find("other", "")
+			return other.Y > before.Y
+		}, 3*time.Second, 20*time.Millisecond, "moved below the submenu")
 		ev.MouseMove(other)
 		assert.Eventually(t, func() bool { return !shownNow() }, 3*time.Second, 20*time.Millisecond, "hidden after")
 	}, func() {})
