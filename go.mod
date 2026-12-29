@@ -3,7 +3,7 @@ module cogentcore.org/cogent
 go 1.27.0
 
 require (
-	cogentcore.org/core v0.5.72
+	cogentcore.org/core v0.5.73
 	cogentcore.org/lab v0.2.36
 	github.com/Knetic/govaluate v3.0.0+incompatible
 	github.com/aandrew-me/tgpt/v2 v2.7.2
@@ -83,7 +83,7 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/cloudflare/circl v1.3.7 // indirect
 	github.com/cogentcore/glfw4/v3.4/glfw v0.1.0-pre.2.0.20261222183121-881fff7c87a7 // indirect
-	github.com/cogentcore/mvm v0.0.0-20261228205954-2f006572e0da // indirect
+	github.com/cogentcore/mvm v0.6.1 // indirect
 	github.com/cogentcore/typesetting v0.0.0-20261221124845-e2dff77898c1 // indirect
 	github.com/creack/pty v1.1.24 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
