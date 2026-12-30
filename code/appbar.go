@@ -79,6 +79,9 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 		w.SetFunc(cv.Run).SetText("Run").SetIcon(icons.PlayArrow).
 			SetShortcut(KeyRunProject.Chord())
 	})
+	tree.Add(p, func(w *core.FuncButton) {
+		w.SetFunc(cv.Commit).SetIcon(icons.Star)
+	})
 }
 
 // OverflowMenu adds the help to the overflow menu of the toolbar, which

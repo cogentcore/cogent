@@ -73,6 +73,7 @@ func TestCodeMenus(t *testing.T) {
 			}
 			assert.Equal(t, "Open recent", menuTexts(core.ButtonByText(b.Scene, "File").Menu)[0])
 			assert.NotNil(t, core.ButtonByText(b.Scene, "Command"))
+			assert.NotNil(t, core.ButtonByText(b.Scene, "Commit"))
 			assert.Equal(t, []string{"Help"}, menuTexts(cv.OverflowMenu))
 
 			tv, _, _ := cv.ViewFileInIndex(path("a.txt"), 0)
