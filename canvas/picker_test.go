@@ -38,7 +38,7 @@ func strokePoint(t *testing.T, n svg.Node) image.Point {
 // pickerClick clicks the given point with the given modifier keys, after
 // the double click interval, so that clicks are not double clicks.
 func pickerClick(b *core.Body, pt image.Point, mods ...key.Modifiers) {
-	time.Sleep(core.TimingSettings.DoubleClickInterval)
+	time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 	click(b, pt, mods...)
 }
 

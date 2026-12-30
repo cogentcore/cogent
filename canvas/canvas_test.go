@@ -389,13 +389,13 @@ func TestSelectReport(t *testing.T) {
 		assert.Equal(t, []string{"g540"}, cv.EditState.SelectedNames())
 		assert.Contains(t, status(cv), "Selected: <b>g540</b> (group of 3)")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		click(b, at)
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"rect318"}, cv.EditState.SelectedNames())
 		assert.Contains(t, status(cv), "Selected: <b>rect318</b> (rect)")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, empty)
 	}), func(cv *Canvas) {
 		assert.False(t, cv.EditState.HasSelected())

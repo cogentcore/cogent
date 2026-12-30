@@ -265,7 +265,7 @@ func TestSelectOtherLayer(t *testing.T) {
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames(), "not added")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		click(b, rc)
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"rect847"}, cv.EditState.SelectedNames(), "a plain click selects it")
@@ -305,7 +305,7 @@ func TestLayerSwitches(t *testing.T) {
 		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
 		assert.Equal(t, 1, cv.layers.SelectedIndex())
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		click(b, name)
 	}), func(cv *Canvas) {
 		assert.Equal(t, "LayerBG", cv.EditState.CurLayer, "the name makes it current")
@@ -315,10 +315,10 @@ func TestLayerSwitches(t *testing.T) {
 		assert.True(t, LayerIsVisible(node(t, cv, "LayerBG")))
 		assert.False(t, LayerIsLocked(node(t, cv, "LayerBG")))
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, lock)
 		waitHandled(b)
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, vis)
 	}), func(cv *Canvas) {
 		assert.Contains(t, status(cv), "The current layer LayerBG can not be hidden or locked")

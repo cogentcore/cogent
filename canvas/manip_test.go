@@ -31,7 +31,7 @@ func dragMods(b *core.Body, from, to image.Point, mods ...key.Modifiers) {
 	ev := sysEvents(b)
 	ev.MouseMove(from)
 	ev.MouseButton(events.MouseDown, events.Left, from, m)
-	time.Sleep(max(core.TimingSettings.DragStartTime, core.TimingSettings.SlideStartTime) + 20*time.Millisecond)
+	time.Sleep(max(core.DynamicsSettings.DragStartTime, core.DynamicsSettings.SlideStartTime) + 20*time.Millisecond)
 	waitHandled(b)
 	for i := 1; i <= 5; i++ {
 		ev.MouseMove(from.Add(to.Sub(from).Mul(i).Div(5)))
