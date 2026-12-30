@@ -437,6 +437,20 @@ func (pg *Page) Stop() {
 	pg.opened(pg.currentURL())
 }
 
+// Destroy stops the page, as when its tab is closed: the opening of a page,
+// and its scripts, frames and videos, which would otherwise keep running,
+// and keep all of the page in memory.
+func (pg *Page) Destroy() {
+	pg.load.Add(1) // cancels the opening of a page
+	if pg.mediaTimer != nil {
+		pg.mediaTimer.Stop()
+	}
+	pg.closeFrames()
+	pg.closeVideos()
+	pg.showScripts(nil)
+	pg.Frame.Destroy()
+}
+
 // IsLoading returns whether a page is being opened.
 func (pg *Page) IsLoading() bool {
 	return pg.loading != ""

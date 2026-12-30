@@ -690,9 +690,3 @@ func (pv *pageVideo) refreshControlsLocked() {
 		c.Refresh()
 	}
 }
-
-// Destroy stops the videos of the page (as when its tab is closed).
-func (pg *Page) Destroy() {
-	pg.closeVideos()
-	pg.Frame.Destroy()
-}

@@ -48,7 +48,15 @@ func newScriptPageWith(t *testing.T, pages map[string]string, setup func(pg *Pag
 	if setup != nil {
 		setup(pg)
 	}
-	pg.Context.GetURL = func(u string) (*http.Response, error) {
+	pg.Context.GetURL = getPages(pages)
+
+	pg.OpenURL("https://example.com/", nil)
+	return b, pg
+}
+
+// getPages returns a function that gets the given pages, by their paths.
+func getPages(pages map[string]string) func(u string) (*http.Response, error) {
+	return func(u string) (*http.Response, error) {
 		pu, _ := url.Parse(u)
 		body, ok := pages[pu.Path]
 		if !ok {
@@ -56,8 +64,6 @@ func newScriptPageWith(t *testing.T, pages map[string]string, setup func(pg *Pag
 		}
 		return &http.Response{StatusCode: 200, Status: "200 OK", Request: &http.Request{URL: pu}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	}
-	pg.OpenURL("https://example.com/", nil)
-	return b, pg
 }
 
 // pageTexts returns the texts of the widgets of the page.
