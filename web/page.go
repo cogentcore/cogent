@@ -115,6 +115,10 @@ type Page struct {
 	// it is run with scripts.
 	scripts *pageScripts
 
+	// pdf is the PDF document that was last shown as the page, if any (see
+	// [Page.shownPDF]).
+	pdf *pagePDF
+
 	// frames are the pages in the frames of the iframes of the page that
 	// is shown, by their elements (see frames.go).
 	frames map[*html.Node]*Page
@@ -305,6 +309,9 @@ func (pg *Page) OpenURL(url string, e events.Event) {
 func (pg *Page) scrollToFragment(id string) bool {
 	if id == "" {
 		return false
+	}
+	if p := pg.shownPDF(); p != nil {
+		return p.view.ScrollToPage(pdfFragmentPage(id) - 1)
 	}
 	var target core.Widget
 	for n := range pg.All() {
@@ -529,6 +536,10 @@ func (pg *Page) openPost(url string, post *postRequest, mode historyMode, index,
 			ctx.PageURL = final
 			page, err = io.ReadAll(resp.Body)
 			resp.Body.Close()
+			if err == nil && isPDF(resp.Header.Get("Content-Type"), page) {
+				pg.openPDF(page, final, mode, index, canceled)
+				return
+			}
 			if err == nil && scripts {
 				// the page is shown by its scripts once they have run
 				lt := loadTimes{start: start, gotten: time.Since(start), size: len(page)}
@@ -693,6 +704,10 @@ func (pg *Page) applyZoom(zoom float32) {
 	pg.zoom = zoom
 	for _, fp := range pg.frames {
 		fp.applyZoom(zoom)
+	}
+	if p := pg.shownPDF(); p != nil {
+		p.view.UpdateZoom(pg.zoomFactor())
+		return
 	}
 	width := pg.viewportWidth()
 	pg.checkedWidth = width
@@ -923,11 +938,15 @@ func (pg *Page) mediaAlternates(size math32.Vector2, now time.Time) bool {
 }
 
 // setMedia sets what is needed to read the page that is shown again
-// for another width of its viewport.
+// for another width of its viewport, or nil for one that is not (as a PDF
+// document).
 func (pg *Page) setMedia(m *pageMedia) {
 	pg.stopMediaTimer()
 	pg.media = m
 	pg.mediaReads = [2]math32.Vector2{}
+	if m == nil {
+		return
+	}
 	pg.checkedWidth = m.ctx.MediaWidth
 	pg.checkedHeight = m.ctx.MediaHeight
 }
@@ -1179,7 +1198,7 @@ func makeToolbar(p *tree.Plan, page func() *Page) {
 				pg.showConsole()
 			})
 			core.NewButton(m).SetText("Save page").SetIcon(icons.Download).SetTooltip("Save the document of the page as its scripts have made it (its DOM) to an HTML file in Downloads").OnClick(func(e events.Event) {
-				go pg.saveDOM()
+				pg.savePage()
 			})
 			core.NewButton(m).SetText("Clear cookies").SetIcon(icons.Delete).SetTooltip("Remove the cookies of all sites, including those saved").OnClick(func(e events.Event) {
 				ClearCookies()

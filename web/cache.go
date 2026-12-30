@@ -110,7 +110,11 @@ func (rc *resourceCache) fetch(url string) (*cachedResource, error) {
 	if err != nil {
 		return rc.failed(url, start, err), err
 	}
-	timer := time.AfterFunc(resourceTimeout-time.Since(start), func() { resp.Body.Close() })
+	timeout := resourceTimeout
+	if isPDF(resp.Header.Get("Content-Type"), nil) {
+		timeout = pdfTimeout
+	}
+	timer := time.AfterFunc(timeout-time.Since(start), func() { resp.Body.Close() })
 	body, err := io.ReadAll(resp.Body)
 	timer.Stop()
 	resp.Body.Close()
