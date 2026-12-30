@@ -1760,3 +1760,61 @@ func TestNestedSlotsUnassigned(t *testing.T) {
 	run(t, e, `document.getElementById("d").shadowRoot.getElementById("tt").shadowRoot.querySelector("[role=tooltip]").hidden = false;`)
 	assert.Equal(t, [2]bool{false, false}, states(), "shown")
 }
+
+// TestQueryHost tests the selectors relative to the host of a shadow root,
+// as MathLive gets the parts of its math fields.
+func TestQueryHost(t *testing.T) {
+	e, _ := testEngine(t, `<body><div id="h"></div></body>`, nil)
+	v := run(t, e, `
+		const r = document.getElementById("h").attachShadow({ mode: "open" });
+		r.innerHTML = '<span class="a b"><span class="in" part="x y"></span></span><i></i>';
+		const q = s => { const l = r.querySelectorAll(s); return l.length + ":" + (l[0] ? l[0].className : ""); };
+		[q(":host > span"), q(":host > span > .in"), q(":host .in"), q(":host > span [part='x y'], :host > i"), q(":scope > span"), q(":host > .in")].join(" ")`)
+	assert.Equal(t, "1:a b 1:in 1:in 2:in 1:a b 0:", v)
+}
+
+// TestTopLevelAwait tests modules with a top-level await (as those of the
+// WebGPU samples), which what imports them waits for.
+func TestTopLevelAwait(t *testing.T) {
+	e, logs := testEngine(t, `<html><body><script>window.log = [];</script>
+		<script type="module">
+			import def, { n, f as inc, K } from "./tla.js";
+			import * as all from "./all.js";
+			log.push("main " + [def(), n, new K().v, all.n, all.extra]);
+			inc();
+			log.push("live " + n);
+		</script>
+		<script type="module">
+			const v = await new Promise(r => setTimeout(() => r(7), 10));
+			for await (const x of [1, Promise.resolve(2)]) log.push("v" + (v + x));
+		</script></body></html>`, map[string]string{
+		"/tla.js": `import { base } from "./base.js";
+log.push("tla start");
+const got = await Promise.resolve(base + 1);
+export let n = got;
+export function f() { n++; }
+export class K { v = "k" }
+export default () => "d";
+const s = ` + "`\nimport \"no\";\nexport { got };\n`" + `;
+log.push("tla end " + s.length);`,
+		"/base.js": `log.push("base"); export const base = 1;`,
+		"/all.js":  `log.push("all"); export * from "./tla.js"; export const extra = await 5;`,
+		"/bad.js":  `await 0; throw new Error("oops");`,
+	})
+	loaded := make(chan bool, 1)
+	e.Load(func() { loaded <- true })
+	<-loaded
+	run(t, e, `for (const u of ["./bad.js", "./bad.js", "./all.js"]) __dynamicImport("https://example.com/page.html", u).then(m => { log.push("ok " + m.extra + m.n); }, err => { log.push("err " + err.message); }); 0`)
+	assert.Eventually(t, func() bool {
+		v, _ := e.RunString(`log.join("|")`)
+		s, _ := v.(string)
+		for _, want := range []string{"base|tla start", "main d,2,k,2,5|live 3", "v8|", "v9", "ok 53", "err oops"} {
+			if !strings.Contains(s, want) {
+				return false
+			}
+		}
+		return strings.Count(s, "tla start") == 1 && strings.Count(s, "err oops") == 2
+	}, 3*time.Second, 20*time.Millisecond)
+	assert.Contains(t, run(t, e, `log.join("|")`), "tla end 30|all")
+	assert.Empty(t, *logs)
+}

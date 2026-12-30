@@ -87,6 +87,9 @@ type pageScripts struct {
 	// they have, for firing resize events when it changes.
 	seen math32.Vector2
 
+	// seenRatio is the pixel ratio of the page with seen.
+	seenRatio float32
+
 	// shown is whether the page is shown, before which it is not
 	// rendered again (pending is whether it needs to be then).
 	shown, pending bool
@@ -165,6 +168,8 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 		ComputedStyle: ps.computedStyle,
 		Viewport:      ps.viewport,
 		Scroll:        ps.scroll,
+		PixelRatio:    pg.pixelRatio,
+		FocusKeys:     pg.focusKeys,
 		MediaMatches: func(q string) bool {
 			if ps.seen == (math32.Vector2{}) {
 				ps.viewport() // (they get the changes of it: see resizeIfNeeded)
@@ -173,6 +178,7 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 			ctx := ps.context()
 			ctx.LockStyles()
 			defer ctx.UnlockStyles()
+			ctx.ScriptMotion = !Settings.reduceMotion()
 			return ctx.MediaMatches(q)
 		},
 		Media:       pg,
@@ -247,7 +253,7 @@ func (ps *pageScripts) read() (*core.Frame, error) {
 	ctx.OpenURL = ps.openURL
 	ctx.OpenLink = ps.openLink
 	ctx.Checked = func(n *html.Node) bool { // the state from the user and the scripts
-		if _, _, checked, ok := ps.engine.ControlState(n); ok {
+		if checked, ok := ps.engine.Checked(n); ok { // (also as a form is submitted)
 			return checked
 		}
 		return htmlengine.HasAttr(n, "checked")
@@ -386,11 +392,12 @@ func (ps *pageScripts) resizeIfNeeded() {
 	// the scripts get a resize event if the viewport has another size
 	// than they got (as it may not have its size while the page loads)
 	if ps.seen != (math32.Vector2{}) {
-		if w, h := ps.viewportSize(); math32.Vec2(w, h) != ps.seen {
+		ratio := ps.pg.pixelRatio()
+		if w, h := ps.viewportSize(); math32.Vec2(w, h) != ps.seen || ratio != ps.seenRatio {
 			// (seen now, whether or not they read it: the resize handler of
 			// pkg.go.dev, which does not, got a resize event at each render,
 			// which changed the page, which was rendered again, endlessly)
-			ps.seen = math32.Vec2(w, h)
+			ps.seen, ps.seenRatio = math32.Vec2(w, h), ratio
 			ps.engine.Resized()
 		}
 	}
@@ -1438,7 +1445,7 @@ func (ps *pageScripts) pushState(url string, replace bool) {
 func (ps *pageScripts) viewport() (float32, float32) {
 	w, h := ps.viewportSize()
 	if ps.seen == (math32.Vector2{}) {
-		ps.seen = math32.Vec2(w, h)
+		ps.seen, ps.seenRatio = math32.Vec2(w, h), ps.pg.pixelRatio()
 	}
 	return w, h
 }

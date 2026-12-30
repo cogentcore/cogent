@@ -292,8 +292,14 @@ func (e *Engine) defineNet() {
 		return goja.Undefined()
 	})
 	e.defineFetch(set)
+	set("setCheck", func(call goja.FunctionCall) goja.Value {
+		e.setCheck(e.nodes.node(int(call.Argument(0).ToInteger())), call.Argument(1))
+		return goja.Undefined()
+	})
 	e.defineSockets(set)
+	e.defineRTC(set)
 	e.defineCanvas(set)
+	e.defineGPU(set)
 	e.defineFiles(set)
 	set("decodeUTF8", func(call goja.FunctionCall) goja.Value {
 		b := bytesOf(call.Argument(0))
@@ -656,7 +662,7 @@ func (e *Engine) runScript(s *html.Node, sync bool) {
 			return
 		}
 		e.defineModules(defs)
-		code = "__requireModule(" + quoteJS(entry) + ");"
+		code = "__importModule(" + quoteJS(entry) + ");"
 	}
 	prev := e.current // (of a script that inserted this one, run in it)
 	e.current = s
@@ -919,6 +925,35 @@ func (e *Engine) ControlState(n *html.Node) (value string, hasValue, checked, ha
 		checked, hasChecked = x.ToBoolean(), true
 	}
 	return
+}
+
+// Checked returns whether the given checkbox or radio button is checked, if
+// the user or the scripts have changed it. Unlike [Engine.ControlState], it
+// can be called in any goroutine, also while scripts run (as when Enter
+// submits a form, in the goroutine of the events of the window).
+func (e *Engine) Checked(n *html.Node) (checked, ok bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	checked, ok = e.checks[n]
+	return
+}
+
+// setCheck sets the checked state of the given control, for
+// [Engine.Checked], or none for an undefined value.
+func (e *Engine) setCheck(n *html.Node, v goja.Value) {
+	if n == nil {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if goja.IsUndefined(v) {
+		delete(e.checks, n)
+		return
+	}
+	if e.checks == nil {
+		e.checks = map[*html.Node]bool{}
+	}
+	e.checks[n] = v.ToBoolean()
 }
 
 // blob is the data of a blob: URL, and its content type.

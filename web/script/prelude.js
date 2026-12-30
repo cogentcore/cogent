@@ -469,6 +469,8 @@
 			};
 			for (let i = path.length - 1; i > 0 && !ev._stop; i--) invoke(path[i], 1);
 			if (!ev._stop) invoke(this, 2);
+			// the hosts of the shadow trees that it is in are also its targets
+			if (!ev.bubbles && ev.composed) for (let i = 1; i < path.length && !ev._stop; i++) if (path[i - 1] instanceof ShadowRoot) invoke(path[i], 3);
 			if (ev.bubbles) for (let i = 1; i < path.length && !ev._stop; i++) invoke(path[i], 3);
 			ev._currentTarget = null;
 			ev._phase = 0;
@@ -1001,8 +1003,8 @@
 		scrollTo() {}
 		scrollBy() {}
 		scroll() {}
-		focus() { focused = this; D.focus(this[ID]); }
-		blur() { if (focused === this) focused = null; }
+		focus() { D.focus(this[ID], editable(this)); setFocused(this); }
+		blur() { if (focused === this) { D.focus(0, false); setFocused(null); } }
 		click() { this.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })); }
 		attachShadow(init) {
 			if (shadows.has(this)) throw domException("NotSupportedError", "the element already has a shadow root");
@@ -1102,6 +1104,13 @@
 	// the values of form controls, which are not their attributes once changed
 	const values = new WeakMap();
 	const checks = new WeakMap();
+	// setCheck sets the checked state of the given control (or none for
+	// undefined), also for the app (see Engine.Checked in Go).
+	const setCheck = (el, v) => {
+		if (v === undefined) checks.delete(el);
+		else checks.set(el, v);
+		D.setCheck(el[ID], v);
+	};
 
 	const HTMLAnchorElement = elementClass(["a"], HTMLElement, cls => {
 		reflectURL(cls, ["href"]);
@@ -1533,10 +1542,10 @@
 			get() { return checks.has(this) ? checks.get(this) : this.hasAttribute("checked"); },
 			set(v) {
 				v = !!v;
-				checks.set(this, v);
+				setCheck(this, v);
 				if (v && this.type === "radio" && this.name) {
 					const scope = this.form || document;
-					for (const r of scope.querySelectorAll("input[type=radio]")) if (r !== this && r.name === this.name) checks.set(r, false);
+					for (const r of scope.querySelectorAll("input[type=radio]")) if (r !== this && r.name === this.name) setCheck(r, false);
 				}
 				changedState(this);
 			},
@@ -1725,7 +1734,7 @@
 		};
 		cls.prototype.reset = function () {
 			if (!this.dispatchEvent(new Event("reset", { bubbles: true, cancelable: true }))) return;
-			for (const el of this.elements) { values.delete(el); checks.delete(el); inputFiles.delete(el); }
+			for (const el of this.elements) { values.delete(el); setCheck(el); inputFiles.delete(el); }
 			changedState(this);
 		};
 		cls.prototype.checkValidity = function () { return true; };
@@ -1962,6 +1971,37 @@
 
 	// contexts has the 2D contexts of canvases, by their object.
 	const contexts = new WeakMap();
+	// webgpu returns what webgpu.js has, which is loaded when it is first
+	// used, and gpuContexts has the WebGPU contexts of canvases.
+	let webgpuLoaded = null;
+	const webgpu = () => webgpuLoaded || (webgpuLoaded = D.gpuLoad()(D, { domException, DOMException, EventTarget, Event, canvasSource, ImageData }));
+	const gpuContexts = new WeakMap();
+	const gpuSnapshot = canvas => {
+		const b = newBitmap(canvas.width, canvas.height);
+		gpuContexts.get(canvas)._snapshot(b);
+		return b;
+	};
+	// getContext returns the context of a canvas of the given type: a
+	// canvas has only one, of the type that was first gotten.
+	function getContext(canvas, type, opts) {
+		type = String(type);
+		if (type === "2d") return gpuContexts.has(canvas) ? null : contextFor(canvas, opts);
+		if (type !== "webgpu" || !D.gpuLoad || contexts.has(canvas)) return null;
+		let c = gpuContexts.get(canvas);
+		if (!c) {
+			c = webgpu().canvasContext(canvas, canvas[ID] || 0);
+			gpuContexts.set(canvas, c);
+		}
+		return c;
+	}
+	// pixelContext returns the 2D context that has the pixels of a canvas:
+	// for one of WebGPU, that of a copy of it.
+	function pixelContext(canvas) {
+		if (!gpuContexts.has(canvas)) return contextFor(canvas);
+		const c = contextFor(new OffscreenCanvas(canvas.width, canvas.height));
+		c.drawImage(canvas, 0, 0);
+		return c;
+	}
 	function contextFor(canvas, opts) {
 		let c = contexts.get(canvas);
 		if (!c) {
@@ -1985,7 +2025,7 @@
 		}
 		if (src instanceof HTMLCanvasElement || src instanceof OffscreenCanvas) {
 			if (!src.width || !src.height) throw domException("InvalidStateError", "the canvas has no pixels");
-			return { image: contextFor(src), width: src.width, height: src.height };
+			return { image: gpuContexts.has(src) ? gpuSnapshot(src) : contextFor(src), width: src.width, height: src.height };
 		}
 		if (src instanceof ImageBitmap) {
 			if (src._closed) throw domException("InvalidStateError", "the ImageBitmap is closed");
@@ -2057,7 +2097,7 @@
 	// (of those supported: PNG and JPEG), and its type.
 	const encodeCanvas = (canvas, type, quality) => {
 		const jpeg = /^image\/jpeg$/i.test(String(type));
-		return [canvas.width && canvas.height ? D.canvasEncode(contextFor(canvas), jpeg, typeof quality === "number" ? quality : undefined) : null, jpeg ? "image/jpeg" : "image/png"];
+		return [canvas.width && canvas.height ? D.canvasEncode(pixelContext(canvas), jpeg, typeof quality === "number" ? quality : undefined) : null, jpeg ? "image/jpeg" : "image/png"];
 	};
 	const HTMLCanvasElement = elementClass(["canvas"], HTMLElement, cls => {
 		for (const [p, i] of [["width", 0], ["height", 1]]) {
@@ -2067,7 +2107,7 @@
 				configurable: true, enumerable: true,
 			});
 		}
-		cls.prototype.getContext = function (type, opts) { return String(type) === "2d" ? contextFor(this, opts) : null; };
+		cls.prototype.getContext = function (type, opts) { return getContext(this, type, opts); };
 		cls.prototype.toDataURL = function (type, quality) {
 			const [data, t] = encodeCanvas(this, type, quality);
 			return data ? "data:" + t + ";base64," + D.base64(data) : "data:,";
@@ -2085,7 +2125,7 @@
 		get height() { return this._size[1]; }
 		set height(v) { this._size[1] = v >>> 0; this._resize(); }
 		_resize() { const c = contexts.get(this); if (c) D.canvasResize(c, ...this._size); }
-		getContext(type, opts) { return String(type) === "2d" ? contextFor(this, opts) : null; }
+		getContext(type, opts) { return getContext(this, type, opts); }
 		convertToBlob(opts) {
 			return new Promise((resolve, reject) => {
 				const [data, t] = encodeCanvas(this, opts && opts.type, opts && opts.quality);
@@ -2094,6 +2134,7 @@
 			});
 		}
 		transferToImageBitmap() {
+			if (gpuContexts.has(this)) return gpuSnapshot(this);
 			const c = contexts.get(this), [w, h] = this._size;
 			if (!c) throw domException("InvalidStateError", "the canvas has no context");
 			const b = D.cropImage(newBitmap(w, h), c, 0, 0, w, h, w, h, false, false);
@@ -2626,6 +2667,59 @@
 	// ---- document ----
 
 	let focused = null;
+
+	// setFocused sets the element that has the focus, or null for none, and
+	// dispatches the focus events of it and of the one that had it.
+	function setFocused(el) {
+		const prev = focused;
+		if (prev === el) return;
+		focused = el;
+		const fire = (t, type, bubbles, relatedTarget) => {
+			const e = new FocusEvent(type, { bubbles, composed: true, relatedTarget });
+			e.isTrusted = true;
+			t.dispatchEvent(e);
+		};
+		if (prev && prev.isConnected) { fire(prev, "blur", false, el); fire(prev, "focusout", true, el); }
+		if (el && focused === el) { fire(el, "focus", false, prev); fire(el, "focusin", true, prev); }
+	}
+
+	// focusedIn returns the element of the given document or shadow root that
+	// has the focus, or has it in its shadow tree, or null if there is none.
+	function focusedIn(root) {
+		for (let n = focused; n && n.isConnected;) {
+			const r = n.getRootNode();
+			if (r === root) return n;
+			n = r instanceof ShadowRoot ? r.host : null;
+		}
+		return null;
+	}
+
+	// editable returns whether the given element is edited as text, by its
+	// contenteditable attribute.
+	function editable(el) {
+		const v = el.getAttribute("contenteditable");
+		return v !== null && v !== "false";
+	}
+
+	// typeKey does the default action of the given keydown event in the
+	// focused editable element: it dispatches the input events of the key,
+	// for the editors that change their text by them (as the math fields of
+	// MathLive). It does not change the content of the element itself.
+	function typeKey(t, ev) {
+		if (ev.ctrlKey || ev.metaKey) return;
+		let data = null, inputType = "insertText";
+		if (ev.key.length > 0 && [...ev.key].length === 1) data = ev.key;
+		else if (ev.key === "Enter") inputType = "insertParagraph";
+		else if (ev.key === "Backspace") inputType = "deleteContentBackward";
+		else if (ev.key === "Delete") inputType = "deleteContentForward";
+		else return;
+		const fire = e => { e.isTrusted = true; return t.dispatchEvent(e); };
+		const opts = { bubbles: true, cancelable: true, composed: true, view: g };
+		if ((data !== null || ev.key === "Enter") && !fire(new KeyboardEvent("keypress", Object.assign({ key: ev.key, code: ev.code, keyCode: ev.keyCode }, opts)))) return;
+		if (fire(new InputEvent("beforeinput", Object.assign({ data, inputType }, opts)))) {
+			fire(new InputEvent("input", Object.assign({ data, inputType }, opts, { cancelable: false })));
+		}
+	}
 	let readyState = "loading";
 
 	class Document extends Node {
@@ -2657,7 +2751,7 @@
 		get compatMode() { return "CSS1Compat"; }
 		get visibilityState() { return "visible"; }
 		get hidden() { return false; }
-		get activeElement() { return focused && focused.isConnected ? focused : this.body; }
+		get activeElement() { return focusedIn(this) || this.body; }
 		get currentScript() { return wrap(D.currentScript()); }
 		get scrollingElement() { return this.documentElement; }
 		get forms() { return this.querySelectorAll("form"); }
@@ -2839,7 +2933,7 @@
 	class ShadowRoot extends DocumentFragment {
 		get host() { return wrap(shadowHosts.get(this[ID])); }
 		get mode() { const s = shadows.get(this.host); return s ? s.mode : "open"; }
-		get activeElement() { return null; }
+		get activeElement() { return focusedIn(this); }
 		get adoptedStyleSheets() { return this._adopted || (this._adopted = []); }
 		set adoptedStyleSheets(v) { setAdopted(this, v); }
 	}
@@ -3222,7 +3316,7 @@
 			D.importModule(newCallback((u, err) => {
 				if (err) reject(new TypeError("Failed to import " + spec + ": " + err));
 				else {
-					try { resolve(requireModule(u)); } catch (e) { reject(e); }
+					try { resolve(importModule(u)); } catch (e) { reject(e); }
 				}
 			}), String(spec), base);
 		});
@@ -3230,9 +3324,9 @@
 
 	// The registry of modules (see modules.go): each is evaluated when it
 	// is first required, once.
-	const modules = new Map(); // url -> { deps, factory, module, error }
-	function defineModule(url, deps, factory) {
-		if (!modules.has(url)) modules.set(url, { deps, factory, module: null, error: null });
+	const modules = new Map(); // url -> { deps, factory, isAsync, module, error, promise }
+	function defineModule(url, deps, factory, isAsync) {
+		if (!modules.has(url)) modules.set(url, { deps, factory, isAsync, module: null, error: null, promise: null });
 	}
 	function requireModule(url) {
 		const m = modules.get(url);
@@ -3245,13 +3339,47 @@
 			if (u === undefined) throw new TypeError("Failed to resolve module specifier \"" + spec + "\" from " + url);
 			return requireModule(u);
 		};
+		// a module with a top-level await calls this with its code (see
+		// asyncModule), which is done when the promise is
+		const runAsync = f => {
+			if (!m.module.exports.__esModule) Object.defineProperty(m.module.exports, "__esModule", { value: true });
+			m.promise = f(getters => {
+				for (const k of Object.keys(getters)) Object.defineProperty(m.module.exports, k, { get: getters[k], enumerable: true, configurable: true });
+			}).then(() => { m.promise = null; }, e => { m.promise = null; m.error = e; throw e; });
+			m.promise.catch(() => {}); // (it is reported by what imports it)
+		};
 		try {
-			m.factory.call(undefined, m.module.exports, req, m.module);
+			m.factory.call(undefined, m.module.exports, req, m.module, runAsync);
 		} catch (e) {
 			m.error = e;
 			throw e;
 		}
 		return m.module.exports;
+	}
+	// importModule evaluates the module and those that it imports, and
+	// returns its exports, or a promise of them if any of these has a
+	// top-level await, which what imports it waits for.
+	function importModule(url) {
+		const order = [], seen = new Set();
+		let wait = false;
+		const visit = u => {
+			const m = modules.get(u);
+			if (!m || seen.has(u) || (m.module && !m.promise)) return;
+			seen.add(u);
+			for (const spec of Object.keys(m.deps)) visit(m.deps[spec]);
+			if (m.isAsync) wait = true;
+			order.push(u);
+		};
+		visit(url);
+		if (!wait) return requireModule(url);
+		return (async () => {
+			for (const u of order) {
+				requireModule(u);
+				const m = modules.get(u);
+				if (m.promise) await m.promise;
+			}
+			return requireModule(url);
+		})();
 	}
 
 	// ---- URL ----
@@ -4735,7 +4863,9 @@
 		// _record records the change of the given type of the node of the
 		// given id, if it observes it.
 		_record(type, id, init) {
-			for (let n = id, own = true; n; n = D.parent(n) || shadowHosts.get(n), own = false) {
+			// (not of a shadow tree from outside of it, as in browsers: the math
+			// fields of MathLive took their own rendering for a new value)
+			for (let n = id, own = true; n; n = D.parent(n), own = false) {
 				const o = this._targets.get(n);
 				if (!o || (!own && !o.subtree)) continue;
 				if (type === "attributes" && (!o.attributes || (o.attributeFilter && !o.attributeFilter.includes(init.attributeName)))) continue;
@@ -5605,7 +5735,7 @@
 		} },
 		localStorage: storageProxy("local"), sessionStorage: storageProxy("session"),
 		performance, crypto, customElements,
-		devicePixelRatio: 1, status: "", isSecureContext: true, BroadcastChannel,
+		status: "", isSecureContext: true, BroadcastChannel,
 		OffscreenCanvas, CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D, CanvasGradient, CanvasPattern, TextMetrics, Path2D, ImageData, ImageBitmap,
 		DOMMatrix, DOMMatrixReadOnly, WebKitCSSMatrix: DOMMatrix, DOMPoint, DOMPointReadOnly,
 		Node, Element, HTMLElement, Text, Comment, CDATASection, ProcessingInstruction, CharacterData, Document, HTMLDocument, DocumentFragment, DocumentType, Range, Window,
@@ -5635,7 +5765,7 @@
 		Function: FunctionProxy,
 		__dynamicImport: dynamicImport,
 		__defineModule: defineModule,
-		__requireModule: requireModule,
+		__importModule: importModule,
 		NodeFilter: { SHOW_ALL: 0xFFFFFFFF, SHOW_ELEMENT: 1, SHOW_TEXT: 4, SHOW_COMMENT: 128, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
 		DOMException,
 		CSS: { supports() { return false; }, escape: cssEscape },
@@ -5697,6 +5827,8 @@
 	for (const [k, f] of [["scrollX", 0], ["pageXOffset", 0], ["scrollY", 1], ["pageYOffset", 1]]) {
 		Object.defineProperty(g, k, { get() { return D.scroll()[f]; }, configurable: true });
 	}
+	Object.defineProperty(g, "devicePixelRatio", { get() { return D.pixelRatio(); },
+		set(v) { Object.defineProperty(g, "devicePixelRatio", { value: v, writable: true, configurable: true }); }, configurable: true }); // (replaceable, as in browsers)
 	Object.defineProperty(g, "origin", { get() { return location.origin; }, configurable: true });
 	// the window of the page that this one is in a frame of, and the top
 	// one (this window if it is not in a frame)
@@ -5742,9 +5874,10 @@
 		if (init.checked !== undefined) {
 			// a radio button that is checked unchecks the others of its group
 			if (init.checked && t.type === "radio") t.checked = true;
-			else checks.set(t, !!init.checked);
+			else setCheck(t, !!init.checked);
 		}
 		t.dispatchEvent(ev);
+		if (type === "keydown" && !ev.defaultPrevented && t === focused && editable(t)) typeKey(t, ev);
 		if (type === "click" && !ev.defaultPrevented) {
 			summaryActivation(t);
 			labelActivation(t);
@@ -5831,6 +5964,8 @@
 		e.isTrusted = true;
 		c.dispatchEvent(e);
 	}
+	D.blurFocused = function () { if (focused) focused.blur(); };
+
 	D.press = function (id, down, init) {
 		const captured = !down && pointerCapture && pointerCapture.isConnected ? pointerCapture : null;
 		const t = captured || wrap(id);
@@ -5847,6 +5982,13 @@
 			const me = new MouseEvent(down ? "mousedown" : "mouseup", opts);
 			me.isTrusted = true;
 			t.dispatchEvent(me);
+			// a press outside of the editable element that has the focus
+			// takes it, as in browsers
+			if (down && !me.defaultPrevented && focused && editable(focused)) {
+				let n = focused;
+				while (n && !me._path.includes(n)) { const r = n.getRootNode(); n = r instanceof ShadowRoot ? r.host : null; }
+				if (!n) focused.blur();
+			}
 		}
 		if (!down) releaseCapture();
 	};
@@ -6064,6 +6206,30 @@
 	// the DOM (EventTarget), and of the other objects of the browser, is a
 	// proxy of Object.prototype that reports them (as for the functions
 	// of browsers that a captcha uses, whose errors it catches)
+	// WebGPU, which is loaded when a page first gets any of it (there is
+	// none on the web)
+	if (D.gpuLoad) {
+		Object.defineProperty(navigator, "gpu", { get() { return webgpu().gpu; }, configurable: true, enumerable: true });
+		for (const k of ["", "Adapter", "AdapterInfo", "BindGroup", "BindGroupLayout", "Buffer", "BufferUsage", "CanvasContext", "ColorWrite", "CommandBuffer", "CommandEncoder",
+			"CompilationInfo", "CompilationMessage", "ComputePassEncoder", "ComputePipeline", "Device", "DeviceLostInfo", "Error", "ExternalTexture", "InternalError",
+			"MapMode", "OutOfMemoryError", "PipelineError", "PipelineLayout", "QuerySet", "Queue", "RenderBundle", "RenderBundleEncoder", "RenderPassEncoder",
+			"RenderPipeline", "Sampler", "ShaderModule", "ShaderStage", "SupportedFeatures", "SupportedLimits", "Texture", "TextureUsage", "TextureView",
+			"UncapturedErrorEvent", "ValidationError"]) {
+			const set = value => Object.defineProperty(g, "GPU" + k, { value, writable: true, configurable: true });
+			Object.defineProperty(g, "GPU" + k, { get() { const v = webgpu().globals["GPU" + k]; set(v); return v; }, set, configurable: true });
+		}
+	}
+
+	// WebRTC, as WebGPU
+	if (D.rtcLoad) {
+		let loaded = null;
+		const rtc = () => loaded || (loaded = D.rtcLoad()(D, { domException, DOMException, EventTarget, Event, MessageEvent, Blob, newCallback, defineSimpleHandlers }));
+		for (const k of ["PeerConnection", "SessionDescription", "IceCandidate", "DataChannel", "PeerConnectionIceEvent", "DataChannelEvent", "Error", "ErrorEvent"]) {
+			const set = value => Object.defineProperty(g, "RTC" + k, { value, writable: true, configurable: true });
+			Object.defineProperty(g, "RTC" + k, { get() { const v = rtc()["RTC" + k]; set(v); return v; }, set, configurable: true });
+		}
+	}
+
 	let traceGlobal = null;
 	if (D.tracing()) {
 		const seen = new Set();

@@ -23,6 +23,7 @@ import (
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/htmlcore/htmlengine"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
@@ -1896,4 +1897,87 @@ setInterval(() => { read = innerWidth; }, 1);</script></body></html>`,
 		time.Sleep(100 * time.Millisecond)
 		assert.Equal(t, n, run("String(resizes)"), "once")
 	})
+}
+
+// TestScriptsEditableKeys tests an editor that gets the keys by the input
+// events of an editable element in its shadow tree, which it focuses when
+// it is clicked (as the math fields of MathLive): it gets the keys typed in
+// the page, until something else is clicked; and changes in its shadow tree
+// are not reported to the observers outside of it.
+func TestScriptsEditableKeys(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{"/": `<html><body style="margin:0">
+<div id="ed" style="height:100px;width:200px"></div><div id="other" style="height:100px;width:200px;background:#eee"></div><script>
+const ed = document.getElementById("ed"), log = [];
+const r = ed.attachShadow({ mode: "open" });
+r.innerHTML = '<p id="shown">text</p><span id="sink" contenteditable="true"></span>';
+const sink = r.getElementById("sink");
+new MutationObserver(() => log.push("mutated")).observe(ed, { childList: true, characterData: true, subtree: true });
+sink.addEventListener("keydown", e => { if (e.key === "x") e.preventDefault(); });
+sink.addEventListener("input", e => { log.push(e.data || e.inputType); r.getElementById("shown").textContent += e.data; });
+for (const k of ["focus", "blur"]) ed.addEventListener(k, () => log.push(k + ":" + document.activeElement.id + ":" + (r.activeElement && r.activeElement.id)));
+ed.addEventListener("click", () => sink.focus());
+</script></body></html>`})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		src := b.Scene.RenderWindow().SystemWindow.Events()
+		click := func(x, y float32) {
+			b.AsyncLock()
+			pt := pg.viewportPos().Add(math32.Vec2(x, y).MulScalar(pg.pxDots())).ToPoint()
+			b.AsyncUnlock()
+			src.MouseMove(pt)
+			src.MouseButton(events.MouseDown, events.Left, pt, 0)
+			src.MouseButton(events.MouseUp, events.Left, pt, 0)
+		}
+		logged := func(want string) {
+			t.Helper()
+			var got any
+			ok := eventually(func() bool {
+				got, _ = pg.scripts.engine.RunString(`log.join(" ")`)
+				return got == want
+			})
+			assert.True(t, ok, "%v, not %v", got, want)
+		}
+		click(20, 20)
+		logged("focus:ed:sink")
+		settle(pg)
+		for _, r := range "ax+" {
+			src.KeyChord(r, 0, 0)
+		}
+		src.KeyChord(0, key.CodeBackspace, 0)
+		logged("focus:ed:sink a + deleteContentBackward")
+		click(20, 150)
+		logged("focus:ed:sink a + deleteContentBackward blur::null")
+		src.KeyChord('b', 0, 0)
+		time.Sleep(50 * time.Millisecond)
+		logged("focus:ed:sink a + deleteContentBackward blur::null")
+	})
+}
+
+// TestScriptsEnterWhileRunning tests submitting a form with Enter as the
+// scripts of the page run, which reads the state of its controls that the
+// scripts have changed: it does not run them in the goroutine of the events
+// of the window (as for a search of craigslist.org, which crashed).
+func TestScriptsEnterWhileRunning(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><form action="/search"><input id="q" name="q" value="desk"><input type="checkbox" name="a" id="a" style="display:none">
+<input type="checkbox" name="b" id="b" style="display:none" checked></form><script>
+document.getElementById("a").checked = true;
+document.getElementById("b").checked = false;
+var n = 0;
+setInterval(() => { const end = Date.now() + 20; while (Date.now() < end) [1, 2, 3].map(x => { n += x; return Math.max(n, x); }); }, 1);
+</script></body></html>`,
+		"/search": `<html><body><p>Results</p></body></html>`,
+	})
+	core.RenderImage(b, func() { pg.wait(); time.Sleep(100 * time.Millisecond) }, func() {
+		b.AsyncLock()
+		pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if tf, ok := cw.(*core.TextField); ok {
+				tf.HandleEvent(events.NewKey(events.KeyChord, '\r', key.CodeReturnEnter, 0))
+				return tree.Break
+			}
+			return tree.Continue
+		})
+		b.AsyncUnlock()
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "Results") }), pageTexts(b, pg))
+	})
+	assert.Equal(t, "https://example.com/search?q=desk&a=on", pg.currentURL())
 }

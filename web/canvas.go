@@ -107,8 +107,8 @@ func (ps *pageScripts) showCanvas(n *html.Node, frame *image.RGBA) {
 		c.covered, c.checked = covered, time.Now()
 		pc.mu.Unlock()
 	}
-	if !c.covered && box.Image != nil {
-		box.Image.NeedsRender() // (the box is rendered as a whole, see [pageVideo.show])
+	if !c.covered {
+		box.NeedsFrame()
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/htmlcore/htmlengine"
@@ -99,4 +100,51 @@ window.addEventListener("load", () => { document.getElementById("p").innerHTML =
 		run(`b.drawImage(document.getElementById("i"), 0, 0, 60, 40)`)
 		require.True(t, shows("b", 30, 20, color.RGBA{0, 255, 0, 255}), "an image of the page")
 	})
+}
+
+// TestPageCanvasUnderLayer tests that a fixed canvas under the text of a page
+// with a background of its own (as that of kaioreilly.com, over the lines of
+// a grid) is drawn by the GPU, without rendering the text over it for each of
+// its frames, at the resolution of the screen, by the pixel ratio.
+func TestPageCanvasUnderLayer(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{"/": `<html><body style="margin:0;background:linear-gradient(#0f0,#0f0)">
+<canvas id="c" style="position:fixed;inset:0;z-index:0"></canvas>
+<div style="position:relative;z-index:1;height:300px"><div style="width:50px;height:50px;background:#00f"></div></div><script>
+const c = document.getElementById("c"), x = c.getContext("2d"), r = devicePixelRatio;
+c.width = Math.round(200 * r); c.height = Math.round(100 * r); c.style.width = "200px"; c.style.height = "100px";
+function draw(s) { x.setTransform(r, 0, 0, r, 0, 0); x.fillStyle = s; x.fillRect(0, 0, 200, 60); }
+draw("#ff0");
+</script></body></html>`})
+	var box *htmlengine.CanvasBox
+	var dp float32
+	var at image.Point
+	img := core.RenderImage(b, func() { settle(pg) }, func() {
+		b.AsyncLock()
+		pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if cb, ok := cw.(*htmlengine.CanvasBox); ok {
+				box = cb
+			}
+			return tree.Continue
+		})
+		require.NotNil(t, box)
+		assert.True(t, box.StartsLayer())
+		dp, at = pg.pxDots(), pg.viewportPos().ToPoint()
+		assert.InDelta(t, 200*dp, box.VideoFrame().Rect.Dx(), 1)
+		b.AsyncUnlock()
+		_, err := pg.scripts.engine.RunString(`draw("#f00")`)
+		require.NoError(t, err)
+	}, func() {
+		assert.Eventually(t, func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			return box.VideoFrame().RGBAAt(5, 5) == color.RGBA{255, 0, 0, 255} && box.Image.Image == nil
+		}, 3*time.Second, 10*time.Millisecond)
+	})
+	px := func(x, y float32) color.RGBA {
+		return color.RGBAModel.Convert(img.At(at.X+int(x*dp), at.Y+int(y*dp))).(color.RGBA)
+	}
+	assert.Equal(t, color.RGBA{0, 0, 255, 255}, px(20, 20), "over the canvas")
+	assert.Equal(t, color.RGBA{255, 0, 0, 255}, px(100, 20), "the last frame")
+	assert.Equal(t, color.RGBA{0, 255, 0, 255}, px(100, 80), "seen through the canvas")
+	assert.Equal(t, color.RGBA{0, 255, 0, 255}, px(300, 20))
 }

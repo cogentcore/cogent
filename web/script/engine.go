@@ -121,6 +121,15 @@ type Options struct {
 	// in CSS px (as for innerWidth).
 	Viewport func() (w, h float32)
 
+	// FocusKeys, if set, gives the page the focus, for the keys of an
+	// editable element that a script focused (see [Engine.KeyFocus]).
+	// It is called with the lock.
+	FocusKeys func()
+
+	// PixelRatio, if set, returns the number of pixels of the screen of a
+	// CSS px (as for devicePixelRatio). It is called without the lock.
+	PixelRatio func() float32
+
 	// Scroll, if set, returns the position that the page is scrolled to
 	// and its size, that it scrolls in, in CSS px (as for scrollY and
 	// scrollHeight), as of its last layout. It is called without the lock,
@@ -214,6 +223,7 @@ const maxCallStack = 10000
 // Engine runs the scripts of a page (see the package documentation).
 type Engine struct {
 	canvas scriptCanvas // the canvases of the page (see canvas.go)
+	gpu    gpuState     // the WebGPU of the page (see webgpu.go)
 
 	// moveMu guards movePending, the pending move of the mouse, which is
 	// dispatched in a task (see Engine.Move), and replaced by later moves
@@ -233,6 +243,14 @@ type Engine struct {
 	// focusRequest is the element that a script last focused (with focus),
 	// if the page has not been rendered since (see [Engine.TakeFocus]).
 	focusRequest *html.Node
+
+	// keyFocus is the editable element that a script focused, if it still
+	// has the focus (see [Engine.KeyFocus]).
+	keyFocus atomic.Pointer[html.Node]
+
+	// keysRequest is whether the page needs to get the focus for keyFocus
+	// (see [Engine.focusKeys]).
+	keysRequest bool
 
 	// composing is whether the nodes of the document are linked as its
 	// composed tree (see Engine.compose), and composed is the state of it.
@@ -265,7 +283,9 @@ type Engine struct {
 	timers  map[int]*time.Timer
 	timerID int
 	fetches map[int]*scriptFetch  // the requests of fetch that are not done
+	checks  map[*html.Node]bool   // of the controls (see Checked)
 	sockets map[int]*scriptSocket // the WebSockets that are not closed
+	rtc     rtcState              // the RTCPeerConnections
 	blobs   map[string]blob       // the object URLs of blobs (URL.createObjectURL)
 
 	// mediaSources are the MediaSources of the page, by their object URLs
@@ -557,6 +577,8 @@ func (e *Engine) Close() {
 	e.closeMediaSources()
 	e.closeFetches()
 	e.closeSockets()
+	e.closeRTC()
+	e.closeGPU()
 }
 
 var errClosed = errors.New("the page is closed")
@@ -584,6 +606,7 @@ func (e *Engine) loop() {
 			e.runTask(task)
 			e.unlockTask()
 			e.presentCanvases()
+			e.presentGPUCanvases()
 			gone := e.lockLost
 			e.lockMu.Lock()
 			e.taskLock, e.taskUnlock, e.taskLocked, e.lockLost = nil, nil, false, false
@@ -593,6 +616,7 @@ func (e *Engine) loop() {
 				go e.Close() // the page is gone
 				continue
 			}
+			e.focusKeys(lock, unlock)
 			e.renderSoon(lock, unlock)
 			e.done()
 		}
@@ -1065,6 +1089,38 @@ func (e *Engine) TakeFocus() *html.Node {
 	n := e.focusRequest
 	e.focusRequest = nil
 	return n
+}
+
+// KeyFocus returns the element edited by scripts (with contenteditable) that
+// a script focused, if it still has the focus, which gets the keys that are
+// typed in the page. It can be called in any goroutine.
+func (e *Engine) KeyFocus() *html.Node { return e.keyFocus.Load() }
+
+// focusKeys gives the page the focus if a script focused an editable
+// element in the task that ran: at once, not when the page is next rendered,
+// which can be a while later, so that no keys typed until then are lost.
+func (e *Engine) focusKeys(lock func() bool, unlock func()) {
+	if !e.keysRequest || e.loading {
+		return
+	}
+	e.keysRequest = false
+	if e.keyFocus.Load() == nil || (lock != nil && !lock()) {
+		return
+	}
+	if lock != nil {
+		defer unlock()
+	}
+	e.opts.FocusKeys()
+}
+
+// Blur takes the focus from the given element, if it has it, as when the
+// user focuses something else in the app.
+func (e *Engine) Blur(n *html.Node) {
+	e.Post(func() {
+		if e.keyFocus.Load() == n {
+			e.callPrelude("blurFocused")
+		}
+	})
 }
 
 // expensiveRender is the time of rendering a page above which the renders

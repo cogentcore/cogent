@@ -5,7 +5,10 @@
 package web
 
 import (
+	"os/exec"
+	"runtime"
 	"strings"
+	"sync"
 
 	"cogentcore.org/core/colors/matcolor"
 	"cogentcore.org/core/core"
@@ -51,6 +54,12 @@ type SettingsData struct { //types:add
 	// reloaded) after it, or the theme, is changed.
 	DarkPages bool
 
+	// ReduceMotion tells the scripts of pages that reduced motion is
+	// preferred, so that pages that animate by them start still (as with a
+	// play button). It is also on when it is in the settings of the system
+	// (on macOS). The animations of CSS are never run.
+	ReduceMotion bool
+
 	// Bookmarks are the bookmarks of pages, which are edited with
 	// [EditBookmarks]: the top-level ones are in the bookmarks bar of the
 	// browser, and groups have bookmarks in them.
@@ -72,6 +81,22 @@ func (se *SettingsData) Apply() {
 		se.UserAgent = defaultUserAgent
 	}
 	htmlengine.UserAgent = se.UserAgent
+}
+
+// systemReduceMotion is whether reduced motion is on in the accessibility
+// settings of the system, as of when a page first asks for it (on macOS).
+var systemReduceMotion = sync.OnceValue(func() bool {
+	if runtime.GOOS != "darwin" {
+		return false
+	}
+	out, err := exec.Command("defaults", "read", "com.apple.Accessibility", "ReduceMotionEnabled").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "1"
+})
+
+// reduceMotion returns whether the scripts of pages are told that reduced
+// motion is preferred (see [SettingsData.ReduceMotion]).
+func (se *SettingsData) reduceMotion() bool {
+	return se.ReduceMotion || systemReduceMotion()
 }
 
 // darkPages returns whether pages are read in dark colors now (see

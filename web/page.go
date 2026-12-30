@@ -33,6 +33,7 @@ import (
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
 	"cogentcore.org/core/tree"
 	"golang.org/x/net/html"
@@ -146,6 +147,10 @@ type Page struct {
 	// scripts, which run without its lock.
 	viewportW, viewportH atomic.Uint32
 
+	// dots is the number of pixels of a CSS px in the last layout of the
+	// page (as float32 bits), for its scripts (see Page.pixelRatio).
+	dots atomic.Uint32
+
 	// scrolled is where the page is scrolled to in its last layout, or
 	// after it, for its scripts, which run without its lock.
 	scrolled atomic.Pointer[pageScroll]
@@ -219,6 +224,26 @@ func (pg *Page) Init() {
 	pg.On(events.MouseLeave, func(e events.Event) {
 		if ps := pg.scripts; ps != nil {
 			ps.hoverAt(image.Point{-1, -1})
+		}
+	})
+	// and the keys typed in an editable element that they focused, while
+	// the page has the focus for it (see focusKeys)
+	pg.On(events.KeyChord, func(e events.Event) {
+		ps := pg.scripts
+		if ps == nil || ps.engine == nil {
+			return
+		}
+		if n := ps.engine.KeyFocus(); n != nil {
+			e.SetHandled()
+			props := keyProps(e)
+			ps.engine.Dispatch(n, "keydown", props, func(bool) { ps.engine.Dispatch(n, "keyup", props, nil) })
+		}
+	})
+	pg.On(events.FocusLost, func(e events.Event) {
+		if ps := pg.scripts; ps != nil && ps.engine != nil {
+			if n := ps.engine.KeyFocus(); n != nil {
+				ps.engine.Blur(n)
+			}
 		}
 	})
 	pg.Styler(func(s *styles.Style) {
@@ -594,6 +619,26 @@ func (pg *Page) pxDots() float32 {
 	return t.Styles.UnitContext.Dots(units.UnitDp) * t.zoomFactor()
 }
 
+// pixelRatio returns the number of pixels of a CSS px in the page, with its
+// zoom, as of its last layout, for its scripts (as devicePixelRatio), or
+// that of the screen before it has one. It does not need the lock.
+func (pg *Page) pixelRatio() float32 {
+	if d := math.Float32frombits(pg.dots.Load()); d > 0 {
+		return d
+	}
+	return htmlengine.DevicePixelRatio()
+}
+
+// focusKeys gives the page itself the focus, for the keys of an editable
+// element that a script focused, which has no widget that gets keys (see
+// [script.Engine.KeyFocus]).
+func (pg *Page) focusKeys() {
+	// (only while it is focused, so that Tab does not stop at the page)
+	pg.Styles.SetAbilities(true, abilities.Focusable)
+	pg.SetFocusQuiet()
+	pg.Styles.SetAbilities(false, abilities.Focusable)
+}
+
 // zoomLevels are the zoom factors that zooming in and out steps through,
 // as in browsers.
 var zoomLevels = []float32{0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5}
@@ -713,7 +758,9 @@ func (pg *Page) SizeFinal() {
 	// widgets without the lock of the page (see pageScripts.viewportSize)
 	w, h := math.Float32bits(pg.viewportWidth()), math.Float32bits(pg.viewportHeight())
 	lastW, lastH := pg.viewportW.Swap(w), pg.viewportH.Swap(h)
-	if ps := pg.scripts; (w != lastW || h != lastH) && ps != nil && ps.engine != nil {
+	dots := math.Float32bits(pg.pxDots())
+	lastDots := pg.dots.Swap(dots)
+	if ps := pg.scripts; (w != lastW || h != lastH || dots != lastDots) && ps != nil && ps.engine != nil {
 		ps.engine.Post(func() {
 			if ps.shown {
 				ps.resizeIfNeeded()
