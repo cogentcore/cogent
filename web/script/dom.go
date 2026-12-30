@@ -273,7 +273,12 @@ func (e *Engine) defineDOM() {
 	syntaxError := func(msg string) *goja.Object {
 		return vm.NewGoError(&domException{name: "SyntaxError", msg: msg})
 	}
-	compile := func(sel string) cascadia.Matcher {
+	compile := func(sel string, n *html.Node) cascadia.Matcher {
+		if isXML(n) {
+			if x, ok := parseXMLSelector(sel); ok {
+				return x
+			}
+		}
 		g, err := cascadia.ParseGroup(sel)
 		if err != nil && (strings.Contains(sel, ":is(") || strings.Contains(sel, ":where(")) {
 			if rg, rerr := cascadia.ParseGroup(rewriteIsWhere(sel)); rerr == nil {
@@ -467,11 +472,11 @@ func (e *Engine) defineDOM() {
 		return goja.Undefined()
 	})
 	// create creates an element with the given name, in the given
-	// namespace ("svg" or "math", whose names keep their case, as
-	// linearGradient, or "" for HTML).
+	// namespace ("svg", "math" or one of [xmlNamespace], whose names keep
+	// their case, as linearGradient, or "" for HTML).
 	set("create", func(call goja.FunctionCall) goja.Value {
 		tag, ns := str(call, 0), str(call, 1)
-		if ns != "svg" && ns != "math" {
+		if ns != "svg" && ns != "math" && !strings.HasPrefix(ns, "xml") {
 			ns = ""
 			tag = strings.ToLower(tag)
 		}
@@ -603,13 +608,73 @@ func (e *Engine) defineDOM() {
 		}
 		return id(doc)
 	})
+	// parseXML parses the given XML document, and toXML returns the XML of
+	// the given node.
+	set("parseXML", func(call goja.FunctionCall) goja.Value {
+		return id(parseXML(str(call, 0)))
+	})
+	set("toXML", func(call goja.FunctionCall) goja.Value {
+		var b strings.Builder
+		if n := node(arg(call, 0)); n != nil {
+			serializeXML(&b, n, map[string]string{"": ""})
+		}
+		return vm.ToValue(b.String())
+	})
+	set("isXML", func(call goja.FunctionCall) goja.Value {
+		n := node(arg(call, 0))
+		return vm.ToValue(n != nil && isXML(n))
+	})
+	// nsURI returns the URI of the namespace of the given element.
+	set("nsURI", func(call goja.FunctionCall) goja.Value {
+		if n := node(arg(call, 0)); n != nil && n.Namespace != "xml" {
+			return vm.ToValue(namespaceURI(n.Namespace))
+		}
+		return goja.Null()
+	})
+	// prefixURI returns the URI that the given prefix has at the given node.
+	set("prefixURI", func(call goja.FunctionCall) goja.Value {
+		if uri := lookupPrefix(node(arg(call, 0)), str(call, 1)); uri != "" {
+			return vm.ToValue(uri)
+		}
+		return goja.Null()
+	})
+	// byTag returns the elements in the given node with the given name, or,
+	// if a URI is given, with that local name in its namespace ("*" is any).
+	set("byTag", func(call goja.FunctionCall) goja.Value {
+		n, name := node(arg(call, 0)), str(call, 1)
+		uri, byURI := "", !goja.IsUndefined(arg(call, 2))
+		if byURI && !goja.IsNull(arg(call, 2)) {
+			uri = str(call, 2)
+		}
+		lower := strings.ToLower(name)
+		var ids []any
+		if n != nil {
+			walk(n, func(c *html.Node) bool {
+				if c == n || c.Type != html.ElementNode {
+					return true
+				}
+				ok := name == "*"
+				if byURI {
+					_, l := splitName(c.Data)
+					ok = (ok || l == name) && (uri == "*" || namespaceURI(c.Namespace) == uri)
+				} else if !ok {
+					ok = c.Data == name || c.Namespace == "" && c.Data == lower
+				}
+				if ok {
+					ids = append(ids, ni.id(c))
+				}
+				return true
+			})
+		}
+		return vm.NewArray(ids...)
+	})
 	set("query", func(call goja.FunctionCall) goja.Value {
 		n := node(arg(call, 0))
 		if n == nil {
 			return vm.ToValue(0)
 		}
 		defer scoped(n)()
-		sel := compile(scopeSelector(str(call, 1), n))
+		sel := compile(scopeSelector(str(call, 1), n), n)
 		var found *html.Node
 		walk(n, func(c *html.Node) bool {
 			if c != n && c.Type == html.ElementNode && sel.Match(c) {
@@ -625,7 +690,7 @@ func (e *Engine) defineDOM() {
 		var ids []any
 		if n != nil {
 			defer scoped(n)()
-			sel := compile(scopeSelector(str(call, 1), n))
+			sel := compile(scopeSelector(str(call, 1), n), n)
 			walk(n, func(c *html.Node) bool {
 				if c != n && c.Type == html.ElementNode && sel.Match(c) {
 					ids = append(ids, ni.id(c))
@@ -641,7 +706,7 @@ func (e *Engine) defineDOM() {
 			return vm.ToValue(false)
 		}
 		defer scoped(n)()
-		return vm.ToValue(compile(scopeSelector(str(call, 1), n)).Match(n))
+		return vm.ToValue(compile(scopeSelector(str(call, 1), n), n).Match(n))
 	})
 	set("byId", func(call goja.FunctionCall) goja.Value {
 		n := node(arg(call, 0))

@@ -19,6 +19,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 
 	"cogentcore.org/cogent/web/gpuscope"
 	"cogentcore.org/core/gpu"
@@ -54,6 +55,8 @@ type gpuState struct {
 
 	canvases map[*html.Node]*gpuCanvas
 
+	gl glState
+
 	// devices are those of the page, with the mutex of the engine.
 	devices []*gpuDevice
 }
@@ -67,6 +70,9 @@ type gpuDevice struct {
 	dev   *wgpu.Device
 	queue *wgpu.Queue
 	obj   *goja.Object
+
+	// webgl is whether it is for WebGL, of which the page knows nothing.
+	webgl bool
 
 	// mu is held for the calls whose errors are gotten, as the scopes for
 	// them are those of the device.
@@ -84,7 +90,7 @@ type gpuDevice struct {
 	logged int
 
 	// waiting is the number of callbacks that are waited for, for which
-	// the device is polled, unless closed (as the page is).
+	// the device is polled, and closed is whether the page is.
 	waiting atomic.Int32
 	polling atomic.Bool
 	closed  atomic.Bool
@@ -159,7 +165,27 @@ func (d *gpuDevice) raise(kind, message string) {
 		d.e.logf(slog.LevelWarn, "WebGPU: too many errors, no more are shown")
 	}
 	d.logged++
+	if d.webgl {
+		return
+	}
 	d.e.Post(func() { d.e.gpuHook("uncaptured", d.obj, kind, message) })
+}
+
+// lostCallback returns the callback of the wgpu device for when it is lost,
+// other than by the page, which calls the given function in a task of the
+// page. It does not hold the device (or the page): the wgpu package keeps the
+// callback for as long as the program runs, and with it, it kept each page
+// that had a device in memory, with all of its resources of the GPU, as the
+// examples of threejs.org, at 100 MB each.
+func (d *gpuDevice) lostCallback(lost func(d *gpuDevice, message string)) wgpu.DeviceLostCallback {
+	w := weak.Make(d)
+	return func(reason wgpu.DeviceLostReason, message string) {
+		d := w.Value()
+		if d == nil || reason != wgpu.DeviceLostReasonUnknown || d.closed.Load() {
+			return
+		}
+		d.e.Post(func() { lost(d, message) })
+	}
 }
 
 // lose makes the device lost, for the given reason of WebGPU.
@@ -183,9 +209,21 @@ func (d *gpuDevice) wait() (done func()) {
 	return sync.OnceFunc(func() { d.waiting.Add(-1) })
 }
 
+// poll polls the device while callbacks are waited for: also once the page is
+// closed, for at most closedPoll, as the wgpu package keeps a callback, and
+// the page with it, until it is called.
 func (d *gpuDevice) poll() {
+	const closedPoll = 10 * time.Second
+	var end time.Time // of polling a closed page
 	pause := 100 * time.Microsecond
-	for !d.closed.Load() {
+	for {
+		if d.closed.Load() {
+			if end.IsZero() {
+				end = time.Now().Add(closedPoll)
+			} else if time.Now().After(end) {
+				return
+			}
+		}
 		n := d.waiting.Load()
 		if n == 0 {
 			d.polling.Store(false)
@@ -324,6 +362,7 @@ func (e *Engine) gpuReject(p gpuPromise, name, msg string) {
 // prototypes of its classes their methods.
 func (e *Engine) defineGPU(set func(name string, f func(call goja.FunctionCall) goja.Value)) {
 	vm := e.vm
+	e.defineWebGL(set)
 	set("gpuLoad", func(call goja.FunctionCall) goja.Value {
 		prog, err := goja.Compile("webgpu.js", webgpuSource, false)
 		if err == nil {
@@ -341,7 +380,9 @@ func (e *Engine) defineGPU(set func(name string, f func(call goja.FunctionCall) 
 			e.gpu.protos[k] = po.Get(k).ToObject(vm)
 		}
 		e.gpu.hooks = call.Argument(1).ToObject(vm)
-		e.gpu.canvases = map[*html.Node]*gpuCanvas{}
+		if e.gpu.canvases == nil {
+			e.gpu.canvases = map[*html.Node]*gpuCanvas{}
+		}
 		e.gpuDeviceMethods()
 		e.gpuResourceMethods()
 		e.gpuEncoderMethods()
@@ -440,15 +481,10 @@ func (e *Engine) newGPUDevice(p gpuPromise, lost goja.Value, ds gpuDesc) {
 	desc.RequiredLimits = &limits
 	d := &gpuDevice{e: e}
 	d.onLost, _ = goja.AssertFunction(lost)
-	desc.DeviceLostCallback = func(reason wgpu.DeviceLostReason, message string) {
-		if reason != wgpu.DeviceLostReasonUnknown || d.closed.Load() {
-			return
-		}
-		e.Post(func() {
-			e.logf(slog.LevelWarn, "WebGPU: the device was lost: %s", message)
-			d.lose("unknown", message)
-		})
-	}
+	desc.DeviceLostCallback = d.lostCallback(func(d *gpuDevice, message string) {
+		d.e.logf(slog.LevelWarn, "WebGPU: the device was lost: %s", message)
+		d.lose("unknown", message)
+	})
 	d.dev, err = gp.GPU.RequestDevice(desc)
 	if err != nil {
 		e.gpuReject(p, "OperationError", err.Error())

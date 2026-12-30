@@ -39,6 +39,12 @@ type gpuCanvas struct {
 	views  []wgpu.TextureFormat
 	opaque bool
 
+	// gl is the context if it is for WebGL, for which flip is whether the
+	// first row is that at the bottom, and straight whether the colors are
+	// not premultiplied. The texture is that of the context.
+	gl             *glContext
+	flip, straight bool
+
 	// tex is the texture that is drawn on, of the given size, and current
 	// the one that the script has for it, until it is shown.
 	tex     *wgpu.Texture
@@ -187,7 +193,7 @@ func (c *gpuCanvas) copy(done func(im *image.RGBA, buf *wgpu.Buffer)) bool {
 				}
 				var im *image.RGBA
 				if d.do(func() error {
-					im = canvasPixels(buf.GetMappedRange(0, uint(size)), w, h, stride, format, opaque)
+					im = canvasPixels(buf.GetMappedRange(0, uint(size)), w, h, stride, format, opaque, c.flip, c.straight)
 					return buf.TryUnmap()
 				}) != nil {
 					done(nil, nil)
@@ -203,11 +209,16 @@ func (c *gpuCanvas) copy(done func(im *image.RGBA, buf *wgpu.Buffer)) bool {
 	return ok
 }
 
-// canvasPixels returns the image of the given pixels of a texture.
-func canvasPixels(px []byte, w, h, stride int, format wgpu.TextureFormat, opaque bool) *image.RGBA {
+// canvasPixels returns the image of the given pixels of a texture, from
+// their last row if flip is set, and premultiplied here if straight is.
+func canvasPixels(px []byte, w, h, stride int, format wgpu.TextureFormat, opaque, flip, straight bool) *image.RGBA {
 	im := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
-		src, dst := px[y*stride:], im.Pix[y*im.Stride:][:w*4]
+		row := y
+		if flip {
+			row = h - 1 - y
+		}
+		src, dst := px[row*stride:], im.Pix[y*im.Stride:][:w*4]
 		switch format {
 		case wgpu.TextureFormatBGRA8Unorm:
 			src = src[:w*4]
@@ -229,6 +240,12 @@ func canvasPixels(px []byte, w, h, stride int, format wgpu.TextureFormat, opaque
 			}
 			// (the colors are premultiplied, so not more than the alpha)
 			if a := dst[x]; a != 255 {
+				if straight {
+					for i := x - 3; i < x; i++ {
+						dst[i] = uint8((uint32(dst[i])*uint32(a) + 127) / 255)
+					}
+					continue
+				}
 				dst[x-3], dst[x-2], dst[x-1] = min(dst[x-3], a), min(dst[x-2], a), min(dst[x-1], a)
 			}
 		}
@@ -301,6 +318,13 @@ func (c *gpuCanvas) present() {
 // presentGPUCanvases shows the canvases that were drawn on with WebGPU, and
 // their images that have come, after each task.
 func (e *Engine) presentGPUCanvases() {
+	for _, c := range e.gpu.gl.contexts {
+		if n := c.canvas.node; n != nil && e.opts.Canvas != nil && e.inDocument(n) {
+			c.canvas.presentGL()
+		} else {
+			c.Flush()
+		}
+	}
 	for n, c := range e.gpu.canvases {
 		if c.current != nil && c.current.drawn && c.dev != nil {
 			c.current.destroyed = true // (it is of this frame only)
