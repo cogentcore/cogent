@@ -72,8 +72,10 @@ func TestCodeMenus(t *testing.T) {
 				}
 			}
 			assert.Equal(t, "Open recent", menuTexts(core.ButtonByText(b.Scene, "File").Menu)[0])
-			assert.NotNil(t, core.ButtonByText(b.Scene, "Command"))
-			assert.NotNil(t, core.ButtonByText(b.Scene, "Commit"))
+			command, commit := core.ButtonByText(b.Scene, "Command"), core.ButtonByText(b.Scene, "Commit")
+			require.NotNil(t, command)
+			require.NotNil(t, commit)
+			assert.Equal(t, commit.IndexInParent()+1, command.IndexInParent(), "Command is at the end, after Commit")
 			assert.Equal(t, []string{"Help"}, menuTexts(cv.OverflowMenu))
 
 			tv, _, _ := cv.ViewFileInIndex(path("a.txt"), 0)

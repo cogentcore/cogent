@@ -36,7 +36,7 @@ The overall settings for the app, in the **Settings** item of the menu at the en
 
 ## Layout
 
-The toolbar starts with the name of the project, followed by the **File**, **Edit**, **View**, **Tools**, and **Command** menus, which have everything Code can do, with the keyboard shortcuts. After them are buttons for going back and forward through the places you have been, and for **Build** and **Run**. You can also find any item of the menus by typing part of its name in the menu search (`Control+M`).
+The toolbar starts with the name of the project, followed by the **File**, **Edit**, **View**, and **Tools** menus, which have everything Code can do, with the keyboard shortcuts. After them are buttons for going back and forward through the places you have been, and for **Build**, **Run**, and **Commit**, and the **Command** menu. You can also find any item of the menus by typing part of its name in the menu search (`Control+M`).
 
 The rest of the window has three main areas, separated by splitters:
 
@@ -98,7 +98,7 @@ For Markdown and TeX, Code uses its own built-in parser instead of a language se
 
 ## Build, run, and debug
 
-These are in the **Tools** menu; **Build** and **Run** also have buttons in the toolbar.
+These are in the **Tools** menu; **Build**, **Run**, and **Commit** also have buttons in the toolbar.
 
 * **Build** runs the **BuildCommand** of the project settings; by default `go build -v` for Go, `latexmk -pdf` for TeX, and otherwise `make`.
 * **Run** runs the **RunCommand**; by default `core run` for Go, and otherwise the **RunExec** executable, which you can choose from the context menu of a file in the file tree.
