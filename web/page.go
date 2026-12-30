@@ -146,6 +146,10 @@ type Page struct {
 	// scripts, which run without its lock.
 	viewportW, viewportH atomic.Uint32
 
+	// scrolled is where the page is scrolled to in its last layout, or
+	// after it, for its scripts, which run without its lock.
+	scrolled atomic.Pointer[pageScroll]
+
 	// preLayout is the function of [core.Scene.PreLayout] for the content
 	// of the page, as of its last layout, with which new content is laid
 	// out before it is shown (see [Page.preLayoutContent]).
@@ -177,17 +181,6 @@ type pageMedia struct {
 const mediaDelay = 250 * time.Millisecond
 
 var _ tree.Node = (*Page)(nil)
-
-// ScrollChanged scrolls the page as the frame does, and tells its scripts
-// (see script.Engine.Scrolled), whose scroll handlers and
-// IntersectionObservers check what is shown (as the feeds of reddit.com,
-// which load more as their ends are shown).
-func (pg *Page) ScrollChanged(d math32.Dims, sb *core.Slider) {
-	pg.Frame.ScrollChanged(d, sb)
-	if ps := pg.scripts; ps != nil && ps.engine != nil {
-		ps.engine.Scrolled()
-	}
-}
 
 func (pg *Page) Init() {
 	pg.Frame.Init()
@@ -718,14 +711,70 @@ func (pg *Page) SizeFinal() {
 	pg.Frame.SizeFinal()
 	// the size of the viewport, for the scripts, which do not read the
 	// widgets without the lock of the page (see pageScripts.viewportSize)
-	pg.viewportW.Store(math.Float32bits(pg.viewportWidth()))
-	pg.viewportH.Store(math.Float32bits(pg.viewportHeight()))
+	w, h := math.Float32bits(pg.viewportWidth()), math.Float32bits(pg.viewportHeight())
+	lastW, lastH := pg.viewportW.Swap(w), pg.viewportH.Swap(h)
+	if ps := pg.scripts; (w != lastW || h != lastH) && ps != nil && ps.engine != nil {
+		ps.engine.Post(func() {
+			if ps.shown {
+				ps.resizeIfNeeded()
+			}
+		})
+	}
 	if pg.Scene != nil {
 		if pl := pg.Scene.PreLayout(pg); pl != nil {
 			pg.preLayout.Store(&pl)
 		}
 	}
 	pg.checkMedia()
+}
+
+// pageScroll is the position that a page is scrolled to, and the size of
+// the page, in CSS px.
+type pageScroll struct{ pos, size math32.Vector2 }
+
+// ApplyScenePos positions the content of the page, as it does after it is
+// laid out and when it is scrolled (in the frame that it is in, or in its
+// own), and records where it is scrolled to. When that changes, it tells the
+// scripts (see script.Engine.Scrolled), whose scroll handlers and
+// IntersectionObservers check what is shown (as the feeds of reddit.com,
+// which load more as their ends are shown).
+func (pg *Page) ApplyScenePos() {
+	pg.Frame.ApplyScenePos()
+	dp := pg.pxDots()
+	if dp <= 0 {
+		return
+	}
+	fr := core.AsFrame(pg.Parent)
+	sc := &pageScroll{pos: pg.Geom.Scroll}
+	if fr != nil {
+		sc.pos.SetAdd(fr.Geom.Scroll)
+	}
+	sc.pos = sc.pos.MulScalar(-1 / dp)
+	for d := math32.X; d <= math32.Y; d++ {
+		size, _, _ := pg.ScrollValues(d)
+		if fr != nil {
+			psize, _, _ := fr.ScrollValues(d)
+			size = max(size, psize)
+		}
+		sc.size.SetDim(d, size/dp)
+	}
+	last := pg.scrolled.Swap(sc)
+	if last == nil || last.pos == sc.pos {
+		return
+	}
+	if ps := pg.scripts; ps != nil && ps.engine != nil {
+		ps.engine.Scrolled()
+	}
+}
+
+// viewportPos returns the position of the top left of the viewport of the
+// page in its scene, which does not move as the page is scrolled.
+func (pg *Page) viewportPos() math32.Vector2 {
+	pos := pg.Geom.Pos.Content
+	if fr := core.AsFrame(pg.Parent); fr != nil {
+		pos.SetSub(fr.Geom.Scroll)
+	}
+	return pos
 }
 
 // preLayoutContent lays out the given new content of the page, which is
@@ -768,6 +817,16 @@ func (pg *Page) checkMedia() {
 	changed := m.ctx.MediaChanged(pg.checkedWidth)
 	m.ctx.UnlockStyles()
 	if !changed && !heightUsed {
+		if ps := pg.scripts; widthChanged && ps != nil && ps.engine != nil {
+			// its scripts still get the new width (as for the width of the
+			// canvas of kaioreilly.com)
+			ps.engine.Post(func() {
+				ps.width = w
+				if ps.shown {
+					ps.resizeIfNeeded()
+				}
+			})
+		}
 		return
 	}
 	size := math32.Vec2(pg.checkedWidth, pg.checkedHeight)

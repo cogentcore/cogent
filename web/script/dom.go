@@ -734,6 +734,14 @@ func (e *Engine) defineDOM() {
 		}
 		return vm.NewArray(w, h)
 	})
+	// scroll returns the scroll position of the page and its size.
+	set("scroll", func(call goja.FunctionCall) goja.Value {
+		var x, y, w, h float32
+		if e.opts.Scroll != nil {
+			x, y, w, h = e.opts.Scroll()
+		}
+		return vm.NewArray(x, y, w, h)
+	})
 	set("mediaMatches", func(call goja.FunctionCall) goja.Value {
 		if e.opts.MediaMatches == nil {
 			return vm.ToValue(false)

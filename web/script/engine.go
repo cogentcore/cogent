@@ -121,6 +121,12 @@ type Options struct {
 	// in CSS px (as for innerWidth).
 	Viewport func() (w, h float32)
 
+	// Scroll, if set, returns the position that the page is scrolled to
+	// and its size, that it scrolls in, in CSS px (as for scrollY and
+	// scrollHeight), as of its last layout. It is called without the lock,
+	// as scripts get these for each frame of an animation.
+	Scroll func() (x, y, w, h float32)
+
 	// MediaMatches, if set, returns whether a media query list matches
 	// the viewport (as for matchMedia).
 	MediaMatches func(query string) bool

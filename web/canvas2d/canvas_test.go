@@ -556,3 +556,31 @@ func BenchmarkImage(b *testing.B) {
 		c.DrawImage(im, 0, 0, 400, 300, 0, 0, 800, 600)
 	}
 }
+
+// TestClearPixels tests that clearing a rectangle of whole pixels, which is
+// done directly, is the same as by its shape, with a transform, a clip, and
+// for an opaque canvas, and that parts of pixels are still cleared in part.
+func TestClearPixels(t *testing.T) {
+	for _, opaque := range []bool{false, true} {
+		for _, r := range [][4]float64{{0, 0, 20, 20}, {-5, -5, 100, 100}, {2, 3, 4, 5}, {8, 8, -3, -4}, {30, 30, 5, 5}, {1.5, 2, 3, 3}} {
+			fill := func() *Canvas {
+				c := New(20, 20, opaque)
+				c.Fill = Solid{R: 200, G: 100, B: 50, A: 255}
+				c.FillRect(0, 0, 20, 20)
+				c.Transform = Matrix{A: 2, D: 1, E: 1, F: -1}
+				p := &Path{}
+				p.Rect(Identity, 1, 1, 15, 18)
+				c.Clip(p, false)
+				return c
+			}
+			a, b := fill(), fill()
+			a.ClearRect(r[0], r[1], r[2], r[3])
+			op := DestinationOut
+			if opaque {
+				op = SourceOver
+			}
+			b.compose(b.rectShape(r[0], r[1], r[2], r[3]), Solid{A: 255}, op, 1)
+			assert.Equal(t, b.image().Pix, a.image().Pix, "opaque %v, %v", opaque, r)
+		}
+	}
+}

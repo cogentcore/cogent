@@ -323,11 +323,51 @@ func (c *Canvas) ClearRect(x, y, w, h float64) {
 	if !finite(x, y, w, h) || w == 0 || h == 0 || c.image() == nil {
 		return
 	}
+	if r, ok := c.pixelRect(x, y, w, h); ok && c.mask == nil {
+		c.clearPixels(r.Intersect(c.clip))
+		return
+	}
 	op, src := DestinationOut, Solid{A: 255}
 	if c.opaque {
 		op = SourceOver
 	}
 	c.compose(c.rectShape(x, y, w, h), src, op, 1)
+}
+
+// pixelRect returns the pixels of the canvas in the given rectangle, and
+// whether these are whole pixels, by the current transform.
+func (c *Canvas) pixelRect(x, y, w, h float64) (image.Rectangle, bool) {
+	m := c.Transform
+	if m.B != 0 || m.C != 0 {
+		return image.Rectangle{}, false
+	}
+	// the range from a to b in the size of the canvas
+	side := func(a, b float64, size int) (int, int, bool) {
+		a, b = min(a, b), max(a, b)
+		a, b = min(max(a, 0), float64(size)), min(max(b, 0), float64(size))
+		return int(a), int(b), a == math.Trunc(a) && b == math.Trunc(b)
+	}
+	x0, x1, okx := side(m.A*x+m.E, m.A*(x+w)+m.E, c.w)
+	y0, y1, oky := side(m.D*y+m.F, m.D*(y+h)+m.F, c.h)
+	return image.Rect(x0, y0, x1, y1), okx && oky
+}
+
+// clearPixels clears the given pixels of the canvas, as scripts do with all
+// of them for each frame of an animation.
+func (c *Canvas) clearPixels(r image.Rectangle) {
+	if r.Empty() {
+		return
+	}
+	c.Changes++
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		row := c.img.Pix[c.img.PixOffset(r.Min.X, y):c.img.PixOffset(r.Max.X, y)]
+		clear(row)
+		if c.opaque {
+			for i := 3; i < len(row); i += 4 {
+				row[i] = 255
+			}
+		}
+	}
 }
 
 // paint draws the shape with the given paint, and its shadow.

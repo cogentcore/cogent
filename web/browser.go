@@ -111,22 +111,15 @@ func NewWindow(from *core.Scene) *core.Body {
 }
 
 // InitBody initializes the given body of a window as a browser window, with
-// a browser and its toolbar in the top bar, and returns the browser, which
-// has no tabs yet. It is used for the main window of the app, and for the
-// new windows that tabs are dragged into (see [core.Tabs.DragToWindow]).
+// a browser, its toolbar in the top bar, and the bookmarks bar above its
+// tabs, and returns the browser, which has no tabs yet. It is used for the
+// main window of the app, and for the new windows that tabs are dragged
+// into (see [core.Tabs.DragToWindow]).
 func InitBody(b *core.Body) *Browser {
 	core.NewWindowFunc = NewWindow
 	br := NewBrowser(b)
 	b.AddTopBar(func(bar *core.Frame) {
-		// the toolbar, with the bookmarks bar below it
-		bars := core.NewFrame(bar)
-		bars.Styler(func(s *styles.Style) {
-			s.Direction = styles.Column
-			s.Grow.Set(1, 0)
-			s.Padding.Zero()
-			s.Gap.Zero()
-		})
-		tb := core.NewToolbar(bars)
+		tb := core.NewToolbar(bar)
 		tb.Maker(br.MakeToolbar)
 		tb.Maker(func(p *tree.Plan) {
 			tree.AddAt(p, "bookmark", func(w *core.Button) {
@@ -135,8 +128,8 @@ func InitBody(b *core.Body) *Browser {
 			})
 		})
 		br.OnOpen = func() { tb.Update() }
-		addBookmarksBar(bars, br)
 	})
+	b.InsertChild(newBookmarksBar(br), 0) // (above the tabs)
 	return br
 }
 

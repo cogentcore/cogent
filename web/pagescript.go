@@ -164,6 +164,7 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 		ElementAt:     ps.elementAt,
 		ComputedStyle: ps.computedStyle,
 		Viewport:      ps.viewport,
+		Scroll:        ps.scroll,
 		MediaMatches: func(q string) bool {
 			if ps.seen == (math32.Vector2{}) {
 				ps.viewport() // (they get the changes of it: see resizeIfNeeded)
@@ -380,7 +381,7 @@ func (ps *pageScripts) render() func() {
 }
 
 // resizeIfNeeded fires a resize event for the scripts as the page is
-// rendered, if they need one.
+// rendered, or its viewport changes, if they need one.
 func (ps *pageScripts) resizeIfNeeded() {
 	// the scripts get a resize event if the viewport has another size
 	// than they got (as it may not have its size while the page loads)
@@ -728,14 +729,14 @@ func (ps *pageScripts) nodeAt(pos image.Point) (deepest *html.Node, framed bool)
 }
 
 // clientPos returns the given position in the window in the CSS px of the
-// page, relative to its top left, as the scripts get the positions of the
+// page, relative to the top left of its viewport, as the scripts get the positions of the
 // mouse (as clientX and clientY).
 func (ps *pageScripts) clientPos(pos image.Point) (x, y float32) {
 	dp := ps.pg.pxDots()
 	if dp <= 0 {
 		dp = 1
 	}
-	off := ps.pg.Geom.Pos.Content
+	off := ps.pg.viewportPos()
 	return (float32(pos.X) - off.X) / dp, (float32(pos.Y) - off.Y) / dp
 }
 
@@ -783,10 +784,12 @@ func (ps *pageScripts) moveAt(ev events.Event, down bool) {
 func (ps *pageScripts) pointerProps(ev events.Event) map[string]any {
 	props := mouseProps(ev)
 	x, y := ps.clientPos(ev.WindowPos())
-	for _, k := range []string{"clientX", "pageX", "screenX", "x"} {
+	sx, sy, _, _ := ps.scroll()
+	props["pageX"], props["pageY"] = x+sx, y+sy
+	for _, k := range []string{"clientX", "screenX", "x"} {
 		props[k] = x
 	}
-	for _, k := range []string{"clientY", "pageY", "screenY", "y"} {
+	for _, k := range []string{"clientY", "screenY", "y"} {
 		props[k] = y
 	}
 	props["button"] = 0
@@ -1428,10 +1431,15 @@ func (ps *pageScripts) pushState(url string, replace bool) {
 }
 
 // viewport returns the size of the viewport of the page in CSS px, for
-// the scripts, recording it (see pageScripts.seen).
+// the scripts, recording it the first time (see pageScripts.seen): when it
+// changes, they get a resize event even if one of them has gotten the new
+// size already, as others have the one before (as the canvas of
+// kaioreilly.com, which was sometimes not as wide as the page).
 func (ps *pageScripts) viewport() (float32, float32) {
 	w, h := ps.viewportSize()
-	ps.seen = math32.Vec2(w, h)
+	if ps.seen == (math32.Vector2{}) {
+		ps.seen = math32.Vec2(w, h)
+	}
 	return w, h
 }
 
@@ -1456,8 +1464,17 @@ func (ps *pageScripts) viewportSize() (float32, float32) {
 	return w, h
 }
 
+// scroll returns the position that the page is scrolled to and its size,
+// in CSS px (see [Page.ApplyScenePos]).
+func (ps *pageScripts) scroll() (x, y, w, h float32) {
+	if sc := ps.pg.scrolled.Load(); sc != nil {
+		return sc.pos.X, sc.pos.Y, sc.size.X, sc.size.Y
+	}
+	return
+}
+
 // layout returns the position and size of the box of the given node in
-// CSS px, relative to the top left of the page, laying out the page if it
+// CSS px, relative to the top left of the viewport, laying out the page if it
 // has not been since it was rendered (in a task, with the lock held).
 func (ps *pageScripts) layout(n *html.Node) (x, y, w, h float32, ok bool) {
 	pg := ps.pg
@@ -1491,13 +1508,13 @@ func (ps *pageScripts) layout(n *html.Node) (x, y, w, h float32, ok bool) {
 	if dp <= 0 {
 		return
 	}
-	pos := wb.Geom.Pos.Total.Sub(pg.Geom.Pos.Content)
+	pos := wb.Geom.Pos.Total.Sub(pg.viewportPos())
 	size := wb.Geom.Size.Actual.Total
 	return pos.X / dp, pos.Y / dp, size.X / dp, size.Y / dp, true
 }
 
 // elementAt returns the element that a click at the given position in CSS
-// px (relative to the top left of the page, as for layout) goes to: that
+// px (relative to the top left of the viewport, as for layout) goes to: that
 // of the widget that gets the events there (see core.Scene.WidgetAt), or
 // of the nearest widget that it is in that has an element of the page.
 func (ps *pageScripts) elementAt(x, y float32) *html.Node {
@@ -1509,7 +1526,7 @@ func (ps *pageScripts) elementAt(x, y float32) *html.Node {
 	if dp <= 0 {
 		return nil
 	}
-	pos := pg.Geom.Pos.Content.Add(math32.Vec2(x, y).MulScalar(dp))
+	pos := pg.viewportPos().Add(math32.Vec2(x, y).MulScalar(dp))
 	w := pg.Scene.WidgetAt(pos.ToPointFloor())
 	for w != nil {
 		wb := w.AsWidget()

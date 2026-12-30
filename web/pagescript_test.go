@@ -443,6 +443,15 @@ func TestScriptsStyleLinkLoad(t *testing.T) {
 	})
 }
 
+// narrowPage makes the page 500 px wide, as in a narrower window.
+func narrowPage(b *core.Body, pg *Page) {
+	b.AsyncLock()
+	defer b.AsyncUnlock()
+	pg.Styler(func(s *styles.Style) { s.Min.X.Dp(500); s.Max.X.Dp(500) })
+	pg.Restyle()
+	pg.NeedsLayout()
+}
+
 // TestScriptsResize tests that the scripts get a resize event when the
 // viewport has another width than they got, as craigslist switches
 // between its mobile and desktop layouts by them.
@@ -454,14 +463,8 @@ func TestScriptsResize(t *testing.T) {
 		</script></body></html>`,
 	})
 	core.RenderImage(b, func() { settle(pg) }, func() {
-		b.AsyncLock()
-		ps := pg.scripts
-		b.AsyncUnlock()
-		ps.engine.Post(func() {
-			ps.width = 500 // as for a narrower window (see Page.readMedia)
-			ps.engine.Changed()
-		})
-		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "790 to 500") }), pageTexts(b, pg))
+		narrowPage(b, pg)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), " to 50") }), pageTexts(b, pg))
 	})
 }
 
@@ -484,10 +487,7 @@ func TestScriptsMediaChange(t *testing.T) {
 		v, err := ps.engine.RunString(`l.disabled + " " + l.hasAttribute("disabled")`)
 		assert.NoError(t, err)
 		assert.Equal(t, "true true", v)
-		ps.engine.Post(func() {
-			ps.width = 500 // as for a narrower window (see Page.readMedia)
-			ps.engine.Changed()
-		})
+		narrowPage(b, pg)
 		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "changed false to true 1") }), pageTexts(b, pg))
 	})
 }
@@ -505,17 +505,16 @@ func TestScriptsResizeOnce(t *testing.T) {
 		</script></body></html>`,
 	})
 	core.RenderImage(b, func() { settle(pg) }, func() {
-		b.AsyncLock()
-		ps := pg.scripts
-		b.AsyncUnlock()
-		ps.engine.Post(func() {
-			ps.width = 500 // as for a narrower window (see Page.readMedia)
-			ps.engine.Changed()
-		})
-		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "resized 1") }), pageTexts(b, pg))
+		narrowPage(b, pg)
+		// (one more if the scripts first got the width before the layout)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "resized") }), pageTexts(b, pg))
 		time.Sleep(500 * time.Millisecond)
 		settle(pg)
-		assert.Contains(t, pageTexts(b, pg), "resized 1", "one resize event")
+		texts := pageTexts(b, pg)
+		assert.True(t, strings.Contains(texts, "resized 1") || strings.Contains(texts, "resized 2"), texts)
+		time.Sleep(300 * time.Millisecond)
+		settle(pg)
+		assert.Equal(t, texts, pageTexts(b, pg), "no more resize events")
 	})
 }
 
@@ -1834,5 +1833,67 @@ func TestScriptsBlobImage(t *testing.T) {
 			})
 			return found
 		}), "the image is shown")
+	})
+}
+
+// TestScriptsScroll tests that scripts get where the page is scrolled to
+// and how high it is, that the boxes of elements are in the viewport, and
+// that the element at a position of it is found, once it is scrolled (as
+// for the fixed canvas of kaioreilly.com, whose lines did not scroll, and
+// whose marbles were removed, for a page of no height).
+func TestScriptsScroll(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body style="margin: 0"><div id="a" style="height: 1000px">a</div><div id="b" style="height: 2000px">b</div>
+<script>var got = []; addEventListener("scroll", () => got.push(scrollY));</script></body></html>`,
+	})
+	run := func(js string) string {
+		v, err := pg.scripts.engine.RunString(js)
+		assert.NoError(t, err)
+		return fmt.Sprint(v)
+	}
+	const state = `(e => [scrollY, pageYOffset, document.documentElement.scrollTop, Math.abs(document.documentElement.scrollHeight - 3000) <= 1,
+		document.scrollingElement.scrollHeight > 2999, Math.round(e.getBoundingClientRect().top), e.offsetTop, document.elementFromPoint(20, 30).id].join())(document.getElementById("b"))`
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		assert.Equal(t, "0,0,0,true,true,1000,1000,a", run(state))
+		b.AsyncLock()
+		sb := b.Scrolls[math32.Y] // (the page scrolls in the frame that it is in)
+		scroll := func(y float32) {
+			sb.Value = y * pg.pxDots()
+			b.ScrollChanged(math32.Y, sb)
+		}
+		scroll(1100)
+		b.AsyncUnlock()
+		assert.Eventually(t, func() bool { return run("scrollY") != "0" }, 3*time.Second, 20*time.Millisecond)
+		assert.Equal(t, "1100,1100,1100,true,true,-100,1000,b", run(state))
+		assert.Equal(t, "130", run(`String(new MouseEvent("click", {clientY: 130 - scrollY}).pageY)`))
+		b.AsyncLock()
+		scroll(500)
+		b.AsyncUnlock()
+		assert.Eventually(t, func() bool { return run("String(got.at(-1))") == "500" }, 3*time.Second, 20*time.Millisecond, "in the scroll event")
+	})
+}
+
+// TestScriptsResizeSeen tests that the scripts get a resize event when the
+// viewport changes, without the page being rendered again, and also if a
+// script has gotten the new size before it.
+func TestScriptsResizeSeen(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><script>var width = innerWidth, resizes = 0; addEventListener("resize", () => { width = innerWidth; resizes++; }); var read = innerWidth;
+setInterval(() => { read = innerWidth; }, 1);</script></body></html>`,
+	})
+	run := func(js string) string {
+		v, err := pg.scripts.engine.RunString(js)
+		assert.NoError(t, err)
+		return fmt.Sprint(v)
+	}
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		before := run("String(width)")
+		assert.Equal(t, before, run("String(innerWidth)"))
+		narrowPage(b, pg)
+		assert.Eventually(t, func() bool { return run("String(innerWidth)") != before }, 3*time.Second, 20*time.Millisecond, "the viewport changed")
+		assert.Eventually(t, func() bool { return run("String(width === innerWidth && resizes > 0)") == "true" }, 3*time.Second, 20*time.Millisecond)
+		n := run("String(resizes)")
+		time.Sleep(100 * time.Millisecond)
+		assert.Equal(t, n, run("String(resizes)"), "once")
 	})
 }

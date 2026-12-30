@@ -372,7 +372,10 @@
 		constructor(type, init) {
 			super(type, init);
 			init = init || {};
-			for (const k of ["clientX", "clientY", "screenX", "screenY", "pageX", "pageY", "offsetX", "offsetY", "button", "buttons"]) this[k] = init[k] || 0;
+			for (const k of ["clientX", "clientY", "screenX", "screenY", "offsetX", "offsetY", "button", "buttons"]) this[k] = init[k] || 0;
+			// (in the page, which can be scrolled)
+			this.pageX = this.clientX + g.scrollX;
+			this.pageY = this.clientY + g.scrollY;
 			for (const k of ["ctrlKey", "shiftKey", "altKey", "metaKey"]) this[k] = !!init[k];
 			this.relatedTarget = init.relatedTarget || null;
 		}
@@ -961,13 +964,13 @@
 		getBoundingClientRect() {
 			const r = D.rect(this[ID]);
 			if (!r) return new DOMRect(0, 0, 0, 0);
-			return new DOMRect(r[0] - scrollState.x, r[1] - scrollState.y, r[2], r[3]);
+			return new DOMRect(r[0], r[1], r[2], r[3]);
 		}
 		getClientRects() { const r = D.rect(this[ID]); return r ? [this.getBoundingClientRect()] : []; }
 		get offsetWidth() { const r = D.rect(this[ID]); return r ? Math.round(r[2]) : 0; }
 		get offsetHeight() { const r = D.rect(this[ID]); return r ? Math.round(r[3]) : 0; }
-		get offsetLeft() { const r = D.rect(this[ID]); return r ? Math.round(r[0]) : 0; }
-		get offsetTop() { const r = D.rect(this[ID]); return r ? Math.round(r[1]) : 0; }
+		get offsetLeft() { const r = D.rect(this[ID]); return r ? Math.round(r[0] + g.scrollX) : 0; }
+		get offsetTop() { const r = D.rect(this[ID]); return r ? Math.round(r[1] + g.scrollY) : 0; }
 		// the body, as offsetLeft and offsetTop are of the page, but none for
 		// the body and the root element, as in browsers (GitHub walks up
 		// the offset parents to null, which never ended at the body)
@@ -982,11 +985,17 @@
 		get clientHeight() { return this === document.documentElement ? Math.round(D.viewport()[1]) : this.offsetHeight; }
 		get clientLeft() { return 0; }
 		get clientTop() { return 0; }
-		get scrollWidth() { return this.offsetWidth; }
-		get scrollHeight() { return this.offsetHeight; }
-		get scrollTop() { return 0; }
+		// those of the root element are of the page in the viewport, as of
+		// its last layout, which getting the box of the body updates
+		get scrollWidth() { return this === document.documentElement ? this._pageSize(0) : this.offsetWidth; }
+		get scrollHeight() { return this === document.documentElement ? this._pageSize(1) : this.offsetHeight; }
+		_pageSize(d) {
+			if (document.body) D.rect(document.body[ID]);
+			return Math.floor(Math.max(D.scroll()[2 + d], D.viewport()[d]));
+		}
+		get scrollTop() { return this === document.documentElement ? g.scrollY : 0; }
 		set scrollTop(v) {}
-		get scrollLeft() { return 0; }
+		get scrollLeft() { return this === document.documentElement ? g.scrollX : 0; }
 		set scrollLeft(v) {}
 		scrollIntoView() {}
 		scrollTo() {}
@@ -2692,7 +2701,7 @@
 		execCommand() { return false; }
 		queryCommandSupported() { return false; }
 		getSelection() { return g.getSelection(); }
-		elementFromPoint(x, y) { return wrap(D.elementAt(+x + scrollState.x, +y + scrollState.y)); }
+		elementFromPoint(x, y) { return wrap(D.elementAt(+x, +y)); }
 		elementsFromPoint(x, y) {
 			const out = [];
 			for (let n = this.elementFromPoint(x, y); n && n.nodeType === 1; n = n.parentNode) out.push(n);
@@ -2923,7 +2932,6 @@
 	// ---- the window ----
 
 	const document = wrap(D.doc());
-	const scrollState = { x: 0, y: 0 };
 
 	function urlParts(cls, getHref, setHref) {
 		const parts = ["href", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search", "hash", "origin"];
@@ -4819,7 +4827,7 @@
 			if (this.root instanceof Element) {
 				const b = D.rectNow(this.root[ID]);
 				if (!b) return null;
-				[x, y, w, h] = [b[0] - scrollState.x, b[1] - scrollState.y, b[2], b[3]];
+				[x, y, w, h] = b;
 			}
 			const m = rootMarginPx(this.rootMargin, w, h);
 			return new DOMRect(x - m[3], y - m[0], w + m[1] + m[3], h + m[0] + m[2]);
@@ -4834,7 +4842,7 @@
 			for (const t of this._targets) {
 				// (one without a box, as one that is not displayed, does not intersect)
 				const b = t instanceof Node && t.isConnected ? D.rectNow(t[ID]) : null;
-				const r = b ? new DOMRect(b[0] - scrollState.x, b[1] - scrollState.y, b[2], b[3]) : new DOMRect(0, 0, 0, 0);
+				const r = b ? new DOMRect(b[0], b[1], b[2], b[3]) : new DOMRect(0, 0, 0, 0);
 				let inter = new DOMRect(0, 0, 0, 0), ratio = 0, isect = false;
 				if (b) {
 					const l = Math.max(r.left, root.left), tp = Math.max(r.top, root.top);
@@ -4897,7 +4905,7 @@
 			for (const t of this._targets) {
 				const b = t instanceof Node ? D.rectNow(t[ID]) : null;
 				if (!b) continue;
-				const r = new DOMRect(b[0] - scrollState.x, b[1] - scrollState.y, b[2], b[3]);
+				const r = new DOMRect(b[0], b[1], b[2], b[3]);
 				const last = this._sizes.get(t);
 				if (last && last[0] === r.width && last[1] === r.height) continue;
 				this._sizes.set(t, [r.width, r.height]);
@@ -5644,7 +5652,12 @@
 		setInterval(fn, ms, ...args) { return setTimer(fn, ms, args, true); },
 		clearTimeout: clearTimer,
 		clearInterval: clearTimer,
-		requestAnimationFrame(fn) { return setTimer(() => fn(performance.now()), 16, [], false); },
+		// (at the next frame of 60 per second, not a frame after it is called,
+		// which the time that the last one took would add to)
+		requestAnimationFrame(fn) {
+			const now = performance.now(), frame = 1000 / 60;
+			return setTimer(() => fn(performance.now()), Math.max(1, frame - now % frame), [], false);
+		},
 		cancelAnimationFrame: clearTimer,
 		requestIdleCallback(fn) { return setTimer(() => fn({ didTimeout: false, timeRemaining: () => 10 }), 1, [], false); },
 		cancelIdleCallback: clearTimer,
@@ -5681,8 +5694,8 @@
 	for (const [k, f] of [["innerWidth", 0], ["outerWidth", 0], ["innerHeight", 1], ["outerHeight", 1]]) {
 		Object.defineProperty(g, k, { get() { return Math.round(D.viewport()[f]); }, configurable: true });
 	}
-	for (const [k, f] of [["scrollX", "x"], ["pageXOffset", "x"], ["scrollY", "y"], ["pageYOffset", "y"]]) {
-		Object.defineProperty(g, k, { get() { return scrollState[f]; }, configurable: true });
+	for (const [k, f] of [["scrollX", 0], ["pageXOffset", 0], ["scrollY", 1], ["pageYOffset", 1]]) {
+		Object.defineProperty(g, k, { get() { return D.scroll()[f]; }, configurable: true });
 	}
 	Object.defineProperty(g, "origin", { get() { return location.origin; }, configurable: true });
 	// the window of the page that this one is in a frame of, and the top
