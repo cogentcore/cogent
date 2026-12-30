@@ -148,13 +148,23 @@ func TestDrawingSize(t *testing.T) {
 		fn := filepath.Join(t.TempDir(), "img.png")
 		f, err := os.Create(fn)
 		require.NoError(t, err)
-		img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+		img := image.NewRGBA(image.Rect(0, 0, 8, 4))
 		img.Set(1, 1, color.RGBA{255, 0, 0, 255})
 		require.NoError(t, png.Encode(f, img))
 		f.Close()
 		n := count[*svg.Image](cv)
 		require.NoError(t, cv.AddImage(core.Filename(fn), 0, 0))
 		assert.Equal(t, n+1, count[*svg.Image](cv))
+		require.NoError(t, cv.AddImage(core.Filename(fn), 100, 0))
+		var im *svg.Image
+		cv.SVG.Root().WalkDown(func(n tree.Node) bool {
+			if i, ok := n.(*svg.Image); ok {
+				im = i // the last one
+			}
+			return tree.Continue
+		})
+		assert.Equal(t, math32.Vec2(100, 50), im.Size, "keeps the aspect ratio")
+		assert.Equal(t, img.Bounds(), im.Pixels.Image.Bounds(), "keeps the pixels")
 		assert.Error(t, cv.AddImage("nonexistent.png", 0, 0))
 	})
 }

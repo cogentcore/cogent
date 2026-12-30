@@ -97,39 +97,182 @@ func (rc *resourceCache) Get(url string) (*http.Response, error) {
 	return resp, nil
 }
 
+// resourceTimeout is how long getting a resource takes at most, except for
+// those that are streamed.
+const resourceTimeout = 30 * time.Second
+
 // fetch gets the resource at the given URL, which is not in the cache,
 // returning it to cache, or nil and the error if it is not to be cached
 // (as when the page is stopped).
 func (rc *resourceCache) fetch(url string) (*cachedResource, error) {
 	start := time.Now()
 	resp, err := rc.get(url)
-	traced := func(status, size int, typ string, err error) {
-		if t := rc.trace.Load(); t != nil {
-			(*t)(url, status, size, time.Since(start), typ, err)
-		}
-	}
 	if err != nil {
-		if errors.Is(err, errStopped) {
-			return nil, err
-		}
-		traced(0, 0, "", err)
-		// a resource that can not be gotten is not tried again for the
-		// page (each of the reads of the page that its scripts make got
-		// all of those of nytimes.com again, for seconds)
-		return &cachedResource{err: err}, err
+		return rc.failed(url, start, err), err
 	}
+	timeout := resourceTimeout
+	if isPDF(resp.Header.Get("Content-Type"), nil) {
+		timeout = pdfTimeout
+	}
+	timer := time.AfterFunc(timeout-time.Since(start), func() { resp.Body.Close() })
 	body, err := io.ReadAll(resp.Body)
+	timer.Stop()
 	resp.Body.Close()
-	traced(resp.StatusCode, len(body), resp.Header.Get("Content-Type"), err)
+	return rc.gotten(url, start, resp, body, err), err
+}
+
+// failed returns the resource to cache for the given error of the request
+// of the given URL, or nil if it is not to be cached.
+func (rc *resourceCache) failed(url string, start time.Time, err error) *cachedResource {
+	if errors.Is(err, errStopped) {
+		return nil
+	}
+	rc.traced(url, 0, 0, start, "", err)
+	// a resource that can not be gotten is not tried again for the
+	// page (each of the reads of the page that its scripts make got
+	// all of those of nytimes.com again, for seconds)
+	return &cachedResource{err: err}
+}
+
+// gotten returns the resource to cache for the given response of the
+// request of the given URL, with the given body, or nil if there was an
+// error reading it.
+func (rc *resourceCache) gotten(url string, start time.Time, resp *http.Response, body []byte, err error) *cachedResource {
+	rc.traced(url, resp.StatusCode, len(body), start, resp.Header.Get("Content-Type"), err)
 	if err != nil {
-		return nil, err
+		return nil
 	}
 	// (also those of an error status, which are not gotten again)
 	r := &cachedResource{status: resp.StatusCode, header: resp.Header, body: body}
 	if resp.Request != nil {
 		r.url = resp.Request.URL
 	}
-	return r, nil
+	return r
+}
+
+// traced calls the trace function, if any, for a request that started at
+// the given time.
+func (rc *resourceCache) traced(url string, status, size int, start time.Time, typ string, err error) {
+	if t := rc.trace.Load(); t != nil {
+		(*t)(url, status, size, time.Since(start), typ, err)
+	}
+}
+
+const (
+	// streamPending is how long other requests of a URL wait for one that
+	// is being streamed, as it may not end.
+	streamPending = 2 * time.Second
+
+	// streamMax is the size of the largest streamed resource that is cached.
+	streamMax = 32 << 20
+)
+
+// Stream returns the response for the given URL as [resourceCache.Get]
+// does, except that if it is not in the cache, it returns once the headers
+// of the response have been gotten, and the body comes as it is read (as
+// for the fetch of scripts, whose response may not end). It is in the cache
+// once all of it has been read. The body must be closed.
+func (rc *resourceCache) Stream(url string) (*http.Response, error) {
+	rc.mu.Lock()
+	if rc.items[url] != nil || rc.pending[url] != nil {
+		wait := rc.pending[url]
+		rc.mu.Unlock()
+		if wait != nil {
+			<-wait
+			return rc.Stream(url)
+		}
+		return rc.Get(url)
+	}
+	if rc.pending == nil {
+		rc.pending = map[string]chan struct{}{}
+	}
+	done := make(chan struct{})
+	rc.pending[url] = done
+	rc.mu.Unlock()
+	var once sync.Once
+	// release ends the wait of the others, with the resource to cache, if any
+	release := func(r *cachedResource) {
+		rc.mu.Lock()
+		defer rc.mu.Unlock()
+		if r != nil {
+			if rc.items == nil {
+				rc.items = map[string]*cachedResource{}
+			}
+			rc.items[url] = r
+		}
+		once.Do(func() {
+			delete(rc.pending, url)
+			close(done)
+		})
+	}
+	start := time.Now()
+	resp, err := rc.get(url)
+	if err != nil {
+		release(rc.failed(url, start, err))
+		return nil, err
+	}
+	timer := time.AfterFunc(streamPending, func() { release(nil) })
+	resp.Body = &streamedBody{ReadCloser: resp.Body, keep: !strings.Contains(resp.Header.Get("Content-Type"), "event-stream"),
+		end: func(body []byte, err error, keep bool) {
+			timer.Stop()
+			r := rc.gotten(url, start, resp, body, err)
+			if !keep {
+				r = nil
+			}
+			release(r)
+		}}
+	return resp, nil
+}
+
+// streamedBody is the body of a response of [resourceCache.Stream], which
+// keeps what is read of it for the cache.
+type streamedBody struct {
+	io.ReadCloser
+
+	// end is called once, at the end of the body, or when it is closed
+	// before that, with what was read of it if it is to be kept.
+	end func(body []byte, err error, keep bool)
+
+	mu   sync.Mutex
+	keep bool
+	body []byte
+}
+
+func (sb *streamedBody) Read(b []byte) (int, error) {
+	n, err := sb.ReadCloser.Read(b)
+	sb.mu.Lock()
+	defer sb.mu.Unlock()
+	if sb.keep {
+		sb.body = append(sb.body, b[:n]...)
+		if len(sb.body) > streamMax {
+			sb.keep, sb.body = false, nil
+		}
+	}
+	if err == io.EOF {
+		sb.ended(nil)
+	} else if err != nil {
+		sb.ended(err)
+	}
+	return n, err
+}
+
+func (sb *streamedBody) Close() error {
+	err := sb.ReadCloser.Close()
+	sb.mu.Lock()
+	defer sb.mu.Unlock()
+	sb.ended(errStopped)
+	return err
+}
+
+// ended calls end, the first time.
+func (sb *streamedBody) ended(err error) {
+	if sb.end == nil {
+		return
+	}
+	end := sb.end
+	sb.end = nil
+	end(sb.body, err, sb.keep)
+	sb.body = nil
 }
 
 // save writes the cached resources to the given directory, with an index

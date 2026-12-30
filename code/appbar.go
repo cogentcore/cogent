@@ -52,10 +52,6 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 	menu("Edit", cv.editMenu)
 	menu("View", cv.viewMenu)
 	menu("Tools", cv.toolsMenu)
-	tree.AddAt(p, "command-menu", func(w *core.Button) {
-		w.SetText("Command").SetShortcut(KeyExecCmd.Chord())
-		w.SetMenu(func(m *core.Scene, pos image.Point) { cv.commandsMenu(m) })
-	})
 
 	tree.Add(p, func(w *core.Separator) {})
 
@@ -78,6 +74,15 @@ func (cv *Code) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(cv.Run).SetText("Run").SetIcon(icons.PlayArrow).
 			SetShortcut(KeyRunProject.Chord())
+	})
+	tree.Add(p, func(w *core.FuncButton) {
+		w.SetFunc(cv.Commit).SetIcon(icons.Star)
+	})
+
+	// at the end, as the first to go in the overflow menu of a narrow window
+	tree.AddAt(p, "command-menu", func(w *core.Button) {
+		w.SetText("Command").SetShortcut(KeyExecCmd.Chord())
+		w.SetMenu(func(m *core.Scene, pos image.Point) { cv.commandsMenu(m) })
 	})
 }
 

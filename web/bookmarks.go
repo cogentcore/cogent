@@ -113,13 +113,13 @@ func changed(editor *core.TreeTable) {
 	}
 }
 
-// addBookmarksBar adds the bookmarks bar of the given browser to the given
-// parent, below its toolbar: a button for each top-level bookmark, which
+// newBookmarksBar returns a new bookmarks bar for the given browser, which
+// is to be added to a parent: a button for each top-level bookmark, which
 // opens it, or shows the menu of the bookmarks of a group, and which can be
 // dragged to another place in the bar. It is hidden when there are no
 // bookmarks.
-func addBookmarksBar(parent core.Widget, br *Browser) *core.Toolbar {
-	tb := core.NewToolbar(parent)
+func newBookmarksBar(br *Browser) *core.Toolbar {
+	tb := core.NewToolbar()
 	tb.SetName("bookmarks")
 	tb.Styler(func(s *styles.Style) {
 		s.Grow.Set(1, 0)

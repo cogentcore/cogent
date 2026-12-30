@@ -763,6 +763,13 @@ func (sv *SVG) contextMenuNode(m *core.Scene, nd tree.Node) {
 
 //////// Undo
 
+// undoState returns the current state of the drawing, for saving it for undo.
+func (sv *SVG) undoState() []string {
+	b := &bytes.Buffer{}
+	errors.Log(sv.SVG.WriteXML(b, svg.NoIndentXML))
+	return strings.Split(b.String(), "\n")
+}
+
 // UndoSave save current state for potential undo
 func (sv *SVG) UndoSave(action, data string) {
 	es := sv.EditState()
@@ -770,19 +777,14 @@ func (sv *SVG) UndoSave(action, data string) {
 		return
 	}
 	es.Changed = true
-	b := &bytes.Buffer{}
-	errors.Log(sv.SVG.WriteXML(b, svg.NoIndentXML))
-	bs := strings.Split(b.String(), "\n")
-	es.Undos.Save(action, data, bs)
+	es.treeUndo = nil // this is the action
+	es.Undos.Save(action, data, sv.undoState())
 }
 
 // UndoSaveReplace save current state to replace current
 func (sv *SVG) UndoSaveReplace(action, data string) {
 	es := sv.EditState()
-	b := &bytes.Buffer{}
-	errors.Log(sv.SVG.WriteXML(b, svg.NoIndentXML))
-	bs := strings.Split(b.String(), "\n")
-	es.Undos.SaveReplace(action, data, bs)
+	es.Undos.SaveReplace(action, data, sv.undoState())
 }
 
 // Undo undoes one step, returning the action that was undone
@@ -790,11 +792,9 @@ func (sv *SVG) Undo() string {
 	es := sv.EditState()
 	es.ResetSelected()
 	es.ResetSelectedNodes()
+	es.treeUndo = nil
 	if es.Undos.MustSaveUndoStart() { // need to save current state!
-		b := &bytes.Buffer{}
-		errors.Log(sv.SVG.WriteXML(b, svg.NoIndentXML))
-		bs := strings.Split(b.String(), "\n")
-		es.Undos.SaveUndoStart(bs)
+		es.Undos.SaveUndoStart(sv.undoState())
 	}
 	act, _, state := es.Undos.Undo()
 	if state == nil {
@@ -812,6 +812,7 @@ func (sv *SVG) Redo() string {
 	es := sv.EditState()
 	es.ResetSelected()
 	es.ResetSelectedNodes()
+	es.treeUndo = nil
 	act, _, state := es.Undos.Redo()
 	if state == nil {
 		return act

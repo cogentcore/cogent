@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -383,6 +384,7 @@ func (e *Engine) defineDOM() {
 			return goja.Undefined()
 		}
 		name, val := attrName(n, str(call, 1)), str(call, 2)
+		defer e.canvasResized(n, name)
 		for i, a := range n.Attr {
 			if a.Key == name {
 				if a.Val != val {
@@ -406,6 +408,7 @@ func (e *Engine) defineDOM() {
 			if a.Key == name {
 				n.Attr = append(n.Attr[:i], n.Attr[i+1:]...)
 				e.attrChanged(n, name)
+				e.canvasResized(n, name)
 				break
 			}
 		}
@@ -672,7 +675,20 @@ func (e *Engine) defineDOM() {
 	set("focus", func(call goja.FunctionCall) goja.Value {
 		// the element that a script focused, whose widget gets the focus
 		// when the page is rendered (see Engine.TakeFocus)
-		e.focusRequest = node(arg(call, 0))
+		n := node(arg(call, 0))
+		e.keyFocus.Store(nil)
+		if n == nil { // it lost the focus
+			return goja.Undefined()
+		}
+		if arg(call, 1).ToBoolean() {
+			e.keyFocus.Store(n)
+			if e.opts.FocusKeys != nil {
+				// it has no widget to render: see Engine.focusKeys
+				e.focusRequest, e.keysRequest = nil, true
+				return goja.Undefined()
+			}
+		}
+		e.focusRequest = n
 		e.dirty = true
 		return goja.Undefined()
 	})
@@ -731,6 +747,20 @@ func (e *Engine) defineDOM() {
 			w, h = e.opts.Viewport()
 		}
 		return vm.NewArray(w, h)
+	})
+	set("pixelRatio", func(call goja.FunctionCall) goja.Value {
+		if e.opts.PixelRatio == nil {
+			return vm.ToValue(1)
+		}
+		return vm.ToValue(e.opts.PixelRatio())
+	})
+	// scroll returns the scroll position of the page and its size.
+	set("scroll", func(call goja.FunctionCall) goja.Value {
+		var x, y, w, h float32
+		if e.opts.Scroll != nil {
+			x, y, w, h = e.opts.Scroll()
+		}
+		return vm.NewArray(x, y, w, h)
 	})
 	set("mediaMatches", func(call goja.FunctionCall) goja.Value {
 		if e.opts.MediaMatches == nil {
@@ -817,7 +847,7 @@ func (e *Engine) defineDOM() {
 			}
 			e.Post(func() {
 				e.defineModules(defs)
-				// the module is evaluated by the callback (requireModule),
+				// the module is evaluated by the callback (importModule),
 				// so that its errors reject the import
 				_, err := e.callback(goja.Undefined(), vm.ToValue(cb), vm.ToValue(u), goja.Null())
 				e.reportError(err)
@@ -927,10 +957,25 @@ func (e *Engine) parseFragment(s string, ctx *html.Node) []*html.Node {
 // :scope is relative to (see [scopeSelector]).
 const scopeAttr = "data-cc-scope"
 
+// rootChild matches a :scope > X or :host > X in a selector, with the
+// compound selector X.
+var rootChild = regexp.MustCompile(`:(?:scope|host)\s*>\s*((?:\[[^\]]*\]|\([^()]*\)|[^\s>+~,\[(])+)`)
+
+// rootDescendant matches the :scope or :host of a :scope X or :host X.
+var rootDescendant = regexp.MustCompile(`:(?:scope|host)\s+`)
+
 // scopeSelector returns the given selector with :scope (which cascadia
 // does not support) as the attribute that marks the given node (see
 // [scoped]), or :root for a document.
 func scopeSelector(sel string, n *html.Node) string {
+	if n.Type != html.ElementNode && (strings.Contains(sel, ":scope") || strings.Contains(sel, ":host")) {
+		// The root is not an element: its children are :root, and
+		// everything in it is a descendant of it. The :host of a shadow
+		// root is the parent of its children in the same way (as in the
+		// :host > span of the math fields of MathLive).
+		sel = rootChild.ReplaceAllString(sel, "${1}:root")
+		sel = rootDescendant.ReplaceAllString(sel, "")
+	}
 	if !strings.Contains(sel, ":scope") {
 		return sel
 	}

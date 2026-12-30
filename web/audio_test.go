@@ -97,7 +97,7 @@ func TestPageAudioScript(t *testing.T) {
 		}), pageTexts(b, pg))
 		assert.Equal(t, false, eval("a.paused"))
 		assert.InDelta(t, 1.5, eval("a.duration"), 0.1)
-		require.True(t, eventually(func() bool { return eval("a.currentTime").(float64) > 0.2 }), "its time moves")
+		require.True(t, eventually(func() bool { return eval("a.currentTime > 0.2") == true }), "its time moves")
 
 		// paused by the script, and played again to its end
 		eval("a.pause()")

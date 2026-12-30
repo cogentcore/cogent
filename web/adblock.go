@@ -7,6 +7,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"cogentcore.org/cogent/web/script"
@@ -24,14 +25,17 @@ import (
 
 // adStyles hide the slots of ads, which are empty when their requests
 // are blocked (as the gray boxes of the ads of nytimes.com, for 20s, until
-// its scripts collapsed them), and the elements that only have them, as
+// its scripts collapsed them), and the elements that only have them, which
+// keep the height of the ads (as the gray boxes of theguardian.com and
+// bbc.com, of 300px between each of the sections of their pages), as
 // the cosmetic filters of content blockers: they are styles of the pages
 // (see htmlengine.Context.Style) with BlockAds. (:haschild is that of
 // cascadia, as it has no relative :has, as :has(> x), whose rule would
 // be dropped with the others.)
 const adStyles = `[data-testid="StandardAd"], .place-ad, [id^="dfp-ad-"], [id^="div-gpt-ad"],
 ins.adsbygoogle, [data-ad-slot], [id^="google_ads_iframe"], iframe[src*="doubleclick.net"],
-iframe[src*="googlesyndication.com"], iframe[src*="amazon-adsystem.com"] {
+iframe[src*="googlesyndication.com"], iframe[src*="amazon-adsystem.com"],
+.ad-slot-container, [class*="banner-ad-container"], [class^="AdSlot-styles__"] {
 	display: none !important;
 }
 :haschild([data-testid="StandardAd"]) {
@@ -67,6 +71,7 @@ func init() {
 	}
 	httpClient.Transport = adBlocker{}
 	script.Transport = adBlocker{}
+	script.BlockURL = func(u *url.URL) bool { return Settings.BlockAds && adHost(u.Hostname()) }
 }
 
 // adHost returns whether the given host (without a port) is one of the

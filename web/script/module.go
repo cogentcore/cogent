@@ -20,7 +20,18 @@ var unsupported = map[string]bool{
 	"for-await":       false,
 	"top-level-await": false,
 	"import-meta":     false,
+	// goja makes the array of strings of a tagged template each time that
+	// it runs, which is only equal (===) to that of the last time, but not
+	// the same key of a WeakMap or a Map, as Lit keeps its templates by, so
+	// that it made the content of the components of MDN again at each
+	// update (as its search dialog, which closed as it opened)
+	"template-literal": false,
 }
+
+// litTemplates is in the scripts that have the Lit library, whose tagged
+// templates are to be rewritten (see [unsupported]), as a property of its
+// templates, whose name is not minified. (Modules are always rewritten.)
+const litTemplates = "_$litType$"
 
 // bundleModule returns the given module script (with the given name, its
 // URL if external) as a classic script that goja can run: esbuild bundles

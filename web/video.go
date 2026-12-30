@@ -657,6 +657,18 @@ func (pg *Page) MediaTime(n *html.Node) float64 {
 	return -1
 }
 
+// MediaFrame returns the frame of the given video element that is shown,
+// for the canvases of the scripts, or nil.
+func (pg *Page) MediaFrame(n *html.Node) *image.RGBA {
+	pv := pg.videos[n]
+	if pv == nil {
+		return nil
+	}
+	pv.mu.Lock()
+	defer pv.mu.Unlock()
+	return pv.frame
+}
+
 // MediaVolume sets the volume of the media of the given video element.
 func (pg *Page) MediaVolume(n *html.Node, volume float64, muted bool) {
 	if pv := pg.videos[n]; pv != nil {
@@ -677,10 +689,4 @@ func (pv *pageVideo) refreshControlsLocked() {
 	if c != nil {
 		c.Refresh()
 	}
-}
-
-// Destroy stops the videos of the page (as when its tab is closed).
-func (pg *Page) Destroy() {
-	pg.closeVideos()
-	pg.Frame.Destroy()
 }

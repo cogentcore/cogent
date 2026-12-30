@@ -23,6 +23,7 @@ import (
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/htmlcore/htmlengine"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
@@ -47,7 +48,15 @@ func newScriptPageWith(t *testing.T, pages map[string]string, setup func(pg *Pag
 	if setup != nil {
 		setup(pg)
 	}
-	pg.Context.GetURL = func(u string) (*http.Response, error) {
+	pg.Context.GetURL = getPages(pages)
+
+	pg.OpenURL("https://example.com/", nil)
+	return b, pg
+}
+
+// getPages returns a function that gets the given pages, by their paths.
+func getPages(pages map[string]string) func(u string) (*http.Response, error) {
+	return func(u string) (*http.Response, error) {
 		pu, _ := url.Parse(u)
 		body, ok := pages[pu.Path]
 		if !ok {
@@ -55,8 +64,6 @@ func newScriptPageWith(t *testing.T, pages map[string]string, setup func(pg *Pag
 		}
 		return &http.Response{StatusCode: 200, Status: "200 OK", Request: &http.Request{URL: pu}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	}
-	pg.OpenURL("https://example.com/", nil)
-	return b, pg
 }
 
 // pageTexts returns the texts of the widgets of the page.
@@ -443,6 +450,15 @@ func TestScriptsStyleLinkLoad(t *testing.T) {
 	})
 }
 
+// narrowPage makes the page 500 px wide, as in a narrower window.
+func narrowPage(b *core.Body, pg *Page) {
+	b.AsyncLock()
+	defer b.AsyncUnlock()
+	pg.Styler(func(s *styles.Style) { s.Min.X.Dp(500); s.Max.X.Dp(500) })
+	pg.Restyle()
+	pg.NeedsLayout()
+}
+
 // TestScriptsResize tests that the scripts get a resize event when the
 // viewport has another width than they got, as craigslist switches
 // between its mobile and desktop layouts by them.
@@ -454,14 +470,49 @@ func TestScriptsResize(t *testing.T) {
 		</script></body></html>`,
 	})
 	core.RenderImage(b, func() { settle(pg) }, func() {
+		narrowPage(b, pg)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), " to 50") }), pageTexts(b, pg))
+	})
+}
+
+// TestScriptsMediaChange tests that a media query list gets a change event
+// when the size of the viewport makes it match, and link.disabled.
+func TestScriptsMediaChange(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><p id="out">none</p><link id="l"><script>
+			let n = 0;
+			const mq = matchMedia("(max-width: 600px)"), was = mq.matches;
+			mq.onchange = e => { n++; document.getElementById("out").textContent = "changed " + was + " to " + e.matches + " " + n; };
+			const l = document.getElementById("l");
+			l.disabled = true;
+		</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
 		b.AsyncLock()
 		ps := pg.scripts
 		b.AsyncUnlock()
-		ps.engine.Post(func() {
-			ps.width = 500 // as for a narrower window (see Page.readMedia)
-			ps.engine.Changed()
-		})
-		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "790 to 500") }), pageTexts(b, pg))
+		v, err := ps.engine.RunString(`l.disabled + " " + l.hasAttribute("disabled")`)
+		assert.NoError(t, err)
+		assert.Equal(t, "true true", v)
+		narrowPage(b, pg)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "changed false to true 1") }), pageTexts(b, pg))
+	})
+}
+
+// TestScriptsMediaChangeRead tests that a media query list gets its change
+// event also when the page is read again for the same query in its style
+// sheet (as Wikipedia, which hid its panels in a narrow window, and did not
+// show them again).
+func TestScriptsMediaChangeRead(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><head><style>@media (max-width: 600px) { p { color: red } }</style></head><body><p id="out">none</p><script>
+			const out = document.getElementById("out"), mq = matchMedia("(max-width: 600px)");
+			mq.addEventListener("change", e => { out.textContent = "changed to " + e.matches + " " + mq.matches + " at " + (innerWidth < 600); });
+		</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		narrowPage(b, pg)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "changed to true true at true") }), pageTexts(b, pg))
 	})
 }
 
@@ -478,17 +529,16 @@ func TestScriptsResizeOnce(t *testing.T) {
 		</script></body></html>`,
 	})
 	core.RenderImage(b, func() { settle(pg) }, func() {
-		b.AsyncLock()
-		ps := pg.scripts
-		b.AsyncUnlock()
-		ps.engine.Post(func() {
-			ps.width = 500 // as for a narrower window (see Page.readMedia)
-			ps.engine.Changed()
-		})
-		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "resized 1") }), pageTexts(b, pg))
+		narrowPage(b, pg)
+		// (one more if the scripts first got the width before the layout)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "resized") }), pageTexts(b, pg))
 		time.Sleep(500 * time.Millisecond)
 		settle(pg)
-		assert.Contains(t, pageTexts(b, pg), "resized 1", "one resize event")
+		texts := pageTexts(b, pg)
+		assert.True(t, strings.Contains(texts, "resized 1") || strings.Contains(texts, "resized 2"), texts)
+		time.Sleep(300 * time.Millisecond)
+		settle(pg)
+		assert.Equal(t, texts, pageTexts(b, pg), "no more resize events")
 	})
 }
 
@@ -864,6 +914,52 @@ func TestScriptsFocusAndKeys(t *testing.T) {
 			return got == "down h 72, up h, down i 73, up hi"
 		}, 3*time.Second, 20*time.Millisecond, "the keys")
 		t.Logf("got %v", got)
+	})
+}
+
+// TestScriptsSearchDialog tests a menu and a search dialog as those of MDN:
+// the menu is in a slot of a component that is hidden until it is opened,
+// with a rule for the host without an attribute, and the first key typed
+// after a click opens the dialog goes to its field.
+func TestScriptsSearchDialog(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><x-d><template shadowrootmode="open"><style>:host { display: contents } :host(:not([loaded], :focus-within)) slot[name=menu] { display: none }</style>
+			<slot></slot><slot name="menu" hidden></slot></template><button id="b">menu</button><div slot="menu">the panel</div></x-d>
+			<button id="open" style="display:block">search</button><x-s><template shadowrootmode="open"><dialog closedby="any"><input type="search" autofocus></dialog></template></x-s><script>
+			const x = document.querySelector("x-d"), d = document.querySelector("x-s").shadowRoot.querySelector("dialog");
+			x.setAttribute("loaded", "");
+			document.getElementById("open").addEventListener("click", () => { x.shadowRoot.querySelector("[name=menu]").hidden = false; d.showModal(); });</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		assert.NotContains(t, pageTexts(b, pg), "the panel")
+		b.AsyncLock()
+		var c image.Point
+		pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if cwb.Property("id") == "open" {
+				c = cwb.Geom.TotalBBox.Min.Add(cwb.Geom.TotalBBox.Size().Div(2))
+			}
+			return tree.Continue
+		})
+		b.AsyncUnlock()
+		ev := b.Scene.RenderWindow().SystemWindow.Events()
+		ev.MouseButton(events.MouseDown, events.Left, c, 0)
+		ev.MouseButton(events.MouseUp, events.Left, c, 0)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "the panel") }))
+		settle(pg)
+		for _, r := range "abc" {
+			ev.KeyChord(r, 0, 0)
+			time.Sleep(100 * time.Millisecond) // as typed by a person
+		}
+		assert.True(t, eventually(func() bool {
+			got, _ := pg.scripts.engine.RunString(`d.open + " " + d.querySelector("input").value`)
+			return got == "true abc"
+		}), "the text typed")
+		ev.Key(events.KeyDown, 0, key.CodeEscape, 0)
+		ev.Key(events.KeyUp, 0, key.CodeEscape, 0)
+		assert.True(t, eventually(func() bool {
+			got, _ := pg.scripts.engine.RunString(`d.open`)
+			return got == false
+		}), "closed by Escape")
 	})
 }
 
@@ -1705,4 +1801,252 @@ func TestScriptsShadowDOM(t *testing.T) {
 			assert.InDelta(t, 7*pg.pxDots(), host.Styles.Padding.Top.Dots, 0.5, ":host")
 		}
 	})
+}
+
+// TestAbsoluteNoFlowSpace tests that an absolute element (as a list of links
+// to skip to the parts of the page) takes no space from the items of a page
+// that is a grid, whose track has a minimum of 0.
+func TestAbsoluteNoFlowSpace(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body style="display: grid; grid-template-columns: minmax(0, 1fr); margin: 0">` +
+			`<ul style="position: absolute; width: 300px"><li>skip</li></ul><div id="main">hello there</div></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, core.Locked(b, func() {
+		found := false
+		pg.WalkDown(func(n tree.Node) bool {
+			wb := core.AsWidget(n)
+			if wb == nil || found {
+				return tree.Break
+			}
+			if wb.Property("id") == "main" {
+				found = true
+				assert.InDelta(t, pg.Geom.Size.Actual.Content.X, wb.Geom.Size.Actual.Total.X, 30)
+			}
+			return tree.Continue
+		})
+		assert.True(t, found)
+	}))
+}
+
+// TestScriptsLiveFetch tests that a page shows the parts of a response that
+// it fetches as they come (as an answer of a chat), and that closing the
+// page ends the request.
+func TestScriptsLiveFetch(t *testing.T) {
+	next, ended := make(chan bool), make(chan bool, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/answer" {
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, `<html><body><p id="out">none</p><script>
+				(async () => {
+					const r = await fetch("/answer");
+					let s = "";
+					for await (const x of r.body.pipeThrough(new TextDecoderStream())) {
+						s += x;
+						document.getElementById("out").textContent = s;
+					}
+				})();
+			</script></body></html>`)
+			return
+		}
+		for _, s := range []string{"Hello", " there"} {
+			io.WriteString(w, s)
+			w.(http.Flusher).Flush()
+			select {
+			case <-next:
+			case <-r.Context().Done():
+				ended <- true
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		shows := func(want string) bool {
+			return eventually(func() bool { return pageTexts(b, pg) == want })
+		}
+		assert.True(t, shows("Hello"), pageTexts(b, pg))
+		next <- true
+		assert.True(t, shows("Hello there"), pageTexts(b, pg))
+		pg.scripts.engine.Close()
+		select {
+		case <-ended:
+		case <-time.After(3 * time.Second):
+			t.Error("the request goes on")
+		}
+	})
+}
+
+// TestScriptsBlobImage tests an image whose source is the object URL of a
+// blob of the bytes of an image.
+func TestScriptsBlobImage(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><img id="im"><script>
+			const s = atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+			const bytes = Uint8Array.from(s, c => c.charCodeAt(0));
+			document.getElementById("im").src = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+		</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		assert.True(t, eventually(func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			found := false
+			pg.WalkDown(func(n tree.Node) bool {
+				if im, ok := n.(*core.Image); ok && im.Image != nil && im.Image.Bounds().Dx() == 1 {
+					found = true
+				}
+				return tree.Continue
+			})
+			return found
+		}), "the image is shown")
+	})
+}
+
+// TestScriptsScroll tests that scripts get where the page is scrolled to
+// and how high it is, that the boxes of elements are in the viewport, and
+// that the element at a position of it is found, once it is scrolled (as
+// for the fixed canvas of kaioreilly.com, whose lines did not scroll, and
+// whose marbles were removed, for a page of no height).
+func TestScriptsScroll(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body style="margin: 0"><div id="a" style="height: 1000px">a</div><div id="b" style="height: 2000px">b</div>
+<script>var got = []; addEventListener("scroll", () => got.push(scrollY));</script></body></html>`,
+	})
+	run := func(js string) string {
+		v, err := pg.scripts.engine.RunString(js)
+		assert.NoError(t, err)
+		return fmt.Sprint(v)
+	}
+	const state = `(e => [scrollY, pageYOffset, document.documentElement.scrollTop, Math.abs(document.documentElement.scrollHeight - 3000) <= 1,
+		document.scrollingElement.scrollHeight > 2999, Math.round(e.getBoundingClientRect().top), e.offsetTop, document.elementFromPoint(20, 30).id].join())(document.getElementById("b"))`
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		assert.Equal(t, "0,0,0,true,true,1000,1000,a", run(state))
+		b.AsyncLock()
+		sb := b.Scrolls[math32.Y] // (the page scrolls in the frame that it is in)
+		scroll := func(y float32) {
+			sb.Value = y * pg.pxDots()
+			b.ScrollChanged(math32.Y, sb)
+		}
+		scroll(1100)
+		b.AsyncUnlock()
+		assert.Eventually(t, func() bool { return run("scrollY") != "0" }, 3*time.Second, 20*time.Millisecond)
+		assert.Equal(t, "1100,1100,1100,true,true,-100,1000,b", run(state))
+		assert.Equal(t, "130", run(`String(new MouseEvent("click", {clientY: 130 - scrollY}).pageY)`))
+		b.AsyncLock()
+		scroll(500)
+		b.AsyncUnlock()
+		assert.Eventually(t, func() bool { return run("String(got.at(-1))") == "500" }, 3*time.Second, 20*time.Millisecond, "in the scroll event")
+	})
+}
+
+// TestScriptsResizeSeen tests that the scripts get a resize event when the
+// viewport changes, without the page being rendered again, and also if a
+// script has gotten the new size before it.
+func TestScriptsResizeSeen(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><script>var width = innerWidth, resizes = 0; addEventListener("resize", () => { width = innerWidth; resizes++; }); var read = innerWidth;
+setInterval(() => { read = innerWidth; }, 1);</script></body></html>`,
+	})
+	run := func(js string) string {
+		v, err := pg.scripts.engine.RunString(js)
+		assert.NoError(t, err)
+		return fmt.Sprint(v)
+	}
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		before := run("String(width)")
+		assert.Equal(t, before, run("String(innerWidth)"))
+		narrowPage(b, pg)
+		assert.Eventually(t, func() bool { return run("String(innerWidth)") != before }, 3*time.Second, 20*time.Millisecond, "the viewport changed")
+		assert.Eventually(t, func() bool { return run("String(width === innerWidth && resizes > 0)") == "true" }, 3*time.Second, 20*time.Millisecond)
+		n := run("String(resizes)")
+		time.Sleep(100 * time.Millisecond)
+		assert.Equal(t, n, run("String(resizes)"), "once")
+	})
+}
+
+// TestScriptsEditableKeys tests an editor that gets the keys by the input
+// events of an editable element in its shadow tree, which it focuses when
+// it is clicked (as the math fields of MathLive): it gets the keys typed in
+// the page, until something else is clicked; and changes in its shadow tree
+// are not reported to the observers outside of it.
+func TestScriptsEditableKeys(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{"/": `<html><body style="margin:0">
+<div id="ed" style="height:100px;width:200px"></div><div id="other" style="height:100px;width:200px;background:#eee"></div><script>
+const ed = document.getElementById("ed"), log = [];
+const r = ed.attachShadow({ mode: "open" });
+r.innerHTML = '<p id="shown">text</p><span id="sink" contenteditable="true"></span>';
+const sink = r.getElementById("sink");
+new MutationObserver(() => log.push("mutated")).observe(ed, { childList: true, characterData: true, subtree: true });
+sink.addEventListener("keydown", e => { if (e.key === "x") e.preventDefault(); });
+sink.addEventListener("input", e => { log.push(e.data || e.inputType); r.getElementById("shown").textContent += e.data; });
+for (const k of ["focus", "blur"]) ed.addEventListener(k, () => log.push(k + ":" + document.activeElement.id + ":" + (r.activeElement && r.activeElement.id)));
+ed.addEventListener("click", () => sink.focus());
+</script></body></html>`})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		src := b.Scene.RenderWindow().SystemWindow.Events()
+		click := func(x, y float32) {
+			b.AsyncLock()
+			pt := pg.viewportPos().Add(math32.Vec2(x, y).MulScalar(pg.pxDots())).ToPoint()
+			b.AsyncUnlock()
+			src.MouseMove(pt)
+			src.MouseButton(events.MouseDown, events.Left, pt, 0)
+			src.MouseButton(events.MouseUp, events.Left, pt, 0)
+		}
+		logged := func(want string) {
+			t.Helper()
+			var got any
+			ok := eventually(func() bool {
+				got, _ = pg.scripts.engine.RunString(`log.join(" ")`)
+				return got == want
+			})
+			assert.True(t, ok, "%v, not %v", got, want)
+		}
+		click(20, 20)
+		logged("focus:ed:sink")
+		settle(pg)
+		for _, r := range "ax+" {
+			src.KeyChord(r, 0, 0)
+		}
+		src.KeyChord(0, key.CodeBackspace, 0)
+		logged("focus:ed:sink a + deleteContentBackward")
+		click(20, 150)
+		logged("focus:ed:sink a + deleteContentBackward blur::null")
+		src.KeyChord('b', 0, 0)
+		time.Sleep(50 * time.Millisecond)
+		logged("focus:ed:sink a + deleteContentBackward blur::null")
+	})
+}
+
+// TestScriptsEnterWhileRunning tests submitting a form with Enter as the
+// scripts of the page run, which reads the state of its controls that the
+// scripts have changed: it does not run them in the goroutine of the events
+// of the window (as for a search of craigslist.org, which crashed).
+func TestScriptsEnterWhileRunning(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><form action="/search"><input id="q" name="q" value="desk"><input type="checkbox" name="a" id="a" style="display:none">
+<input type="checkbox" name="b" id="b" style="display:none" checked></form><script>
+document.getElementById("a").checked = true;
+document.getElementById("b").checked = false;
+var n = 0;
+setInterval(() => { const end = Date.now() + 20; while (Date.now() < end) [1, 2, 3].map(x => { n += x; return Math.max(n, x); }); }, 1);
+</script></body></html>`,
+		"/search": `<html><body><p>Results</p></body></html>`,
+	})
+	core.RenderImage(b, func() { pg.wait(); time.Sleep(100 * time.Millisecond) }, func() {
+		b.AsyncLock()
+		pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if tf, ok := cw.(*core.TextField); ok {
+				tf.HandleEvent(events.NewKey(events.KeyChord, '\r', key.CodeReturnEnter, 0))
+				return tree.Break
+			}
+			return tree.Continue
+		})
+		b.AsyncUnlock()
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "Results") }), pageTexts(b, pg))
+	})
+	assert.Equal(t, "https://example.com/search?q=desk&a=on", pg.currentURL())
 }

@@ -385,12 +385,9 @@ func auditTyping(t *testing.T, b *core.Body, pg *Page, list *auditList) []auditF
 			continue
 		}
 		n++
-		var scx, scy float32 // (scripts run outside of the lock, which they take)
-		fmt.Sscan(run("scrollX"), &scx)
-		fmt.Sscan(run("scrollY"), &scy)
 		b.AsyncLock()
 		dp := pg.Styles.UnitContext.Dots(units.UnitDp)
-		pos := pg.Geom.Pos.Content.Add(math32.Vec2(e.X+e.W/2+scx, e.Y+e.H/2+scy).MulScalar(dp))
+		pos := pg.viewportPos().Add(math32.Vec2(e.X+e.W/2, e.Y+e.H/2).MulScalar(dp))
 		b.AsyncUnlock()
 		pt := image.Pt(int(pos.X), int(pos.Y))
 		ev.MouseMove(pt)

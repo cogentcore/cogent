@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"net/http"
 	"net/url"
 	neturl "net/url"
 	"os"
@@ -24,6 +25,7 @@ import (
 	"unicode"
 
 	"cogentcore.org/cogent/web/script"
+	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/cursors"
@@ -67,6 +69,13 @@ type pageScripts struct {
 	// ctx is the context that the document was last read with.
 	ctx *htmlengine.Context
 
+	// files are the paths of the files that the user has chosen, by the
+	// input elements for them (*html.Node), for their widgets.
+	files sync.Map
+
+	// canvases are the canvases that the scripts have drawn on (canvas.go).
+	canvases pageCanvases
+
 	// width is the width of the viewport that the document is read for.
 	width float32
 
@@ -77,6 +86,9 @@ type pageScripts struct {
 	// seen is the size of the viewport that the scripts last got, if
 	// they have, for firing resize events when it changes.
 	seen math32.Vector2
+
+	// seenRatio is the pixel ratio of the page with seen.
+	seenRatio float32
 
 	// shown is whether the page is shown, before which it is not
 	// rendered again (pending is whether it needs to be then).
@@ -133,12 +145,21 @@ type loadTimes struct {
 }
 
 // newPageScripts returns the scripts of the given parsed document of the
-// page, which was gotten with the given context, for the given final URL.
-func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, openedBy string, start time.Time) (*pageScripts, error) {
+// page, which was gotten with the given context, for the given final URL,
+// whose fetch requests are gotten with the given function.
+func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, openedBy string, start time.Time, getStream func(url string) (*http.Response, error)) (*pageScripts, error) {
 	ps := &pageScripts{pg: pg, doc: doc, base: ctx, width: ctx.MediaWidth, height: ctx.MediaHeight, start: start}
+	get := ctx.GetURL
+	ctx.GetURL = func(u string) (*http.Response, error) {
+		if strings.HasPrefix(u, "blob:") && ps.engine != nil {
+			return ps.engine.BlobResponse(u) // (as for images that scripts have made)
+		}
+		return get(u)
+	}
 	e, err := script.New(doc, script.Options{
 		PageURL:       final,
 		GetURL:        ctx.GetURL,
+		GetStream:     getStream,
 		Render:        ps.render,
 		Restyle:       ps.restyle,
 		Reread:        ps.reread,
@@ -146,18 +167,42 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 		ElementAt:     ps.elementAt,
 		ComputedStyle: ps.computedStyle,
 		Viewport:      ps.viewport,
-		MediaMatches:  func(q string) bool { return ps.context().MediaMatches(q) },
-		Media:         pg,
-		Navigate:      ps.navigate,
-		Submit:        ps.submit,
-		SubmitFrame:   ps.submitFrame,
-		PushState:     ps.pushState,
-		Storage:       localStorage,
-		Cookies:       cookies,
-		Log:           ps.log,
-		Trace:         func() bool { return Settings.VerboseConsole },
-		Parent:        pg.parentEngine,
-		FrameOf:       pg.frameEngine,
+		Scroll:        ps.scroll,
+		PixelRatio:    pg.pixelRatio,
+		FocusKeys:     pg.focusKeys,
+		MediaMatches: func(q string) bool {
+			if ps.seen == (math32.Vector2{}) {
+				ps.viewport() // (they get the changes of it: see resizeIfNeeded)
+			}
+			// (it records the query, which the layout checks; see checkMedia)
+			width, _ := ps.viewportSize()
+			ctx := ps.context()
+			ctx.LockStyles()
+			defer ctx.UnlockStyles()
+			ctx.ScriptMotion = !Settings.reduceMotion()
+			if width > 0 && width != ctx.MediaWidth {
+				// the page is not read for this width yet, but the scripts
+				// have it: they get the changes of their queries by the
+				// event for it, only once (as Wikipedia, which kept its
+				// panels hidden, as in a narrow window)
+				return ctx.MediaMatchesWidth(q, width)
+			}
+			return ctx.MediaMatches(q)
+		},
+		Media:       pg,
+		Canvas:      ps.showCanvas,
+		Image:       ps.loadedImage,
+		Navigate:    ps.navigate,
+		Submit:      ps.submit,
+		SubmitFrame: ps.submitFrame,
+		ChooseFiles: ps.chooseFile,
+		PushState:   ps.pushState,
+		Storage:     localStorage,
+		Cookies:     cookies,
+		Log:         ps.log,
+		Trace:       func() bool { return Settings.VerboseConsole },
+		Parent:      pg.parentEngine,
+		FrameOf:     pg.frameEngine,
 	})
 	if err != nil {
 		return nil, err
@@ -216,7 +261,7 @@ func (ps *pageScripts) read() (*core.Frame, error) {
 	ctx.OpenURL = ps.openURL
 	ctx.OpenLink = ps.openLink
 	ctx.Checked = func(n *html.Node) bool { // the state from the user and the scripts
-		if _, _, checked, ok := ps.engine.ControlState(n); ok {
+		if checked, ok := ps.engine.Checked(n); ok { // (also as a form is submitted)
 			return checked
 		}
 		return htmlengine.HasAttr(n, "checked")
@@ -350,16 +395,17 @@ func (ps *pageScripts) render() func() {
 }
 
 // resizeIfNeeded fires a resize event for the scripts as the page is
-// rendered, if they need one.
+// rendered, or its viewport changes, if they need one.
 func (ps *pageScripts) resizeIfNeeded() {
 	// the scripts get a resize event if the viewport has another size
 	// than they got (as it may not have its size while the page loads)
 	if ps.seen != (math32.Vector2{}) {
-		if w, h := ps.viewportSize(); math32.Vec2(w, h) != ps.seen {
+		ratio := ps.pg.pixelRatio()
+		if w, h := ps.viewportSize(); math32.Vec2(w, h) != ps.seen || ratio != ps.seenRatio {
 			// (seen now, whether or not they read it: the resize handler of
 			// pkg.go.dev, which does not, got a resize event at each render,
 			// which changed the page, which was rendered again, endlessly)
-			ps.seen = math32.Vec2(w, h)
+			ps.seen, ps.seenRatio = math32.Vec2(w, h), ratio
 			ps.engine.Resized()
 		}
 	}
@@ -535,6 +581,7 @@ func (ps *pageScripts) reread(self, children, styled []*html.Node) func() bool {
 		}
 		opens := pg.attachFrames(content)
 		pg.attachVideos(content) // (as a script sets the source of a video)
+		pg.attachCanvases(content)
 		for _, fp := range pg.frames {
 			fp.setShown()
 		}
@@ -697,14 +744,14 @@ func (ps *pageScripts) nodeAt(pos image.Point) (deepest *html.Node, framed bool)
 }
 
 // clientPos returns the given position in the window in the CSS px of the
-// page, relative to its top left, as the scripts get the positions of the
+// page, relative to the top left of its viewport, as the scripts get the positions of the
 // mouse (as clientX and clientY).
 func (ps *pageScripts) clientPos(pos image.Point) (x, y float32) {
 	dp := ps.pg.pxDots()
 	if dp <= 0 {
 		dp = 1
 	}
-	off := ps.pg.Geom.Pos.Content
+	off := ps.pg.viewportPos()
 	return (float32(pos.X) - off.X) / dp, (float32(pos.Y) - off.Y) / dp
 }
 
@@ -752,10 +799,12 @@ func (ps *pageScripts) moveAt(ev events.Event, down bool) {
 func (ps *pageScripts) pointerProps(ev events.Event) map[string]any {
 	props := mouseProps(ev)
 	x, y := ps.clientPos(ev.WindowPos())
-	for _, k := range []string{"clientX", "pageX", "screenX", "x"} {
+	sx, sy, _, _ := ps.scroll()
+	props["pageX"], props["pageY"] = x+sx, y+sy
+	for _, k := range []string{"clientX", "screenX", "x"} {
 		props[k] = x
 	}
-	for _, k := range []string{"clientY", "pageY", "screenY", "y"} {
+	for _, k := range []string{"clientY", "screenY", "y"} {
 		props[k] = y
 	}
 	props["button"] = 0
@@ -851,7 +900,9 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 		return
 	}
 	e := ps.engine
-	if form := ancestorForm(n); form != nil && e.HasListener(form, "submit") || isSubmitter(n) && e.HasListener(n, "click") {
+	// (also of a form with files, which the scripts have, as the files of an
+	// input that is not shown, or that they set)
+	if form := ancestorForm(n); form != nil && (e.HasListener(form, "submit") || hasFileInput(form)) || isSubmitter(n) && e.HasListener(n, "click") {
 		// the scripts get the click of a submit button, and the submit
 		// event of the form, which they can prevent (as to send it
 		// themselves); otherwise the form is submitted as it is in HTML
@@ -892,6 +943,14 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 			if hasValue {
 				x.SetCurrentValue(value)
 			}
+		case *core.FileButton:
+			// (the path, which the scripts do not have, or only the name of
+			// a file that they made)
+			name := value[strings.LastIndexByte(value, '\\')+1:]
+			if path, ok := ps.files.Load(n); ok && filepath.Base(path.(string)) == name {
+				name = path.(string)
+			}
+			x.SetFilename(name)
 		}
 	}
 	switch x := w.(type) {
@@ -938,6 +997,9 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 			e.Dispatch(n, "input", map[string]any{"value": fmt.Sprint(x.CurrentItem.Value)}, nil)
 			e.Dispatch(n, "change", map[string]any{"value": fmt.Sprint(x.CurrentItem.Value)}, nil)
 		})
+		return
+	case *core.FileButton:
+		x.OnChange(func(ev events.Event) { ps.setFile(n, x.Filename) })
 		return
 	case *core.Frame, *core.Button: // buttons that are not submitters (as the toggles of menus)
 	default:
@@ -1268,6 +1330,69 @@ func (ps *pageScripts) submit(url, contentType string, body []byte) {
 	pg.openPost(url, &postRequest{contentType: contentType, body: body}, historyNew, 0, 0)
 }
 
+// hasFileInput returns whether the given form has an input for files.
+func hasFileInput(form *html.Node) bool {
+	for n := range form.Descendants() {
+		if n.Data == "input" && strings.EqualFold(strings.TrimSpace(htmlengine.GetAttr(n, "type")), "file") {
+			return true
+		}
+	}
+	return false
+}
+
+// setFile sets the file of the given input element to that of the given
+// path, which the user has chosen, for the scripts of the page.
+func (ps *pageScripts) setFile(n *html.Node, path string) {
+	if path == "" {
+		return
+	}
+	ps.files.Store(n, path)
+	go func() {
+		info, err := os.Stat(path)
+		if err == nil && info.IsDir() {
+			err = errors.New(path + " is a folder")
+		}
+		var data []byte
+		if err == nil {
+			data, err = os.ReadFile(path)
+		}
+		if err != nil {
+			slog.Error("web: the file for the page can not be read", "err", err)
+			return
+		}
+		name := filepath.Base(path)
+		ps.engine.SetFiles(n, []script.File{{Name: name, Type: htmlengine.FileType(name), Modified: info.ModTime(), Data: data}})
+	}()
+}
+
+// chooseFile opens a dialog for the file of the given input element, which
+// a script has clicked (as for an input that is not shown).
+func (ps *pageScripts) chooseFile(n *html.Node) {
+	pg := ps.pg
+	if !pg.AsyncLockIfShown() {
+		return
+	}
+	defer pg.AsyncUnlock()
+	if pg.scripts != ps {
+		return
+	}
+	path := ""
+	if p, ok := ps.files.Load(n); ok {
+		path = p.(string)
+	}
+	d := core.NewBody("Select file")
+	d.DeleteChildByName("body-title") // the file picker has its own title
+	fp := core.NewFilePicker(d).SetFilename(path).SetExtensions(htmlengine.AcceptExtensions(htmlengine.GetAttr(n, "accept")))
+	d.AddTopBar(func(bar *core.Frame) {
+		core.NewToolbar(bar).Maker(fp.MakeToolbar)
+	})
+	d.AddBottomBar(func(bar *core.Frame) {
+		d.AddCancel(bar)
+		d.AddOK(bar).OnClick(func(e events.Event) { ps.setFile(n, fp.SelectedFile()) })
+	})
+	d.RunWindowDialog(pg)
+}
+
 // submitFrame opens the page of the given URL in the frame of the given
 // iframe of the page, as for a form whose target is its name, with a POST
 // request with the given body (of the given content type) if post, or
@@ -1321,10 +1446,15 @@ func (ps *pageScripts) pushState(url string, replace bool) {
 }
 
 // viewport returns the size of the viewport of the page in CSS px, for
-// the scripts, recording it (see pageScripts.seen).
+// the scripts, recording it the first time (see pageScripts.seen): when it
+// changes, they get a resize event even if one of them has gotten the new
+// size already, as others have the one before (as the canvas of
+// kaioreilly.com, which was sometimes not as wide as the page).
 func (ps *pageScripts) viewport() (float32, float32) {
 	w, h := ps.viewportSize()
-	ps.seen = math32.Vec2(w, h)
+	if ps.seen == (math32.Vector2{}) {
+		ps.seen, ps.seenRatio = math32.Vec2(w, h), ps.pg.pixelRatio()
+	}
 	return w, h
 }
 
@@ -1349,8 +1479,17 @@ func (ps *pageScripts) viewportSize() (float32, float32) {
 	return w, h
 }
 
+// scroll returns the position that the page is scrolled to and its size,
+// in CSS px (see [Page.ApplyScenePos]).
+func (ps *pageScripts) scroll() (x, y, w, h float32) {
+	if sc := ps.pg.scrolled.Load(); sc != nil {
+		return sc.pos.X, sc.pos.Y, sc.size.X, sc.size.Y
+	}
+	return
+}
+
 // layout returns the position and size of the box of the given node in
-// CSS px, relative to the top left of the page, laying out the page if it
+// CSS px, relative to the top left of the viewport, laying out the page if it
 // has not been since it was rendered (in a task, with the lock held).
 func (ps *pageScripts) layout(n *html.Node) (x, y, w, h float32, ok bool) {
 	pg := ps.pg
@@ -1384,13 +1523,13 @@ func (ps *pageScripts) layout(n *html.Node) (x, y, w, h float32, ok bool) {
 	if dp <= 0 {
 		return
 	}
-	pos := wb.Geom.Pos.Total.Sub(pg.Geom.Pos.Content)
+	pos := wb.Geom.Pos.Total.Sub(pg.viewportPos())
 	size := wb.Geom.Size.Actual.Total
 	return pos.X / dp, pos.Y / dp, size.X / dp, size.Y / dp, true
 }
 
 // elementAt returns the element that a click at the given position in CSS
-// px (relative to the top left of the page, as for layout) goes to: that
+// px (relative to the top left of the viewport, as for layout) goes to: that
 // of the widget that gets the events there (see core.Scene.WidgetAt), or
 // of the nearest widget that it is in that has an element of the page.
 func (ps *pageScripts) elementAt(x, y float32) *html.Node {
@@ -1402,7 +1541,7 @@ func (ps *pageScripts) elementAt(x, y float32) *html.Node {
 	if dp <= 0 {
 		return nil
 	}
-	pos := pg.Geom.Pos.Content.Add(math32.Vec2(x, y).MulScalar(dp))
+	pos := pg.viewportPos().Add(math32.Vec2(x, y).MulScalar(dp))
 	w := pg.Scene.WidgetAt(pos.ToPointFloor())
 	for w != nil {
 		wb := w.AsWidget()
@@ -1538,7 +1677,12 @@ func (pg *Page) openScripts(ctx *htmlengine.Context, page []byte, final string, 
 	// its resources, in parallel, as it is read
 	prefetch(ctx.PrefetchURLs(doc), ctx.GetURL, ctx.WebFonts, ctx.ImageCache, canceled)
 	parsed := time.Since(lt.start)
-	ps, err := pg.newPageScripts(ctx, doc, final, openedBy, lt.start)
+	ps, err := pg.newPageScripts(ctx, doc, final, openedBy, lt.start, func(u string) (*http.Response, error) {
+		if canceled() {
+			return nil, errStopped
+		}
+		return cache.Stream(u)
+	})
 	if err != nil {
 		slog.Error("web: running the scripts of the page", "url", final, "err", err)
 		ctx.Scripting = false

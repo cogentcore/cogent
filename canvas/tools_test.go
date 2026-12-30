@@ -109,7 +109,7 @@ func TestDrawOnTop(t *testing.T) {
 		assert.Equal(t, []string{"rect318"}, cv.EditState.SelectedNames(), "a click selects")
 		assert.Equal(t, RectTool, cv.EditState.Tool)
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		dragMods(b, p, p.Add(image.Pt(80, 60)))
 	}), func(cv *Canvas) {
 		assert.Equal(t, nrect+1, count[*svg.Rect](cv), "a new rectangle")
@@ -119,7 +119,7 @@ func TestDrawOnTop(t *testing.T) {
 		assert.NotEqual(t, "rect318", rc.Name, "the new one is selected")
 		assert.InDelta(t, 80, rc.BBox.Size().X, 10, "the size of the drag (snapped)")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, off)
 	}), func(cv *Canvas) {
 		assert.False(t, cv.EditState.HasSelected(), "a click on nothing unselects")
@@ -138,7 +138,7 @@ func TestDrawBezierCurves(t *testing.T) {
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		for _, p := range pts {
 			click(b, p, key.Alt)
-			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+			time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		}
 	}), func(cv *Canvas) {
 		require.NotNil(t, cv.EditState.ActivePath)
@@ -169,7 +169,7 @@ func TestCloseBezierSmooth(t *testing.T) {
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		for _, p := range pts {
 			click(b, p, key.Alt)
-			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+			time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		}
 	}), func(cv *Canvas) {
 		assert.Nil(t, cv.EditState.ActivePath, "done")
@@ -208,13 +208,13 @@ func TestBezierOnePoint(t *testing.T) {
 		cv.SetTool(BezierTool)
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		click(b, image.Pt(600, 800))
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, image.Pt(600, 800)) // on the first node: close
 	}), func(cv *Canvas) {
 		assert.Nil(t, cv.EditState.ActivePath)
 		assert.Equal(t, np, count[*svg.Path](cv), "a closed path of one point is deleted")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, image.Pt(700, 800), key.Alt)
 	}), func(cv *Canvas) {
 		assert.Equal(t, np+1, count[*svg.Path](cv))
@@ -324,7 +324,7 @@ func testClosePolygon(t *testing.T, last image.Point, mods ...key.Modifiers) {
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		for _, p := range pts {
 			click(b, p)
-			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+			time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		}
 		click(b, last, mods...)
 	}), func(cv *Canvas) {
@@ -357,7 +357,7 @@ func TestDragClosedFirstNode(t *testing.T) {
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		for _, p := range pts {
 			click(b, p)
-			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+			time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		}
 	}), func(cv *Canvas) {
 		cv.SVG.SVG.Root.WalkDown(func(n tree.Node) bool {
@@ -420,7 +420,7 @@ func TestBezierEscape(t *testing.T) {
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		for _, p := range []image.Point{{600, 800}, {700, 760}, {800, 820}} {
 			click(b, p)
-			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+			time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		}
 	}), func(cv *Canvas) {
 		require.Equal(t, np+1, count[*svg.Path](cv))
@@ -447,7 +447,7 @@ func TestDragSmoothClosedFirstNode(t *testing.T) {
 	}, unlocked(func(b *core.Body, cv *Canvas) {
 		for _, p := range pts {
 			click(b, p, key.Alt)
-			time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+			time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		}
 	}), func(cv *Canvas) {
 		cv.SVG.SVG.Root.WalkDown(func(n tree.Node) bool {

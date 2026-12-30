@@ -24,6 +24,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"image"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -55,6 +56,11 @@ type Options struct {
 	// GetURL gets the resources of the page (scripts and the requests of
 	// its scripts), as [htmlengine.Context.GetURL].
 	GetURL func(url string) (*http.Response, error)
+
+	// GetStream, if set, is used instead of GetURL for the requests of
+	// fetch. It returns the response once its headers have been gotten,
+	// and its body, which has to be closed, comes as it is read.
+	GetStream func(url string) (*http.Response, error)
 
 	// Lock and Unlock, if set, lock and unlock the widgets of the page
 	// for running a task (see [Engine.SetLock]). Lock returns false if
@@ -115,6 +121,21 @@ type Options struct {
 	// in CSS px (as for innerWidth).
 	Viewport func() (w, h float32)
 
+	// FocusKeys, if set, gives the page the focus, for the keys of an
+	// editable element that a script focused (see [Engine.KeyFocus]).
+	// It is called with the lock.
+	FocusKeys func()
+
+	// PixelRatio, if set, returns the number of pixels of the screen of a
+	// CSS px (as for devicePixelRatio). It is called without the lock.
+	PixelRatio func() float32
+
+	// Scroll, if set, returns the position that the page is scrolled to
+	// and its size, that it scrolls in, in CSS px (as for scrollY and
+	// scrollHeight), as of its last layout. It is called without the lock,
+	// as scripts get these for each frame of an animation.
+	Scroll func() (x, y, w, h float32)
+
 	// MediaMatches, if set, returns whether a media query list matches
 	// the viewport (as for matchMedia).
 	MediaMatches func(query string) bool
@@ -122,6 +143,16 @@ type Options struct {
 	// Media, if set, plays the video elements of the page for its scripts
 	// (see [MediaPlayer]); they are not played otherwise.
 	Media MediaPlayer
+
+	// Canvas, if set, shows the given image of what the scripts have drawn
+	// on the given canvas element of the document (nil if it has no
+	// pixels), which is not changed after. It is called after tasks, and
+	// not with the lock held.
+	Canvas func(n *html.Node, frame *image.RGBA)
+
+	// Image, if set, returns the image at the given URL if the page has
+	// loaded it, for the canvases of the scripts, or nil.
+	Image func(url string) image.Image
 
 	// Navigate, if set, opens the given URL, as for location.href, which
 	// replaces the current page in the history if replace is true.
@@ -138,6 +169,11 @@ type Options struct {
 	// with the given body, of the given content type, or a GET if post is
 	// false (as Google opens its account menu in a frame).
 	SubmitFrame func(iframe *html.Node, url, contentType string, body []byte, post bool)
+
+	// ChooseFiles, if set, opens a dialog for the files of the given input
+	// element of type file, as when a script clicks it (as for a button of
+	// the page for a hidden one), which are set with [Engine.SetFiles].
+	ChooseFiles func(input *html.Node)
 
 	// PushState, if set, is called when a script changes the URL of the
 	// page without opening it (history.pushState and replaceState).
@@ -186,6 +222,9 @@ const maxCallStack = 10000
 
 // Engine runs the scripts of a page (see the package documentation).
 type Engine struct {
+	canvas scriptCanvas // the canvases of the page (see canvas.go)
+	gpu    gpuState     // the WebGPU of the page (see webgpu.go)
+
 	// moveMu guards movePending, the pending move of the mouse, which is
 	// dispatched in a task (see Engine.Move), and replaced by later moves
 	// until then.
@@ -205,6 +244,14 @@ type Engine struct {
 	// if the page has not been rendered since (see [Engine.TakeFocus]).
 	focusRequest *html.Node
 
+	// keyFocus is the editable element that a script focused, if it still
+	// has the focus (see [Engine.KeyFocus]).
+	keyFocus atomic.Pointer[html.Node]
+
+	// keysRequest is whether the page needs to get the focus for keyFocus
+	// (see [Engine.focusKeys]).
+	keysRequest bool
+
 	// composing is whether the nodes of the document are linked as its
 	// composed tree (see Engine.compose), and composed is the state of it.
 	composing bool
@@ -220,6 +267,14 @@ type Engine struct {
 	// shadowHosts has the hosts of the shadow roots, by their root.
 	shadowHosts map[*html.Node]*html.Node
 
+	// fetchIdle is how long the next part of the body of a response is
+	// waited for (which tests set).
+	fetchIdle time.Duration
+
+	// userAt is when the user last did something, in a task (see
+	// [userActivation]).
+	userAt time.Time
+
 	// mu protects the fields below it, which are used by other goroutines.
 	mu      sync.Mutex
 	queue   []func()
@@ -227,7 +282,11 @@ type Engine struct {
 	closed  bool
 	timers  map[int]*time.Timer
 	timerID int
-	blobs   map[string]blob // the object URLs of blobs (URL.createObjectURL)
+	fetches map[int]*scriptFetch  // the requests of fetch that are not done
+	checks  map[*html.Node]bool   // of the controls (see Checked)
+	sockets map[int]*scriptSocket // the WebSockets that are not closed
+	rtc     rtcState              // the RTCPeerConnections
+	blobs   map[string]blob       // the object URLs of blobs (URL.createObjectURL)
 
 	// mediaSources are the MediaSources of the page, by their object URLs
 	// (see mse.go).
@@ -383,7 +442,7 @@ func New(doc *html.Node, opts Options) (*Engine, error) {
 	if opts.TaskTimeout == 0 {
 		opts.TaskTimeout = 10 * time.Second
 	}
-	e := &Engine{opts: opts, doc: doc, wake: make(chan struct{}, 1), stopped: make(chan struct{}),
+	e := &Engine{fetchIdle: fetchIdle, opts: opts, doc: doc, wake: make(chan struct{}, 1), stopped: make(chan struct{}),
 		timers: map[int]*time.Timer{}, lock: opts.Lock, unlock: opts.Unlock}
 	e.nodes.init()
 	e.shadowRoots = map[*html.Node]*html.Node{}
@@ -516,6 +575,10 @@ func (e *Engine) Close() {
 	close(e.wake)
 	e.closeWorkers()
 	e.closeMediaSources()
+	e.closeFetches()
+	e.closeSockets()
+	e.closeRTC()
+	e.closeGPU()
 }
 
 var errClosed = errors.New("the page is closed")
@@ -542,6 +605,8 @@ func (e *Engine) loop() {
 			e.lockMu.Unlock()
 			e.runTask(task)
 			e.unlockTask()
+			e.presentCanvases()
+			e.presentGPUCanvases()
 			gone := e.lockLost
 			e.lockMu.Lock()
 			e.taskLock, e.taskUnlock, e.taskLocked, e.lockLost = nil, nil, false, false
@@ -551,6 +616,7 @@ func (e *Engine) loop() {
 				go e.Close() // the page is gone
 				continue
 			}
+			e.focusKeys(lock, unlock)
 			e.renderSoon(lock, unlock)
 			e.done()
 		}
@@ -1025,6 +1091,38 @@ func (e *Engine) TakeFocus() *html.Node {
 	return n
 }
 
+// KeyFocus returns the element edited by scripts (with contenteditable) that
+// a script focused, if it still has the focus, which gets the keys that are
+// typed in the page. It can be called in any goroutine.
+func (e *Engine) KeyFocus() *html.Node { return e.keyFocus.Load() }
+
+// focusKeys gives the page the focus if a script focused an editable
+// element in the task that ran: at once, not when the page is next rendered,
+// which can be a while later, so that no keys typed until then are lost.
+func (e *Engine) focusKeys(lock func() bool, unlock func()) {
+	if !e.keysRequest || e.loading {
+		return
+	}
+	e.keysRequest = false
+	if e.keyFocus.Load() == nil || (lock != nil && !lock()) {
+		return
+	}
+	if lock != nil {
+		defer unlock()
+	}
+	e.opts.FocusKeys()
+}
+
+// Blur takes the focus from the given element, if it has it, as when the
+// user focuses something else in the app.
+func (e *Engine) Blur(n *html.Node) {
+	e.Post(func() {
+		if e.keyFocus.Load() == n {
+			e.callPrelude("blurFocused")
+		}
+	})
+}
+
 // expensiveRender is the time of rendering a page above which the renders
 // that scripts force by getting the boxes of elements are limited (see
 // [Engine.throttleLayout]).
@@ -1174,6 +1272,11 @@ func (e *Engine) run(name, src string) {
 
 // compile compiles the given script, rewriting it if needed (see [Engine.run]).
 func (e *Engine) compile(name, src string) (*goja.Program, error) {
+	if strings.Contains(src, litTemplates) {
+		if lowered, err := lower(src, name); err == nil {
+			src = lowered
+		}
+	}
 	prog, err := goja.Compile(name, rewriteImports(src, name), false)
 	if err == nil {
 		return prog, nil

@@ -6,9 +6,11 @@ package canvas
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"time"
 
+	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -201,6 +203,140 @@ func TestTree(t *testing.T) {
 	})
 }
 
+// moveInTree moves the given node to the end of the given group, as dragging
+// it there in the tree does.
+func moveInTree(t *testing.T, cv *Canvas, name, group string) {
+	t.Helper()
+	var md mimedata.Mimes
+	from := treeNode(t, cv, name)
+	from.MimeData(&md)
+	treeNode(t, cv, group).PasteChildren(md, events.DropMove)
+	from.DropDeleteSource(&events.DragDrop{Data: md, DropMod: events.DropMove})
+}
+
+// TestTreeMoveSelected tests that a selected element that is moved to another
+// layer in the tree stays selected, so that it can then be resized by
+// dragging its handle, which used the deleted one before (a crash), and that
+// one that is deleted in the tree is not selected.
+func TestTreeMoveSelected(t *testing.T) {
+	var corner image.Point
+	var size math32.Vector2
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		cv.SetTool(SelectTool)
+		selectNodes(t, cv, "ellipse318")
+		assert.False(t, cv.EditState.Changed)
+	}, func(cv *Canvas) {
+		moveInTree(t, cv, "ellipse318", "LayerBG")
+		assert.True(t, cv.EditState.Changed, "to be saved")
+	}, func(cv *Canvas) {
+		el := node(t, cv, "ellipse318")
+		assert.Equal(t, "LayerBG", el.AsTree().Parent.AsTree().Name)
+		assert.Equal(t, []svg.Node{el}, cv.EditState.SelectedList(reflectx.Ascending), "the moved one")
+		bb := el.AsNodeBase().BBox
+		size = bb.Size()
+		corner = bb.Min.ToPoint().Sub(image.Pt(4, 4)) // the handle at the upper left
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, corner, corner.Sub(image.Pt(40, 30)))
+	}), func(cv *Canvas) {
+		assert.Greater(t, node(t, cv, "ellipse318").AsNodeBase().BBox.Size().X, size.X+20, "resized")
+		treeNode(t, cv, "ellipse318").DeleteNode()
+		assert.False(t, cv.EditState.HasSelected())
+		assert.True(t, cv.EditState.SelectBBox.IsEmpty())
+	})
+}
+
+// TestTreeMovePath tests that the path whose nodes are edited stays the one
+// that is edited when it is moved in the tree, until it is deleted.
+func TestTreeMovePath(t *testing.T) {
+	runCanvas(t, "node_paths.svg", func(cv *Canvas) {
+		var path *svg.Path
+		for n := range cv.SVG.Root().All() {
+			if p, ok := n.(*svg.Path); ok {
+				path = p
+				break
+			}
+		}
+		require.NotNil(t, path)
+		nm := path.Name
+		cv.SetTool(NodeTool)
+		cv.EditState.ActivePath = path
+		cv.SVG.UpdateSelect()
+		treeNode(t, cv, nm).NewGroup()
+		gp := cv.SVG.Root().Child(cv.SVG.Root().NumChildren() - 1).AsTree().Name
+		moveInTree(t, cv, nm, gp)
+		assert.Equal(t, node(t, cv, nm), svg.Node(cv.EditState.ActivePath), "the moved one")
+		treeNode(t, cv, nm).DeleteNode()
+		assert.Nil(t, cv.EditState.ActivePath)
+	})
+}
+
+// TestTreeUndo tests that each edit in the tree is undone and redone as a
+// step of its own, which leaves the edits before it.
+func TestTreeUndo(t *testing.T) {
+	var from, to image.Point
+	parent := func(cv *Canvas) string {
+		return node(t, cv, "ellipse318").AsTree().Parent.AsTree().Name
+	}
+	fill := func(cv *Canvas) string { return strings.ToLower(prop(t, cv, "ellipse318", "fill")) }
+	has := func(cv *Canvas) bool {
+		return cv.SVG.Root().ChildByName("Layer1").AsTree().ChildByName("ellipse318") != nil
+	}
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		selectNodes(t, cv, "ellipse318")
+		cv.SetFillColor("#00ff00", true) // the edit before
+		assert.Equal(t, "#00ff00", fill(cv))
+		cv.tree.OpenAll()
+	}, func(cv *Canvas) {
+		row := func(name string) image.Point {
+			bb := treeNode(t, cv, name).Parts.Geom.TotalBBox
+			return bb.Min.Add(bb.Max).Div(2)
+		}
+		from, to = row("ellipse318"), row("LayerBG")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, from, to, key.Shift)
+	}), func(cv *Canvas) {
+		bt := core.ButtonByText(core.TopScene(cv.Scene.Body), "Add to Children")
+		require.NotNil(t, bt, "the drop menu")
+		bt.Send(events.Click)
+	}, func(cv *Canvas) {
+		require.Equal(t, "LayerBG", parent(cv), "moved")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.Equal(t, "Layer1", parent(cv), "moved back")
+		assert.Equal(t, "#00ff00", fill(cv), "the edit before is kept")
+		assert.Equal(t, "TreeEdit", cv.Redo())
+		assert.Equal(t, "LayerBG", parent(cv), "moved again")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.Equal(t, "Layer1", parent(cv))
+	}, func(cv *Canvas) {
+		tn := treeNode(t, cv, "ellipse318")
+		tn.SelectEvent(events.SelectOne)
+		core.SendKey(tn, 0, key.CodeDelete)
+		assert.False(t, has(cv), "deleted")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.True(t, has(cv))
+		assert.Equal(t, "#00ff00", fill(cv))
+	}, func(cv *Canvas) {
+		tn := treeNode(t, cv, "ellipse318")
+		tn.contextMenu(core.NewScene(), image.Point{})
+		tn.DeleteNode()
+		assert.False(t, has(cv), "deleted by the context menu")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.True(t, has(cv))
+	}, func(cv *Canvas) {
+		treeNode(t, cv, "ellipse318").contextMenu(core.NewScene(), image.Point{}) // closed without an edit
+		n := len(cv.EditState.Undos.UndoList())
+		selectNodes(t, cv, "ellipse318")
+		cv.DuplicateSelected()
+		assert.Len(t, cv.EditState.Undos.UndoList(), n+1, "one step")
+		assert.Equal(t, "DuplicateSelected", cv.Undo())
+		treeNode(t, cv, "LayerBG").NewGroup()
+		assert.Equal(t, "NewGroup", cv.Undo())
+		assert.Equal(t, "#00ff00", fill(cv))
+		cv.Undo()
+		assert.NotEqual(t, "#00ff00", fill(cv), "the edit before all of these")
+	})
+}
+
 // TestSelectPainted tests that clicking selects by what an element paints,
 // not by its bounding box.
 func TestSelectPainted(t *testing.T) {
@@ -265,7 +401,7 @@ func TestSelectOtherLayer(t *testing.T) {
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"ellipse318"}, cv.EditState.SelectedNames(), "not added")
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		click(b, rc)
 	}), func(cv *Canvas) {
 		assert.Equal(t, []string{"rect847"}, cv.EditState.SelectedNames(), "a plain click selects it")
@@ -305,7 +441,7 @@ func TestLayerSwitches(t *testing.T) {
 		assert.Equal(t, "Layer1", cv.EditState.CurLayer, "still current")
 		assert.Equal(t, 1, cv.layers.SelectedIndex())
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval) // not a double click
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval) // not a double click
 		click(b, name)
 	}), func(cv *Canvas) {
 		assert.Equal(t, "LayerBG", cv.EditState.CurLayer, "the name makes it current")
@@ -315,10 +451,10 @@ func TestLayerSwitches(t *testing.T) {
 		assert.True(t, LayerIsVisible(node(t, cv, "LayerBG")))
 		assert.False(t, LayerIsLocked(node(t, cv, "LayerBG")))
 	}, unlocked(func(b *core.Body, cv *Canvas) {
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, lock)
 		waitHandled(b)
-		time.Sleep(core.TimingSettings.DoubleClickInterval)
+		time.Sleep(core.DynamicsSettings.DoubleClickInterval)
 		click(b, vis)
 	}), func(cv *Canvas) {
 		assert.Contains(t, status(cv), "The current layer LayerBG can not be hidden or locked")

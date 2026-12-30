@@ -58,8 +58,8 @@ func barButtons(b *core.Body) (texts []string, bar *core.Toolbar) {
 }
 
 // TestBookmarksBar tests that the top-level bookmarks are the buttons of
-// the bookmarks bar, below the toolbar, that one opens its page, and that
-// the bar follows the changes of the bookmarks.
+// the bookmarks bar, which is in the body, above the tabs, that one opens
+// its page, and that the bar follows the changes of the bookmarks.
 func TestBookmarksBar(t *testing.T) {
 	withBookmarks(t, testBookmarks())
 	b := core.NewBody()
@@ -73,6 +73,8 @@ func TestBookmarksBar(t *testing.T) {
 		texts, bar := barButtons(b)
 		require.NotNil(t, bar)
 		assert.Equal(t, []string{"News", "Three"}, texts)
+		assert.Equal(t, 0, bar.IndexInParent())
+		assert.Same(t, br.Parent, bar.Parent)
 		// (the page of the current tab opens it)
 		pg.OnOpen = func(url string) { opened = url }
 		bar.Child(1).(*core.Button).Send(events.Click)

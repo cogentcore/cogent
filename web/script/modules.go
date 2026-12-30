@@ -6,8 +6,10 @@ package script
 
 import (
 	"encoding/json"
+	"errors"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -155,14 +157,28 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 		src = rewriteImports(src, u)
 		src = importMetaURL.ReplaceAllLiteralString(src, quoteJS(metaURL))
 	}
-	res := api.Transform(src, api.TransformOptions{
+	opts := api.TransformOptions{
 		Loader:     loader,
 		Format:     api.FormatCommonJS,
 		Target:     api.ESNext,
 		Supported:  unsupported,
 		Sourcefile: u,
 		LogLevel:   api.LogLevelSilent,
-	})
+	}
+	res := api.Transform(src, opts)
+	isAsync := false
+	names := "" // code for the names of the exports of one with a top-level await
+	if len(res.Errors) > 0 && strings.Contains(res.Errors[0].Text, "Top-level await") {
+		if async, exports, err := asyncModule(src, u); err == nil {
+			res = api.Transform(async, opts)
+			isAsync = true
+			// (before its imports, which copy the names of what they get:
+			// it can import itself, as the main script of MDN, which got
+			// no exports, so that its menus and its search did not open)
+			nj, _ := json.Marshal(exports)
+			names = "__async.names(" + string(nj) + "); "
+		}
+	}
 	if len(res.Errors) > 0 {
 		return "", nil, buildError(res.Errors)
 	}
@@ -179,7 +195,7 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 		}
 	}
 	deps := map[string]string{}
-	var urls []string
+	var pairs, urls []string // (the pairs in the order of the imports)
 	for _, m := range requireCall.FindAllStringSubmatch(out, -1) {
 		var spec string
 		if json.Unmarshal([]byte(m[1]), &spec) != nil || own[spec] {
@@ -194,9 +210,91 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 		}
 		deps[spec] = r
 		urls = append(urls, r)
+		sj, _ := json.Marshal(spec)
+		rj, _ := json.Marshal(r)
+		pairs = append(pairs, string(sj)+": "+string(rj))
 	}
-	dj, _ := json.Marshal(deps)
 	// on one line before the code, so that its lines are those of errors
-	script := "__defineModule(" + quoteJS(u) + ", " + string(dj) + ", function (exports, require, module) { \"use strict\"; " + out + "\n});"
+	script := "__defineModule(" + quoteJS(u) + ", {" + strings.Join(pairs, ", ") + "}, function (exports, require, module, __async) { \"use strict\"; " + names + out + "\n}, " + strconv.FormatBool(isAsync) + ");"
 	return script, urls, nil
+}
+
+// exportList matches the export statement at the end of a module that is
+// bundled by esbuild, the only one of its own names.
+var exportList = regexp.MustCompile(`(?:^|\n)export \{([^{}]*)\};\s*$`)
+
+// asyncModule returns the given module source (of the given URL), which
+// has a top-level await, with its code in an async function, which the
+// registry calls (__async) and waits for, as esbuild does not support a
+// top-level await in the CommonJS format. The function is given one that
+// sets the exports, as functions that return their current values. It also
+// returns the names of the exports.
+func asyncModule(src, u string) (string, []string, error) {
+	// esbuild first bundles the module on its own, for its exports to be
+	// in one statement. The specifiers of its imports are marked, to find
+	// their statements, as a string can have the text of one.
+	const mark = "cogent-import:"
+	res := api.Build(api.BuildOptions{
+		Stdin:         &api.StdinOptions{Contents: src, Sourcefile: u, Loader: api.LoaderJS},
+		Bundle:        true,
+		Format:        api.FormatESModule,
+		Target:        api.ESNext,
+		TreeShaking:   api.TreeShakingFalse,
+		LegalComments: api.LegalCommentsNone,
+		LogLevel:      api.LogLevelSilent,
+		Plugins: []api.Plugin{{Name: "external", Setup: func(b api.PluginBuild) {
+			b.OnResolve(api.OnResolveOptions{Filter: ".*"}, func(args api.OnResolveArgs) (api.OnResolveResult, error) {
+				path := args.Path
+				if args.Kind == api.ResolveJSImportStatement {
+					path = mark + path
+				}
+				return api.OnResolveResult{Path: path, External: true}, nil
+			})
+		}}},
+	})
+	if len(res.Errors) > 0 {
+		return "", nil, buildError(res.Errors)
+	}
+	if len(res.OutputFiles) == 0 {
+		return "", nil, errors.New("no output")
+	}
+	code := string(res.OutputFiles[0].Contents)
+
+	// the exports
+	names := []string{}
+	var getters []string
+	if m := exportList.FindStringSubmatchIndex(code); m != nil {
+		for _, ex := range strings.Split(code[m[2]:m[3]], ",") {
+			name, as, ok := strings.Cut(strings.TrimSpace(ex), " as ")
+			if name == "" {
+				continue
+			}
+			if !ok {
+				as = name
+			}
+			names = append(names, strings.Trim(as, `"`))
+			getters = append(getters, as+": () => "+name)
+		}
+		code = code[:m[0]]
+	}
+
+	// the imports, which are moved out of the function
+	var imports, body strings.Builder
+	for {
+		i := strings.Index(code, `"`+mark)
+		if i < 0 {
+			break
+		}
+		start := max(strings.LastIndex(code[:i], "\nimport "), strings.LastIndex(code[:i], "\nexport ")) + 1
+		end := strings.Index(code[i:], ";\n")
+		if end < 0 {
+			return "", nil, errors.New("import statement not found")
+		}
+		end += i + 2
+		body.WriteString(code[:start])
+		imports.WriteString(code[start:i] + `"` + code[i+1+len(mark):end])
+		code = code[end:]
+	}
+	body.WriteString(code)
+	return imports.String() + "__async(async (__exports) => { __exports({" + strings.Join(getters, ", ") + "});\n" + body.String() + "\n});\n", names, nil
 }

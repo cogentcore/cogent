@@ -33,6 +33,7 @@ import (
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/math32"
 	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
 	"cogentcore.org/core/tree"
 	"golang.org/x/net/html"
@@ -114,6 +115,10 @@ type Page struct {
 	// it is run with scripts.
 	scripts *pageScripts
 
+	// pdf is the PDF document that was last shown as the page, if any (see
+	// [Page.shownPDF]).
+	pdf *pagePDF
+
 	// frames are the pages in the frames of the iframes of the page that
 	// is shown, by their elements (see frames.go).
 	frames map[*html.Node]*Page
@@ -146,6 +151,14 @@ type Page struct {
 	// scripts, which run without its lock.
 	viewportW, viewportH atomic.Uint32
 
+	// dots is the number of pixels of a CSS px in the last layout of the
+	// page (as float32 bits), for its scripts (see Page.pixelRatio).
+	dots atomic.Uint32
+
+	// scrolled is where the page is scrolled to in its last layout, or
+	// after it, for its scripts, which run without its lock.
+	scrolled atomic.Pointer[pageScroll]
+
 	// preLayout is the function of [core.Scene.PreLayout] for the content
 	// of the page, as of its last layout, with which new content is laid
 	// out before it is shown (see [Page.preLayoutContent]).
@@ -177,17 +190,6 @@ type pageMedia struct {
 const mediaDelay = 250 * time.Millisecond
 
 var _ tree.Node = (*Page)(nil)
-
-// ScrollChanged scrolls the page as the frame does, and tells its scripts
-// (see script.Engine.Scrolled), whose scroll handlers and
-// IntersectionObservers check what is shown (as the feeds of reddit.com,
-// which load more as their ends are shown).
-func (pg *Page) ScrollChanged(d math32.Dims, sb *core.Slider) {
-	pg.Frame.ScrollChanged(d, sb)
-	if ps := pg.scripts; ps != nil && ps.engine != nil {
-		ps.engine.Scrolled()
-	}
-}
 
 func (pg *Page) Init() {
 	pg.Frame.Init()
@@ -226,6 +228,26 @@ func (pg *Page) Init() {
 	pg.On(events.MouseLeave, func(e events.Event) {
 		if ps := pg.scripts; ps != nil {
 			ps.hoverAt(image.Point{-1, -1})
+		}
+	})
+	// and the keys typed in an editable element that they focused, while
+	// the page has the focus for it (see focusKeys)
+	pg.On(events.KeyChord, func(e events.Event) {
+		ps := pg.scripts
+		if ps == nil || ps.engine == nil {
+			return
+		}
+		if n := ps.engine.KeyFocus(); n != nil {
+			e.SetHandled()
+			props := keyProps(e)
+			ps.engine.Dispatch(n, "keydown", props, func(bool) { ps.engine.Dispatch(n, "keyup", props, nil) })
+		}
+	})
+	pg.On(events.FocusLost, func(e events.Event) {
+		if ps := pg.scripts; ps != nil && ps.engine != nil {
+			if n := ps.engine.KeyFocus(); n != nil {
+				ps.engine.Blur(n)
+			}
 		}
 	})
 	pg.Styler(func(s *styles.Style) {
@@ -287,6 +309,9 @@ func (pg *Page) OpenURL(url string, e events.Event) {
 func (pg *Page) scrollToFragment(id string) bool {
 	if id == "" {
 		return false
+	}
+	if p := pg.shownPDF(); p != nil {
+		return p.view.ScrollToPage(pdfFragmentPage(id) - 1)
 	}
 	var target core.Widget
 	for n := range pg.All() {
@@ -412,6 +437,20 @@ func (pg *Page) Stop() {
 	pg.opened(pg.currentURL())
 }
 
+// Destroy stops the page, as when its tab is closed: the opening of a page,
+// and its scripts, frames and videos, which would otherwise keep running,
+// and keep all of the page in memory.
+func (pg *Page) Destroy() {
+	pg.load.Add(1) // cancels the opening of a page
+	if pg.mediaTimer != nil {
+		pg.mediaTimer.Stop()
+	}
+	pg.closeFrames()
+	pg.closeVideos()
+	pg.showScripts(nil)
+	pg.Frame.Destroy()
+}
+
 // IsLoading returns whether a page is being opened.
 func (pg *Page) IsLoading() bool {
 	return pg.loading != ""
@@ -511,6 +550,10 @@ func (pg *Page) openPost(url string, post *postRequest, mode historyMode, index,
 			ctx.PageURL = final
 			page, err = io.ReadAll(resp.Body)
 			resp.Body.Close()
+			if err == nil && isPDF(resp.Header.Get("Content-Type"), page) {
+				pg.openPDF(page, final, mode, index, canceled)
+				return
+			}
 			if err == nil && scripts {
 				// the page is shown by its scripts once they have run
 				lt := loadTimes{start: start, gotten: time.Since(start), size: len(page)}
@@ -601,6 +644,26 @@ func (pg *Page) pxDots() float32 {
 	return t.Styles.UnitContext.Dots(units.UnitDp) * t.zoomFactor()
 }
 
+// pixelRatio returns the number of pixels of a CSS px in the page, with its
+// zoom, as of its last layout, for its scripts (as devicePixelRatio), or
+// that of the screen before it has one. It does not need the lock.
+func (pg *Page) pixelRatio() float32 {
+	if d := math.Float32frombits(pg.dots.Load()); d > 0 {
+		return d
+	}
+	return htmlengine.DevicePixelRatio()
+}
+
+// focusKeys gives the page itself the focus, for the keys of an editable
+// element that a script focused, which has no widget that gets keys (see
+// [script.Engine.KeyFocus]).
+func (pg *Page) focusKeys() {
+	// (only while it is focused, so that Tab does not stop at the page)
+	pg.Styles.SetAbilities(true, abilities.Focusable)
+	pg.SetFocusQuiet()
+	pg.Styles.SetAbilities(false, abilities.Focusable)
+}
+
 // zoomLevels are the zoom factors that zooming in and out steps through,
 // as in browsers.
 var zoomLevels = []float32{0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5}
@@ -655,6 +718,10 @@ func (pg *Page) applyZoom(zoom float32) {
 	pg.zoom = zoom
 	for _, fp := range pg.frames {
 		fp.applyZoom(zoom)
+	}
+	if p := pg.shownPDF(); p != nil {
+		p.view.UpdateZoom(pg.zoomFactor())
+		return
 	}
 	width := pg.viewportWidth()
 	pg.checkedWidth = width
@@ -718,14 +785,72 @@ func (pg *Page) SizeFinal() {
 	pg.Frame.SizeFinal()
 	// the size of the viewport, for the scripts, which do not read the
 	// widgets without the lock of the page (see pageScripts.viewportSize)
-	pg.viewportW.Store(math.Float32bits(pg.viewportWidth()))
-	pg.viewportH.Store(math.Float32bits(pg.viewportHeight()))
+	w, h := math.Float32bits(pg.viewportWidth()), math.Float32bits(pg.viewportHeight())
+	lastW, lastH := pg.viewportW.Swap(w), pg.viewportH.Swap(h)
+	dots := math.Float32bits(pg.pxDots())
+	lastDots := pg.dots.Swap(dots)
+	if ps := pg.scripts; (w != lastW || h != lastH || dots != lastDots) && ps != nil && ps.engine != nil {
+		ps.engine.Post(func() {
+			if ps.shown {
+				ps.resizeIfNeeded()
+			}
+		})
+	}
 	if pg.Scene != nil {
 		if pl := pg.Scene.PreLayout(pg); pl != nil {
 			pg.preLayout.Store(&pl)
 		}
 	}
 	pg.checkMedia()
+}
+
+// pageScroll is the position that a page is scrolled to, and the size of
+// the page, in CSS px.
+type pageScroll struct{ pos, size math32.Vector2 }
+
+// ApplyScenePos positions the content of the page, as it does after it is
+// laid out and when it is scrolled (in the frame that it is in, or in its
+// own), and records where it is scrolled to. When that changes, it tells the
+// scripts (see script.Engine.Scrolled), whose scroll handlers and
+// IntersectionObservers check what is shown (as the feeds of reddit.com,
+// which load more as their ends are shown).
+func (pg *Page) ApplyScenePos() {
+	pg.Frame.ApplyScenePos()
+	dp := pg.pxDots()
+	if dp <= 0 {
+		return
+	}
+	fr := core.AsFrame(pg.Parent)
+	sc := &pageScroll{pos: pg.Geom.Scroll}
+	if fr != nil {
+		sc.pos.SetAdd(fr.Geom.Scroll)
+	}
+	sc.pos = sc.pos.MulScalar(-1 / dp)
+	for d := math32.X; d <= math32.Y; d++ {
+		size, _, _ := pg.ScrollValues(d)
+		if fr != nil {
+			psize, _, _ := fr.ScrollValues(d)
+			size = max(size, psize)
+		}
+		sc.size.SetDim(d, size/dp)
+	}
+	last := pg.scrolled.Swap(sc)
+	if last == nil || last.pos == sc.pos {
+		return
+	}
+	if ps := pg.scripts; ps != nil && ps.engine != nil {
+		ps.engine.Scrolled()
+	}
+}
+
+// viewportPos returns the position of the top left of the viewport of the
+// page in its scene, which does not move as the page is scrolled.
+func (pg *Page) viewportPos() math32.Vector2 {
+	pos := pg.Geom.Pos.Content
+	if fr := core.AsFrame(pg.Parent); fr != nil {
+		pos.SetSub(fr.Geom.Scroll)
+	}
+	return pos
 }
 
 // preLayoutContent lays out the given new content of the page, which is
@@ -768,6 +893,16 @@ func (pg *Page) checkMedia() {
 	changed := m.ctx.MediaChanged(pg.checkedWidth)
 	m.ctx.UnlockStyles()
 	if !changed && !heightUsed {
+		if ps := pg.scripts; widthChanged && ps != nil && ps.engine != nil {
+			// its scripts still get the new width (as for the width of the
+			// canvas of kaioreilly.com)
+			ps.engine.Post(func() {
+				ps.width = w
+				if ps.shown {
+					ps.resizeIfNeeded()
+				}
+			})
+		}
 		return
 	}
 	size := math32.Vec2(pg.checkedWidth, pg.checkedHeight)
@@ -817,11 +952,15 @@ func (pg *Page) mediaAlternates(size math32.Vector2, now time.Time) bool {
 }
 
 // setMedia sets what is needed to read the page that is shown again
-// for another width of its viewport.
+// for another width of its viewport, or nil for one that is not (as a PDF
+// document).
 func (pg *Page) setMedia(m *pageMedia) {
 	pg.stopMediaTimer()
 	pg.media = m
 	pg.mediaReads = [2]math32.Vector2{}
+	if m == nil {
+		return
+	}
 	pg.checkedWidth = m.ctx.MediaWidth
 	pg.checkedHeight = m.ctx.MediaHeight
 }
@@ -1073,7 +1212,7 @@ func makeToolbar(p *tree.Plan, page func() *Page) {
 				pg.showConsole()
 			})
 			core.NewButton(m).SetText("Save page").SetIcon(icons.Download).SetTooltip("Save the document of the page as its scripts have made it (its DOM) to an HTML file in Downloads").OnClick(func(e events.Event) {
-				go pg.saveDOM()
+				pg.savePage()
 			})
 			core.NewButton(m).SetText("Clear cookies").SetIcon(icons.Delete).SetTooltip("Remove the cookies of all sites, including those saved").OnClick(func(e events.Event) {
 				ClearCookies()
