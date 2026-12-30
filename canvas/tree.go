@@ -47,6 +47,12 @@ func (tv *Tree) Init() {
 			}
 		}
 	})
+	tv.OnFirst(events.KeyChord, func(e events.Event) {
+		switch keymap.Of(e.KeyChord()) {
+		case keymap.Delete, keymap.Duplicate, keymap.Insert, keymap.InsertAfter, keymap.InsertChild, keymap.Cut, keymap.Paste:
+			tv.CanvasRoot().Canvas.treeEditStart()
+		}
+	})
 	tv.OnChange(func(e events.Event) {
 		if tv.Canvas != nil { // the root, which gets the changes of all
 			tv.Canvas.treeChanged()
@@ -105,9 +111,16 @@ func (tv *Tree) CanvasRoot() *Tree {
 	return tv.Root.(*Tree)
 }
 
+// DragDrop handles a drop on the tree, which can be undone.
+func (tv *Tree) DragDrop(e events.Event) {
+	tv.CanvasRoot().Canvas.treeEditStart()
+	tv.Tree.DragDrop(e)
+}
+
 // NewGroup makes a new group.
 func (tv *Tree) NewGroup() { //types:add
 	cv := tv.CanvasRoot().Canvas
+	cv.SVG.UndoSave("NewGroup", "")
 	NewSVGElement[svg.Group](cv.SVG, true)
 }
 
@@ -202,6 +215,7 @@ func (tv *Tree) LayerToggleVis() { //types:add
 }
 
 func (tv *Tree) contextMenu(m *core.Scene, pos image.Point) {
+	tv.CanvasRoot().Canvas.treeEditStart()
 	sn := tv.SyncNode
 	tri := tv.This.(core.Treer)
 	isLay := NodeIsLayer(sn)
@@ -242,10 +256,23 @@ func (tv *Tree) contextMenu(m *core.Scene, pos image.Point) {
 
 //////// Canvas methods
 
+// treeEditStart keeps the current state of the drawing for undoing an edit in
+// the tree, as the tree sends a change only after it. It is called when one can
+// start: for a drop, the keys that edit, and the context menu. If the edit is
+// not made (as with a menu that is closed), the state is not used.
+func (cv *Canvas) treeEditStart() {
+	cv.EditState.treeUndo = cv.SVG.undoState()
+}
+
 // treeChanged updates the drawing after nodes were added, moved or deleted
-// in the tree, as by drag-and-drop or its context menu.
+// in the tree, as by drag-and-drop or its context menu, and saves the edit
+// for undo, unless it was made by a function that did.
 func (cv *Canvas) treeChanged() {
 	sv := cv.SVG
+	if st := cv.EditState.treeUndo; st != nil {
+		cv.EditState.treeUndo = nil
+		cv.EditState.Undos.Save("TreeEdit", "", st)
+	}
 	cv.EditState.Changed = true
 	cv.EditState.updateDeleted(sv)
 	sv.SVG.UpdateBBoxes() // of the new nodes, for the selection

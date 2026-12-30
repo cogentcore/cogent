@@ -6,6 +6,7 @@ package canvas
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"time"
 
@@ -266,6 +267,73 @@ func TestTreeMovePath(t *testing.T) {
 		assert.Equal(t, node(t, cv, nm), svg.Node(cv.EditState.ActivePath), "the moved one")
 		treeNode(t, cv, nm).DeleteNode()
 		assert.Nil(t, cv.EditState.ActivePath)
+	})
+}
+
+// TestTreeUndo tests that each edit in the tree is undone and redone as a
+// step of its own, which leaves the edits before it.
+func TestTreeUndo(t *testing.T) {
+	var from, to image.Point
+	parent := func(cv *Canvas) string {
+		return node(t, cv, "ellipse318").AsTree().Parent.AsTree().Name
+	}
+	fill := func(cv *Canvas) string { return strings.ToLower(prop(t, cv, "ellipse318", "fill")) }
+	has := func(cv *Canvas) bool {
+		return cv.SVG.Root().ChildByName("Layer1").AsTree().ChildByName("ellipse318") != nil
+	}
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		selectNodes(t, cv, "ellipse318")
+		cv.SetFillColor("#00ff00", true) // the edit before
+		assert.Equal(t, "#00ff00", fill(cv))
+		cv.tree.OpenAll()
+	}, func(cv *Canvas) {
+		row := func(name string) image.Point {
+			bb := treeNode(t, cv, name).Parts.Geom.TotalBBox
+			return bb.Min.Add(bb.Max).Div(2)
+		}
+		from, to = row("ellipse318"), row("LayerBG")
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, from, to, key.Shift)
+	}), func(cv *Canvas) {
+		bt := core.ButtonByText(core.TopScene(cv.Scene.Body), "Add to Children")
+		require.NotNil(t, bt, "the drop menu")
+		bt.Send(events.Click)
+	}, func(cv *Canvas) {
+		require.Equal(t, "LayerBG", parent(cv), "moved")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.Equal(t, "Layer1", parent(cv), "moved back")
+		assert.Equal(t, "#00ff00", fill(cv), "the edit before is kept")
+		assert.Equal(t, "TreeEdit", cv.Redo())
+		assert.Equal(t, "LayerBG", parent(cv), "moved again")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.Equal(t, "Layer1", parent(cv))
+	}, func(cv *Canvas) {
+		tn := treeNode(t, cv, "ellipse318")
+		tn.SelectEvent(events.SelectOne)
+		core.SendKey(tn, 0, key.CodeDelete)
+		assert.False(t, has(cv), "deleted")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.True(t, has(cv))
+		assert.Equal(t, "#00ff00", fill(cv))
+	}, func(cv *Canvas) {
+		tn := treeNode(t, cv, "ellipse318")
+		tn.contextMenu(core.NewScene(), image.Point{})
+		tn.DeleteNode()
+		assert.False(t, has(cv), "deleted by the context menu")
+		assert.Equal(t, "TreeEdit", cv.Undo())
+		assert.True(t, has(cv))
+	}, func(cv *Canvas) {
+		treeNode(t, cv, "ellipse318").contextMenu(core.NewScene(), image.Point{}) // closed without an edit
+		n := len(cv.EditState.Undos.UndoList())
+		selectNodes(t, cv, "ellipse318")
+		cv.DuplicateSelected()
+		assert.Len(t, cv.EditState.Undos.UndoList(), n+1, "one step")
+		assert.Equal(t, "DuplicateSelected", cv.Undo())
+		treeNode(t, cv, "LayerBG").NewGroup()
+		assert.Equal(t, "NewGroup", cv.Undo())
+		assert.Equal(t, "#00ff00", fill(cv))
+		cv.Undo()
+		assert.NotEqual(t, "#00ff00", fill(cv), "the edit before all of these")
 	})
 }
 

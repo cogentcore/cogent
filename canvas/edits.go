@@ -153,6 +153,10 @@ type EditState struct {
 	// Starting position for drawing: first point in line
 	DrawStartPos image.Point
 
+	// treeUndo is the state of the drawing before an edit in the tree that
+	// may be made next, for undoing it (see [Canvas.treeEditStart]).
+	treeUndo []string
+
 	// the parent [Canvas]
 	Canvas *Canvas `copier:"-" json:"-" xml:"-" display:"-"`
 }
@@ -167,6 +171,7 @@ func (es *EditState) Init(cv *Canvas) {
 	es.PathNodesOrig = nil
 	es.Gradients = nil
 	es.Undos.Reset()
+	es.treeUndo = nil
 	es.Changed = false
 	es.Text.Defaults()
 	es.Text.Canvas = cv
