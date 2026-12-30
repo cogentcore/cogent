@@ -16,6 +16,7 @@ import (
 	"cogentcore.org/core/base/dirsort"
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/cursors"
 	"cogentcore.org/core/events"
@@ -222,7 +223,7 @@ func (dt *DirTable) deleteFiles(fis []*fileinfo.FileInfo) {
 		names[i] = fi.Name
 	}
 	d := core.NewBody("Delete?")
-	core.NewText(d).SetType(core.TextSupporting).SetText("Move to the trash: " + strings.Join(names, ", ") + "?")
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("Move to the trash: %s?", strings.Join(names, ", ")))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Delete").OnClick(func(e events.Event) {
@@ -398,7 +399,7 @@ func (dt *DirTable) contextMenu(m *core.Scene, pos image.Point) {
 	core.NewButton(m).SetText("Info").SetIcon(icons.Info).SetEnabled(single).
 		SetTooltip("View information about the selected file").
 		OnClick(func(e events.Event) {
-			d := core.NewBody("Info: " + fi.Name)
+			d := core.NewBody(translate.Sprintf("Info: %s", fi.Name))
 			core.NewForm(d).SetStruct(fi).SetReadOnly(true)
 			d.AddOKOnly().RunWindowDialog(dt)
 		})

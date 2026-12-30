@@ -12,6 +12,7 @@ import (
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fileinfo"
 	"cogentcore.org/core/base/fsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/base/vcs"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/filetree"
@@ -165,7 +166,7 @@ func (dt *DirTable) logVCS() error { //types:add
 		if err != nil {
 			return err
 		}
-		d := core.NewBody("VCS Log: " + fsx.DirAndFile(path))
+		d := core.NewBody(translate.Sprintf("VCS Log: %s", fsx.DirAndFile(path)))
 		filetree.NewVCSLog(d).SetRepo(repo).SetLog(lg).SetFile(path)
 		d.RunWindowDialog(dt)
 		return nil
@@ -185,7 +186,7 @@ func (dt *DirTable) blameVCS() error { //types:add
 		if err != nil {
 			return err
 		}
-		d := core.NewBody("VCS Blame: " + fsx.DirAndFile(path))
+		d := core.NewBody(translate.Sprintf("VCS Blame: %s", fsx.DirAndFile(path)))
 		te := textcore.NewTwinEditors(d)
 		te.SetSplits(.3, .7)
 		te.SetFiles(path, path)

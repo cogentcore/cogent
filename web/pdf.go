@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/pdf"
 	"cogentcore.org/core/pdf/pdfcore"
@@ -153,7 +154,7 @@ func (pg *Page) savePage() {
 			core.ErrorSnackbar(pg, err, "Error saving PDF document")
 			return
 		}
-		core.MessageSnackbar(pg, "Saved the PDF document to "+file)
+		core.MessageSnackbar(pg, translate.Sprintf("Saved the PDF document to %s", file))
 	}()
 }
 

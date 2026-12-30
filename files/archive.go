@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -96,13 +97,13 @@ func (tw tarWriter) Close() error {
 // archiveMenuItems adds the context menu items that make an archive of each
 // of the given directories, in each of the [archiveFormats].
 func (fl *Files) archiveMenuItems(m *core.Scene, dirs []string) {
-	of := "each of the selected directories, beside them"
-	if len(dirs) == 1 {
-		of = dirs[0] + ", beside it"
-	}
 	for _, af := range archiveFormats {
-		core.NewButton(m).SetText("Make " + af.ext).SetIcon(icons.FolderZip).
-			SetTooltip("Make a " + af.ext + " file of " + of).
+		tip := translate.Sprintf("Make a %s file of each of the selected directories, beside them", af.ext)
+		if len(dirs) == 1 {
+			tip = translate.Sprintf("Make a %s file of %s, beside it", af.ext, dirs[0])
+		}
+		core.NewButton(m).SetText(translate.Sprintf("Make %s", af.ext)).SetIcon(icons.FolderZip).
+			SetTooltip(tip).
 			OnClick(func(e events.Event) {
 				fl.makeArchives(af, dirs)
 			})
@@ -117,7 +118,7 @@ func (fl *Files) makeArchives(af *archiveFormat, dirs []string) {
 	for i, dir := range dirs {
 		names[i] = filepath.Base(dir)
 	}
-	core.MessageSnackbar(fl, "Making a "+af.ext+" file of "+strings.Join(names, ", "))
+	core.MessageSnackbar(fl, translate.Sprintf("Making a %s file of %s", af.ext, strings.Join(names, ", ")))
 	go func() {
 		var made []string
 		var errs []error
@@ -137,10 +138,10 @@ func (fl *Files) makeArchives(af *archiveFormat, dirs []string) {
 			fl.updateDir(filepath.Dir(dir))
 		}
 		if err := errors.Join(errs...); err != nil {
-			core.ErrorSnackbar(fl, err, "Error making "+af.ext+" file")
+			core.ErrorSnackbar(fl, err, translate.Sprintf("Error making %s file", af.ext))
 			return
 		}
-		core.MessageSnackbar(fl, "Made "+strings.Join(made, ", "))
+		core.MessageSnackbar(fl, translate.Sprintf("Made %s", strings.Join(made, ", ")))
 	}()
 }
 

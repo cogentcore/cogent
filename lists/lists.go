@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"cogentcore.org/core/base/reflectx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
@@ -330,7 +331,7 @@ func (ls *Lists) makeCurrent(p *tree.Plan) {
 		tree.Add(p, func(w *core.Text) {
 			w.Updater(func() {
 				if l != nil {
-					w.SetText(l.Name + " is a group of lists. Select a list, or make a new one.")
+					w.SetText(translate.Sprintf("%s is a group of lists. Select a list, or make a new one.", l.Name))
 				} else {
 					w.SetText("Select a list, or make a new one.")
 				}
@@ -508,7 +509,7 @@ func (ls *Lists) listSettings(ctx core.Widget) *core.Body {
 	if l == nil || l.IsGroup() {
 		return nil
 	}
-	d := core.NewBody(l.Name + " settings")
+	d := core.NewBody(translate.Sprintf("%s settings", l.Name))
 	ch := core.NewChooser(d)
 	ch.SetTooltip("The type of the list, which has the fields of its items")
 	for _, lt := range ls.Types {
@@ -769,8 +770,8 @@ func (ls *Lists) treeContextMenu(m *core.Scene, tr *core.Tree) {
 
 // confirmDelete deletes the given list, after confirmation.
 func (ls *Lists) confirmDelete(tr *core.Tree, l *List) {
-	d := core.NewBody("Delete " + l.Name)
-	core.NewText(d).SetType(core.TextSupporting).SetText("Delete " + l.Name + ", with everything in it?")
+	d := core.NewBody(translate.Sprintf("Delete %s", l.Name))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("Delete %s, with everything in it?", l.Name))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Delete").OnClick(func(e events.Event) {
@@ -843,7 +844,7 @@ func (ls *Lists) addList(nl, at *List, name string) {
 // Rename prompts for a new name for the given list.
 func (ls *Lists) Rename(l *List) {
 	name := l.Name
-	d := core.NewBody("Rename " + l.Name)
+	d := core.NewBody(translate.Sprintf("Rename %s", l.Name))
 	core.Bind(&name, core.NewTextField(d))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)

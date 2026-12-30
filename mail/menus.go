@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -466,7 +467,7 @@ func (a *App) fileToAccount(email string, msgs []*CacheMessage, from string, tar
 		defer a.AsyncUnlock()
 		if err != nil {
 			a.clearPending(targets) // back in the mailbox
-			core.ErrorSnackbar(a, err, "Error filing in "+target.email)
+			core.ErrorSnackbar(a, err, translate.Sprintf("Error filing in %s", target.email))
 			return
 		}
 		a.setLabelsOn(email, msgs, labelsFor)

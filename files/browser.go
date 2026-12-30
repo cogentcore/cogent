@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
@@ -301,7 +302,7 @@ func (fl *Files) dirTabTerminal(fr *core.Frame) {
 	})
 	tab.AddContextMenu(func(m *core.Scene, _ image.Point) {
 		core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
-			SetTooltip("Open a new terminal in " + dt.Dir).
+			SetTooltip(translate.Sprintf("Open a new terminal in %s", dt.Dir)).
 			OnClick(func(e events.Event) {
 				fl.NewTerminal(dt.Dir)
 			})
@@ -437,12 +438,12 @@ func (fl *Files) TerminalHere() { //types:add
 // in the directory tables and the file tree: Terminal here and Add to favorites.
 func (fl *Files) dirMenuItems(m *core.Scene, dir string) {
 	core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
-		SetTooltip("Open a new terminal in " + dir).
+		SetTooltip(translate.Sprintf("Open a new terminal in %s", dir)).
 		OnClick(func(e events.Event) {
 			fl.NewTerminal(dir)
 		})
 	core.NewButton(m).SetText("Add to favorites").SetIcon(icons.Favorite).
-		SetTooltip("Add " + dir + " to the favorite paths").
+		SetTooltip(translate.Sprintf("Add %s to the favorite paths", dir)).
 		OnClick(func(e events.Event) {
 			fl.AddFavorite(dir)
 		})
@@ -464,7 +465,9 @@ func (fl *Files) MakeToolbar(p *tree.Plan) {
 			w.SetCurrentValue(sv.LayoutName())
 		}
 		chord, _, _ := strings.Cut(string(KeySetSplit.Chord()), "\n")
-		w.SetTooltip("The layout of the panels (" + chord + ")")
+		w.Updater(func() {
+			w.SetTooltip(translate.Sprintf("The layout of the panels (%s)", chord))
+		})
 		w.OnChange(func(e events.Event) {
 			fl.SplitsSetView(SplitName(w.CurrentItem.Value.(string)))
 		})

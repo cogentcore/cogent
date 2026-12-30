@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -97,7 +98,7 @@ func (a *App) ImportFolder(folder core.Filename, move bool, tag string) { //type
 		defer a.AsyncUnlock()
 		a.statusText = ""
 		core.ErrorSnackbar(a, err, "Error importing photos")
-		core.MessageSnackbar(a, fmt.Sprintf("Imported %d photos", len(phs)))
+		core.MessageSnackbar(a, translate.Plural(len(phs), "Imported %d photo", "Imported %d photos", len(phs)))
 		a.refresh()
 	}()
 }
@@ -160,7 +161,7 @@ func (a *App) Tag() { //types:add
 		}
 	}
 	d := core.NewBody("Tag")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("Tag %d photos with a tag, or a new one, in a group, or none:", len(phs)))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Plural(len(phs), "Tag %d photo with a tag, or a new one, in a group, or none:", "Tag %d photos with a tag, or a new one, in a group, or none:", len(phs)))
 	var tag func() string
 	tag = a.tagFields(d, group, name, func() { // Return
 		if t := tag(); t != "" {
@@ -330,7 +331,7 @@ func (a *App) Duplicate() { //types:add
 		}
 	}
 	if g.Current < 0 { // not shown here, as from the trash
-		core.MessageSnackbar(a, fmt.Sprintf("Duplicated %d photos into All", len(dups)))
+		core.MessageSnackbar(a, translate.Plural(len(dups), "Duplicated %d photo into All", "Duplicated %d photos into All", len(dups)))
 		return
 	}
 	g.Send(events.Select)
@@ -380,7 +381,7 @@ func (a *App) Info() { //types:add
 	if ph == nil {
 		return
 	}
-	d := core.NewBody("Photo " + ph.Filename())
+	d := core.NewBody(translate.Sprintf("Photo %s", ph.Filename()))
 	core.NewForm(d).SetStruct(ph).OnChange(func(e events.Event) {
 		core.ErrorSnackbar(a, a.lib.Save(ph))
 		a.refresh()

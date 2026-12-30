@@ -15,6 +15,7 @@ import (
 	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/base/fsx"
 	"cogentcore.org/core/base/strcase"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -143,7 +144,7 @@ func (cv *Code) CopyRect() { //types:add
 	tv.CopyRect(core.SelectReset)
 }
 
-// PasteRect cuts rectangle in active text view
+// PasteRect pastes the rectangle in active text view
 func (cv *Code) PasteRect() { //types:add
 	tv := cv.ActiveEditor()
 	if tv.Lines == nil {
@@ -407,7 +408,7 @@ func (cv *Code) OpenFileURL(ur string, ftv *textcore.Editor) bool {
 		_, fnm := filepath.Split(fpath)
 		tv, _, ok = cv.LinkViewFile(fnm)
 		if !ok {
-			core.MessageSnackbar(cv, fmt.Sprintf("Could not find or open file path in project: %v", fpath))
+			core.MessageSnackbar(cv, translate.Sprintf("Could not find or open file path in project: %v", fpath))
 			return false
 		}
 	}

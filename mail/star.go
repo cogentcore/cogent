@@ -7,6 +7,7 @@ package mail
 import (
 	"slices"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/icons"
@@ -108,15 +109,15 @@ func (a *App) setFlagOn(email string, msgs []*CacheMessage, flag imap.Flag, on b
 func flagAction(flag imap.Flag, on bool) string {
 	switch {
 	case flag == imap.FlagSeen && on:
-		return "mark %s as read"
+		return translate.Mark("Could not mark %s as read")
 	case flag == imap.FlagSeen:
-		return "mark %s as unread"
+		return translate.Mark("Could not mark %s as unread")
 	case flag == imap.FlagFlagged && on:
-		return "star %s"
+		return translate.Mark("Could not star %s")
 	case flag == imap.FlagFlagged:
-		return "unstar %s"
+		return translate.Mark("Could not unstar %s")
 	}
-	return "change the " + string(flag) + " flag of %s"
+	return translate.Mark("Could not change the flags of %s")
 }
 
 // setFlag sets whether the given message has the given flag.

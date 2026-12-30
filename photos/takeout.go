@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -908,7 +909,7 @@ func (a *App) takeoutDialog(to *takeout, res *TakeoutResult) {
 			return
 		}
 		d.AddCancel(bar).OnClick(func(e events.Event) { to.close() })
-		d.AddOK(bar).SetText(fmt.Sprintf("Import %d", len(res.Missing))).OnClick(func(e events.Event) {
+		d.AddOK(bar).SetText(translate.Sprintf("Import %d", len(res.Missing))).OnClick(func(e events.Event) {
 			albumTags := tags != nil && tags.IsChecked()
 			ctx, cancel := context.WithCancel(context.Background())
 			a.importCancel = cancel

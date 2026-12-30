@@ -18,6 +18,7 @@ import (
 	"cogentcore.org/core/base/fsx"
 	"cogentcore.org/core/base/keylist"
 	"cogentcore.org/core/base/metadata"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/base/vcs"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -283,7 +284,7 @@ func (cv *Code) CallSaveActiveViewAs(ctx core.Widget) {
 	cv.ConfigActiveFilename(core.NewSoloFuncButton(ctx).SetFunc(cv.SaveActiveViewAs)).CallFunc()
 }
 
-// SaveActiveViewAs save with specified filename the contents of the
+// SaveActiveViewAs saves with the specified filename the contents of the
 // currently active texteditor
 func (cv *Code) SaveActiveViewAs(filename core.Filename) { //types:add
 	tv := cv.ActiveEditor()
@@ -304,7 +305,7 @@ func (cv *Code) SaveActiveViewAs(filename core.Filename) { //types:add
 	cv.SaveProjectIfExists(false) // no saveall
 }
 
-// RevertActiveView revert active view to saved version.
+// RevertActiveView reverts the active view to saved version.
 func (cv *Code) RevertActiveView() { //types:add
 	tv := cv.ActiveEditor()
 	if tv.Lines == nil {
@@ -390,7 +391,7 @@ func (cv *Code) AutosaveCheck(tv *TextEditor, vidx int, ln *lines.Lines) bool {
 	}
 	cv.DiffFileLines(ln, ln.AutosaveFilename())
 	d := core.NewBody("Autosave file exists")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("An auto-save file for file: %v exists; open it in the other text view (you can then do Save As to replace current file)?  If you don't open it, the next change made will overwrite it with a new one, erasing any changes.", fname))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("An auto-save file for file: %v exists; open it in the other text view (you can then do Save As to replace current file)?  If you don't open it, the next change made will overwrite it with a new one, erasing any changes.", fname))
 	d.AddBottomBar(func(bar *core.Frame) {
 		core.NewButton(bar).SetText("Ignore and overwrite autosave file").OnClick(func(e events.Event) {
 			d.Close()
@@ -590,7 +591,7 @@ func (cv *Code) SelectOpenFile() {
 	core.NewMenuStage(m, tv, tv.ContextMenuPos(nil)).Run()
 }
 
-// CloneActiveView sets the next text view to view the same file currently being vieweds
+// CloneActiveView sets the next text view to view the same file currently being viewed
 // in the active view. returns text view and index
 func (cv *Code) CloneActiveView() (*TextEditor, int) { //types:add
 	tv := cv.ActiveEditor()
@@ -714,7 +715,7 @@ func (cv *Code) FileNodeOpened(fn *filetree.Node) {
 	// program, document, data
 	if int(fn.Info.Size) > core.SystemSettings.BigFileSize {
 		d := core.NewBody("File is relatively large")
-		core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("The file: %v is relatively large at: %v; really open for editing?", fn.Name, fn.Info.Size))
+		core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("The file: %v is relatively large at: %v; really open for editing?", fn.Name, fn.Info.Size))
 		d.AddBottomBar(func(bar *core.Frame) {
 			d.AddCancel(bar)
 			core.NewButton(bar).SetText("Open").OnClick(func(e events.Event) {

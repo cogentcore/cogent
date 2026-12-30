@@ -20,8 +20,11 @@ import (
 	"sync"
 	"time"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	"cogentcore.org/cogent/photos/imagecapture"
 	"cogentcore.org/core/base/fileinfo/mimedata"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -375,7 +378,7 @@ func (a *App) Start() {
 		lib, err := OpenLibrary(dir)
 		if err != nil {
 			a.AsyncLock()
-			core.ErrorDialog(a, err, "Error opening the library of photos in "+dir)
+			core.ErrorDialog(a, err, translate.Sprintf("Error opening the library of photos in %s", dir))
 			a.AsyncUnlock()
 			return
 		}
@@ -995,7 +998,7 @@ func (a *App) dropOn(e events.Event, w core.Widget, key, tag string) {
 		err = a.lib.Restore(phs...)
 	case tag != "":
 		err = a.lib.AddTag(tag, phs...)
-		core.MessageSnackbar(a, fmt.Sprintf("Tagged %d photos %s", len(phs), tag))
+		core.MessageSnackbar(a, translate.Plural(len(phs), "Tagged %d photo %s", "Tagged %d photos %s", len(phs), tag))
 	default:
 		return
 	}

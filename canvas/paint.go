@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"cogentcore.org/core/base/reflectx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/colors/gradient"
 	"cogentcore.org/core/core"
@@ -881,7 +882,7 @@ func (pv *PaintSetter) makeStopColor(p *core.Frame, prop string) {
 		tree.AddChild(w, func(w *core.Text) {
 			w.Updater(func() {
 				if gs := pv.Canvas.gradStop; gs != nil {
-					w.SetText(fmt.Sprintf("<b>Stop %d</b> of the selected gradient:", gs.index+1))
+					w.SetText(translate.Sprintf("<b>Stop %d</b> of the selected gradient:", gs.index+1))
 				}
 			})
 		})

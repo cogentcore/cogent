@@ -5,10 +5,10 @@
 package contacts
 
 import (
-	"fmt"
 	"image"
 	"slices"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -273,7 +273,7 @@ func (br *Browser) confirmDelete() {
 		return
 	}
 	d := core.NewBody("Delete contact")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("Delete %s?", c.Name))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("Delete %s?", c.Name))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Delete").OnClick(func(e events.Event) {
@@ -296,7 +296,7 @@ func (br *Browser) ImportVCards(file core.Filename) error { //types:add
 	br.updateShown()
 	br.Update()
 	if err == nil {
-		core.MessageSnackbar(br, fmt.Sprintf("Imported %d contacts", n))
+		core.MessageSnackbar(br, translate.Plural(n, "Imported %d contact", "Imported %d contacts", n))
 	}
 	return err
 }

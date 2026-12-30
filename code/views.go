@@ -13,6 +13,7 @@ import (
 	"cogentcore.org/cogent/code/cdebug"
 	"cogentcore.org/core/base/fileinfo"
 	"cogentcore.org/core/base/fsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/base/vcs"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -205,7 +206,7 @@ func (cv *Code) ChooseRunExec(exePath core.Filename) { //types:add
 	if exePath != "" {
 		cv.Settings.RunExec = exePath
 		if !cv.Settings.RunExecIsExec() {
-			core.MessageDialog(cv, fmt.Sprintf("RunExec file: %v is not exectable", exePath), "Not Executable")
+			core.MessageDialog(cv, translate.Sprintf("RunExec file: %v is not executable", exePath), "Not Executable")
 		}
 	}
 }

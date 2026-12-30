@@ -8,7 +8,6 @@ package canvas
 //go:generate core generate
 
 import (
-	cexec "cogentcore.org/core/base/exec"
 	"fmt"
 	"image"
 	"os"
@@ -16,6 +15,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
+	cexec "cogentcore.org/core/base/exec"
+	"cogentcore.org/core/base/translate"
 
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fsx"
@@ -105,7 +109,7 @@ func (cv *Canvas) Init() {
 			return false
 		}
 		d.SetTitle("Unsaved changes")
-		core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("There are unsaved changes in %s", fsx.DirAndFile(string(cv.Filename))))
+		core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("There are unsaved changes in %s", fsx.DirAndFile(string(cv.Filename))))
 		d.AddBottomBar(func(bar *core.Frame) {
 			d.AddOK(bar).SetText("Close without saving").OnClick(func(e events.Event) {
 				cv.Scene.Close()
@@ -292,7 +296,7 @@ func (cv *Canvas) OpenDrawingCheck(fnm core.Filename) error { //types:add
 		return cv.openDrawingAutosave(fnm)
 	}
 	d := core.NewBody("Unsaved changes")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("There are unsaved changes in %s", fsx.DirAndFile(string(cv.Filename))))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("There are unsaved changes in %s", fsx.DirAndFile(string(cv.Filename))))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Open without saving").OnClick(func(e events.Event) {
@@ -679,7 +683,7 @@ func (cv *Canvas) SetTitle() {
 		return
 	}
 	dfnm := fsx.DirAndFile(string(cv.Filename))
-	cv.Scene.Body.SetTitle("Cogent Canvas • " + dfnm)
+	cv.Scene.Body.SetTitle(translate.Sprintf("Cogent Canvas • %s", dfnm))
 }
 
 // NewDrawing opens a new drawing window

@@ -11,6 +11,8 @@ package clock
 import (
 	"time"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/styles"
 )

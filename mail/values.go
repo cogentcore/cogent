@@ -16,6 +16,7 @@ import (
 	"cogentcore.org/core/base/fileinfo"
 	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/base/fsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -55,7 +56,7 @@ func (kb *KeyMapButton) Init() {
 	kb.SetType(core.ButtonTonal).SetIcon(icons.Keyboard)
 	kb.SetTooltip("Edit the keyboard shortcuts of the actions in the main window")
 	kb.Updater(func() {
-		kb.SetText(fmt.Sprintf("Keyboard shortcuts (%d)", len(*kb.Keys)))
+		kb.SetText(translate.Sprintf("Keyboard shortcuts (%d)", len(*kb.Keys)))
 	})
 	kb.OnClick(func(e events.Event) {
 		d := core.NewBody("Keyboard shortcuts")

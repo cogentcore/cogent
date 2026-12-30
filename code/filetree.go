@@ -9,6 +9,7 @@ import (
 	"log"
 	"path/filepath"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
@@ -131,7 +132,7 @@ func (fn *FileNode) ContextMenu(m *core.Scene, pos image.Point) {
 		})
 		dir := fn.dir()
 		core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
-			SetTooltip("Open a new terminal in " + dir).
+			SetTooltip(translate.Sprintf("Open a new terminal in %s", dir)).
 			OnClick(func(e events.Event) { cv.TerminalHere(dir) })
 	}
 	core.NewFuncButton(m).SetFunc(fn.EditFiles).SetText("Edit").SetIcon(icons.Edit).

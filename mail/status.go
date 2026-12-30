@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -103,7 +104,7 @@ func (a *App) initStatusBar(w *core.Frame) {
 				w.Updater(func() {
 					w.SetText(withOutbox("Offline", a.outboxText(), ": "))
 					if err := a.status.err; err != nil {
-						w.SetTooltip("Showing the downloaded mail, and syncing once connected: " + err.Error())
+						w.SetTooltip(translate.Sprintf("Showing the downloaded mail, and syncing once connected: %s", err.Error()))
 					}
 				})
 			})

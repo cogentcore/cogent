@@ -6,6 +6,9 @@
 package main
 
 import (
+	_ "embed"
+
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
 	"cogentcore.org/core/base/errors"
 	_ "cogentcore.org/core/base/imagex"
 	"cogentcore.org/core/colors"
@@ -17,7 +20,6 @@ import (
 	"cogentcore.org/core/xyz"
 	_ "cogentcore.org/core/xyz/io/obj"
 	"cogentcore.org/core/xyz/xyzcore"
-	_ "embed"
 )
 
 // appIcon is the icon of the app, which core build also sets, but go

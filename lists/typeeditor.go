@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/tree"
@@ -71,7 +72,7 @@ func (ls *Lists) typesEdited(snap *typesSnapshot) {
 		return tree.Continue
 	})
 	if len(kept) > 0 {
-		core.MessageSnackbar(ls, "Kept the list types that lists have: "+kept[0])
+		core.MessageSnackbar(ls, translate.Sprintf("Kept the list types that lists have: %s", kept[0]))
 	}
 	ls.saveChanges()
 	ls.Update()
@@ -101,7 +102,7 @@ func (ls *Lists) EditType(lt *ListType) {
 func (ls *Lists) EditTypes() {
 	snap := ls.snapshotTypes()
 	d := core.NewBody("List types")
-	core.NewText(d).SetType(core.TextSupporting).SetText("The types of the lists, with the fields of their items. " + fieldsDoc)
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Text("The types of the lists, with the fields of their items.") + " " + translate.Text(fieldsDoc))
 	// the indexes are for dragging the types to reorder them,
 	// the first of which is for new lists
 	core.NewTable(d).SetSlice(&ls.Types).SetShowIndexes(true).SetDragMoves(true)

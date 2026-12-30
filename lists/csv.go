@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/tree"
 	"cogentcore.org/lab/table"
@@ -167,10 +168,10 @@ func (ls *Lists) promptExportCSV(ctx core.Widget, l *List) {
 			return err
 		}
 		core.SetWorkingDir(string(filename))
-		core.MessageSnackbar(ctx, "Exported "+l.Name+" to "+string(filename))
+		core.MessageSnackbar(ctx, translate.Sprintf("Exported %s to %s", l.Name, string(filename)))
 		return nil
 	})
-	fb.SetText("Export " + l.Name + " as CSV")
+	fb.SetText(translate.Sprintf("Export %s as CSV", l.Name))
 	fb.Args[0].Value = core.Filename(filepath.Join(errors.Log1(homedir.Dir()), "Downloads", l.Name+".csv"))
 	fb.CallFunc()
 }

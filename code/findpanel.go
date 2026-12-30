@@ -17,6 +17,7 @@ import (
 	"cogentcore.org/core/base/fsx"
 	"cogentcore.org/core/base/metadata"
 	"cogentcore.org/core/base/stringsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -184,7 +185,7 @@ func (fv *FindPanel) parseFindURL(ur string) (tv *TextEditor, reg textpos.Region
 	}
 	tv, _, ok = cv.LinkViewFile(fpath)
 	if !ok {
-		core.MessageSnackbar(fv, fmt.Sprintf("Could not find or open file path in project: %v", fpath))
+		core.MessageSnackbar(fv, translate.Sprintf("Could not find or open file path in project: %v", fpath))
 		return
 	}
 	return

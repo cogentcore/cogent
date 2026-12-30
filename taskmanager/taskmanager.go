@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	"cogentcore.org/core/base/datasize"
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/core"

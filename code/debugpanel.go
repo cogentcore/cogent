@@ -14,6 +14,7 @@ import (
 
 	"cogentcore.org/cogent/code/cdebug"
 	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/colors/cam/hct"
 	"cogentcore.org/core/core"
@@ -712,7 +713,7 @@ func (dv *DebugPanel) FindFrames(fpath string, line int) { //types:add
 	}
 	fr, err := dv.Dbg.FindFrames(&dv.State, fpath, line)
 	if fr == nil || err != nil {
-		core.MessageSnackbar(dv, fmt.Sprintf("Could not find any stack frames for file name: %v, err: %v", fpath, err))
+		core.MessageSnackbar(dv, translate.Sprintf("Could not find any stack frames for file name: %v, err: %v", fpath, err))
 		return
 	}
 	dv.State.FindFrames = fr
@@ -896,7 +897,7 @@ func (dv *DebugPanel) MakeToolbar(p *tree.Plan) {
 
 	tree.Add(p, func(w *core.Button) {
 		w.SetIcon(icons.Refresh).
-			SetTooltip("(re)start the debugger on exe:" + dv.ExePath + "; automatically rebuilds exe if any source files have changed").
+			SetTooltip(translate.Sprintf("(re)start the debugger on exe:%s; automatically rebuilds exe if any source files have changed", dv.ExePath)).
 			OnClick(func(e events.Event) {
 				dv.Start()
 			})

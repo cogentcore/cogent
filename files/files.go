@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	"cogentcore.org/cogent/files/docs"
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/exec"

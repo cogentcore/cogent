@@ -1,1 +1,6 @@
 NamePrefix = "Cogent"
+
+[Translate]
+Dir = "site/translations" # for the website
+URL = "https://cogentcore.org/cogent/translations"
+Exclude = ["site"]

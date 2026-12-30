@@ -1,0 +1,8691 @@
+{
+	"Messages": [
+		{
+			"Source": "%d messages",
+			"Files": [
+				"mail/serveraction.go"
+			]
+		},
+		{
+			"Source": "%d photo within %s",
+			"Plural": "%d photos within %s",
+			"Files": [
+				"photos/nearby.go"
+			]
+		},
+		{
+			"Source": "%d selected: file, tag, star, delete, and mark them all at once. The first is shown.",
+			"Files": [
+				"mail/app.go"
+			]
+		},
+		{
+			"Source": "%s (removed)",
+			"Files": [
+				"mail/read.go"
+			]
+		},
+		{
+			"Source": "%s is a group of lists. Select a list, or make a new one.",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "%s is already a favorite",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "%s settings",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "(no bookmarks)",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "(none)",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "(re)start the debugger on exe:%s; automatically rebuilds exe if any source files have changed",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "(the account of the message)",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "(the first that syncs contacts)",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "<b>Align:  </b>",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "<b>Cogent AI:</b> Loading...",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "<b>Distribute:</b>",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "<b>Fill:</b>",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "<b>Stop %d</b> of the selected gradient:",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "<b>Stroke:</b>",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "A tag for them, if any, as 2026/Trip or 2026 Trip:",
+			"Files": [
+				"photos/camera.go"
+			]
+		},
+		{
+			"Source": "A0",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A0 = 841 x 1189 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A1",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A1 = 594 x 841 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A10",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A10 = 26 x 37 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A2",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A2 = 420 x 594 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A3",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A3 = 297 x 420 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A4",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A4 = 210 x 297 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A5",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A5 = 148 x 210 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A6",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A6 = 105 x 148 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A7",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A7 = 74 x 105 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A8",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A8 = 52 x 74 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A9",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "A9 = 37 x 52 mm",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Account",
+			"Files": [
+				"mail/accounts.go",
+				"mail/searchscope.go",
+				"photos/backup.go"
+			]
+		},
+		{
+			"Source": "Account searches all of the mailboxes of the account being shown (of all of the accounts when Inboxes is shown), except its Trash, Spam, Drafts, and Outbox",
+			"Files": [
+				"mail/searchscope.go"
+			]
+		},
+		{
+			"Source": "Accounts",
+			"Files": [
+				"mail/mailboxes.go",
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Accounts are the email accounts, added with Add account in the\nmenu of an account.\nThose of earlier versions are email addresses, which are read as\nGmail accounts (see [Account.UnmarshalText]).",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Accuracy",
+			"Files": [
+				"marbles/settings.go"
+			]
+		},
+		{
+			"Source": "Add %s to the favorite paths",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "Add a bookmark at the end, for its name and URL to be entered",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "Add a group of bookmarks at the end",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "Add a sub-item in the selected item, such as an item in a category",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Add account",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Add an item after the selected one, or at the end",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Add an item with the text of the search, after the selected one, or at the end",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Add and edit text",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Add bookmark",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "Add group",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "Add image",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Add image adds the given image to the drawing, with the given width and\nheight, which scale it without changing its pixels. If only one of them is\nset, the other one keeps the aspect ratio of the image, and if neither is,\nit has its own size.",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Add layer",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Add layer adds a new layer",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Add line",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Add photos from Google Photos, picked there",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Add to favorites",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "Add to vcs",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Address or search",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Addresses",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Addresses are the postal addresses. Use Open in dialog (in the\ncontext menu of an item) to change the order of the items.",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Alarms",
+			"Files": [
+				"clock/clock.go"
+			]
+		},
+		{
+			"Source": "Align",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "All",
+			"Files": [
+				"code/findpanel.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "All photos",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "All searches in all directories under the root path",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Alt",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "An auto-save file for file: %v exists; open it in the other text view (you can then do Save As to replace current file)?  If you don't open it, the next change made will overwrite it with a new one, erasing any changes.",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Aperture",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Apply",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "Args",
+			"Files": [
+				"cdebug/state.go",
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Ask me anything",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Attachments",
+			"Files": [
+				"mail/send.go",
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Attachments shows the number of attachments of the messages, in a column, or after the subject in the compact view, empty for none",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Auto BCC",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Auto BCC sends a blind copy (Bcc) of every message to its sender,\nwhose address is put in the Bcc field of each new message, where\nit can be removed for that message",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Autosave file exists",
+			"Files": [
+				"canvas/canvas.go",
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Autosave file for this drawing is present: Open autosave or last saved file?",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Available Language Opts: add or modify entries to customize options for language / file types",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Available Registers: can duplicate an existing (using context menu) as starting point for new one",
+			"Files": [
+				"code/registers.go"
+			]
+		},
+		{
+			"Source": "Back",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Back up the photos to Google Photos, with an album for each tag",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Backup account",
+			"Files": [
+				"photos/backup.go"
+			]
+		},
+		{
+			"Source": "Backup accounts",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Backup accounts are the Google accounts that the photos are backed up\nto in Google Photos, each with the photos taken in its dates, as\nfor an account of the photos up to a day, and another for those\nafter. With none, they are all backed up to the GoogleAccount.",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Backup to Google Photos",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Bcc",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Birthday",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Birthday is the date of birth, as YYYY-MM-DD (or --MM-DD\nwithout the year)",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Block ads",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Block ads blocks the requests of pages to the hosts of ads, of the\nauctions of ads, and of the analytics and tracking of pages (as\ncontent blockers do in browsers), which fail as for a network error:\ntheir scripts take much of the time that pages take to load",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Bookmark this page, or edit the bookmarks",
+			"Files": [
+				"web/browser.go"
+			]
+		},
+		{
+			"Source": "Bookmarks",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "Bot",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Bot is a chess game played against the computer (bot/AI)",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Bounce",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Branch",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Branch is the branch of the repository for the lists",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Break",
+			"Files": [
+				"canvas/path.go",
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Break apart",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Break inserts a break (move) into current active path:\nIf no selection: at end, otherwise after first selected node",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Break the selected paths apart into a path for each of their subpaths",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Buf clone",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Buf close",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Buf save",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Buf save as",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Buf select",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Build",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Build command",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Build command is the command line that the Build button runs, in the\ndirectory of the file of the active editor (or the project root),\nwith its output in a tab. If it is empty, it is the default\nfor the MainLang: go build -v for Go, latexmk -pdf for TeX, and\notherwise make.",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Build project",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Build runs the [ProjectSettings.BuildCommand] of the project in the\ndirectory of the file of the active editor, or else the project root (see\n[Code.commandDir]), after saving the files, with its output in a tab.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Building",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "C",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "CPU",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Cancel Command",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Cancel import",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Cancel import stops importing from the camera or phone, after the file being\ndownloaded, keeping those imported so far: importing again imports\nthe rest",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Cancel sync",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Cancel sync stops syncing with Google Photos, or backing up to it",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Canvas",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Canvas and system settings",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Cc",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Cd to project",
+			"Files": [
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Cd to project changes the directory of the shell in the current\nterminal to the project root directory",
+			"Files": [
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Change",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Change All",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Change password",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Check",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Check Current File",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Check for new messages in this mailbox now",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Check is a check box: yes or no",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Choose run exec",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "Choose run exec selects the executable to run for the project",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "City",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Clear",
+			"Files": [
+				"code/panels.go",
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Clear breakpoint",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Clear cookies",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Clear recent paths",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Clear the console",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Click to open; right-click to save; drag to a message being written, or to other apps",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Clock",
+			"Files": [
+				"clock/clock.go"
+			]
+		},
+		{
+			"Source": "Clone active",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Clone active sets the next text view to view the same file currently being viewed\nin the active view. returns text view and index",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Close",
+			"Files": [
+				"code/filewatch.go"
+			]
+		},
+		{
+			"Source": "Close all",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Close file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Close file closes the buffer associated with active view",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Close the console",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Close the window, keeping the message in Drafts, to finish and send it later",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Close without saving",
+			"Files": [
+				"canvas/canvas.go",
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Code",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Code actions",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Code project settings",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Cogent AI",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Cogent Canvas • %s",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Cogent Chess",
+			"Files": [
+				"chess/chess.go"
+			]
+		},
+		{
+			"Source": "Cogent Clock",
+			"Files": [
+				"clock/clock.go"
+			]
+		},
+		{
+			"Source": "Cogent Code Registers",
+			"Files": [
+				"code/registers.go"
+			]
+		},
+		{
+			"Source": "Cogent Contacts",
+			"Files": [
+				"contacts/contacts.go"
+			]
+		},
+		{
+			"Source": "Cogent Craft",
+			"Files": [
+				"craft/craft.go"
+			]
+		},
+		{
+			"Source": "Cogent Files",
+			"Files": [
+				"files/files.go"
+			]
+		},
+		{
+			"Source": "Cogent Lists",
+			"Files": [
+				"lists/main.go",
+				"mobile/main.go"
+			]
+		},
+		{
+			"Source": "Cogent Mail",
+			"Files": [
+				"mail/mail.go"
+			]
+		},
+		{
+			"Source": "Cogent Marbles",
+			"Files": [
+				"marbles/main.go"
+			]
+		},
+		{
+			"Source": "Cogent Photos",
+			"Files": [
+				"photos/photos.go"
+			]
+		},
+		{
+			"Source": "Cogent Settings",
+			"Files": [
+				"settings/settings.go"
+			]
+		},
+		{
+			"Source": "Cogent Task Manager",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Cogent Web",
+			"Files": [
+				"web/browser.go",
+				"web/web.go"
+			]
+		},
+		{
+			"Source": "Color",
+			"Files": [
+				"canvas/text.go",
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Color switch",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Colors",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Combine",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Combine the selected shapes into one path, of all of their subpaths, in the style of the bottom one",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Command",
+			"Files": [
+				"code/appbar.go",
+				"code/filetree.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Command is the command to run in terminals, with its arguments,\nsuch as goal; the default is the user's shell",
+			"Files": [
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Command+click also views it in a new tab",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Comment out",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Comment region",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Comment region comments-out selected lines in active text view\nand uncomments if already commented\nIf multiple lines are selected and any line is uncommented all will be commented",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Commit",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Commit commits the current changes, after saving the files, with the\ngit commit macro of the commands (see [commands.StandardMacros]), which\nprompts for the message, and then updates the files.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Commit is for git repositories: no git repository was found in the project, or defined in its settings. Use the Command menu for others.",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "Compact",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Compact shows each message in two lines, in one column, as always on mobile",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Compare with Google Photos, with an export from Google Takeout, and import the photos not here",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Compare with Google Takeout",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Compose",
+			"Files": [
+				"mail/app.go",
+				"mail/keys.go"
+			]
+		},
+		{
+			"Source": "Compose opens a dialog to send a new message",
+			"Files": [
+				"mail/app.go"
+			]
+		},
+		{
+			"Source": "Cond",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Config",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Connect a camera or phone with a cable: unlock an iPhone, and tap Trust if it asks; set an Android phone to PTP (Transfer photos)",
+			"Files": [
+				"photos/camera.go"
+			]
+		},
+		{
+			"Source": "Console",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Contact",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Contacts",
+			"Files": [
+				"contacts/settings.go",
+				"mail/addresses.go",
+				"mail/app.go"
+			]
+		},
+		{
+			"Source": "Contacts account",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Contacts account is the account whose Google Contacts the contacts\nmade here are added to, of those whose contacts are synced (in the\nmenu of the account). By default it is the first of them.",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Contacts opens a window to look up and edit the contacts, from which\nthe addresses of the messages being written are completed",
+			"Files": [
+				"mail/app.go"
+			]
+		},
+		{
+			"Source": "Continue",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Conversations",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Conversations groups the messages into conversations, instead of showing each one on its own",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Convert",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Convert to a path of the same shape, whose nodes can be edited",
+			"Files": [
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Cookie row",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Cookies",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Copy",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/markers.go",
+				"canvas/svg.go",
+				"canvas/tree.go",
+				"code/panels.go",
+				"code/texteditor.go",
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Copy all of the messages",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Copy copies selected items in SVG view, using Tree methods",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Copy rect",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Copy rect copies rectangle in active text view",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Copy to clipboard",
+			"Files": [
+				"code/editor.go",
+				"code/lspdocs.go",
+				"mail/rawmessage.go"
+			]
+		},
+		{
+			"Source": "Could not Make File",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Could not Make Folder",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Could not change the flags of %s",
+			"Files": [
+				"mail/star.go"
+			]
+		},
+		{
+			"Source": "Could not delete %s",
+			"Files": [
+				"mail/actions.go"
+			]
+		},
+		{
+			"Source": "Could not file %s",
+			"Files": [
+				"mail/actions.go"
+			]
+		},
+		{
+			"Source": "Could not find any stack frames for file name: %v, err: %v",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Could not find or open file path in project: %v",
+			"Files": [
+				"code/editor.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Could not make folder for project at: %v, err: %v",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Could not make new file at: %v, err: %v",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Could not mark %s as read",
+			"Files": [
+				"mail/star.go"
+			]
+		},
+		{
+			"Source": "Could not mark %s as unread",
+			"Files": [
+				"mail/star.go"
+			]
+		},
+		{
+			"Source": "Could not remove the attachments of %s",
+			"Files": [
+				"mail/strip.go"
+			]
+		},
+		{
+			"Source": "Could not star %s",
+			"Files": [
+				"mail/star.go"
+			]
+		},
+		{
+			"Source": "Could not unstar %s",
+			"Files": [
+				"mail/star.go"
+			]
+		},
+		{
+			"Source": "Count Words",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
+			"Source": "Count Words Region",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
+			"Source": "Count words all",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Count words all counts number of words (and lines) in active file\nreturns a string report thereof",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Count words region",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Count words region counts number of words (and lines) in selected region in file\nif no selection, returns numbers for entire file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Country",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Create",
+			"Files": [
+				"clock/clock.go"
+			]
+		},
+		{
+			"Source": "Create arcs of circles and ellipses (open, slices or chords), and change the angles of their ends",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Create circles and ellipses",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Create rectangles and squares",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Ctx",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Current text size",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Current text size units",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Current text: <b>, <i>, <u>, <sup> and <sub> mark bold, italic, underlined, superscript and subscript runs; any other text is as it is (&lt; for a < that starts one of those tags); Shift+Enter for a new line",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Cursor to hist next moves forward to the next history item",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Cursor to hist prev moves back to the previous history item",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Curve",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Curve inserts a cubic node into current active path:\nIf no selection: at end, otherwise after first selected node",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Cusp",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Cusp makes the selected nodes corners, whose handles move apart",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Cust",
+			"Files": [
+				"canvas/markers.go"
+			]
+		},
+		{
+			"Source": "Custom size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Custom size = nonstandard",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Cut",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go",
+				"canvas/tree.go",
+				"code/texteditor.go",
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Cut cuts selected items in SVG view, using Tree methods",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Cut rect",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Cut rect cuts rectangle in active text view",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Dark pages",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Dark pages shows pages in dark colors when the theme of the app is\ndark: with their own dark styles, if they have them, and with their\nlight backgrounds inverted, with the text on them, while colored\nbackgrounds and images are kept. It applies to pages opened (or\nreloaded) after it, or the theme, is changed.",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Date",
+			"Files": [
+				"lists/types.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Date is a date",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Date set",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Date taken",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Date time",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Date time is a date and a time",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Day increment",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Days prior",
+			"Files": [
+				"lists/reminders.go"
+			]
+		},
+		{
+			"Source": "Debug",
+			"Files": [
+				"code/appbar.go",
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Debug attach",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Debug attach runs the debugger by attaching to an already-running process.\npid is the process id to attach to.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Debug starts the debugger on the RunExec executable",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Debug test",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Debug test runs the debugger using testing mode in current active texteditor path.\ntestName specifies which test(s) to run according to the standard go test -run\nspecification.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Debug: Find frames",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Decoration",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Decrease quote: quote the selected lines, or the line of the cursor, one less level",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Def",
+			"Files": [
+				"canvas/markers.go"
+			]
+		},
+		{
+			"Source": "Default",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Default is the value for a new item, such as 1 for a number",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Default signatures",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Default signatures are the names of the signatures added to new\nmessages from each account, by its email address",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Defaults",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Delete",
+			"Files": [
+				"canvas/path.go",
+				"canvas/tree.go",
+				"code/appbar.go",
+				"contacts/browser.go",
+				"files/dirtable.go",
+				"lists/lists.go",
+				"mail/keys.go",
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Delete %s",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Delete %s, with everything in it?",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Delete %s?",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Delete Files",
+			"Files": [
+				"code/filetree.go"
+			]
+		},
+		{
+			"Source": "Delete Files?",
+			"Files": [
+				"code/filetree.go"
+			]
+		},
+		{
+			"Source": "Delete contact",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Delete contact deletes the contact being shown",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Delete deletes the named layout with the given name that was\nsaved, so that the standard one with the name is used again, if any",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Delete deletes the selected node(s) from current active path",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Delete folder",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Delete group",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Delete moves the current message to the trash, or undeletes it if it is\nin the trash (see [App.undelete]), as all of the messages being read are\nin the Trash.",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Delete moves the selected files to the trash / recycling bin",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Delete shown",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Delete tag",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Delete the cookies that are shown",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Delete the message and its draft, and close the window",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Delete the message, without saving it",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Delete the selected items, with the items in them",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Delete?",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Deletes the group, moving the tags and groups in it up a level",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Depth",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Detail",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Detail is for a field that is only in the form of an item, which its edit button opens, and not in the table, as for notes",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Difference",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Dir",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Dir searches in the current active directory",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Dirs on top",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Discard",
+			"Files": [
+				"mail/drafts.go",
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Discard deletes the drafts and messages in the outbox being read",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Discard moves the current message to the trash, or undeletes it if it is\nin the trash (see [App.undelete]), as all of the messages being read are\nin the Trash.",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Doc",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Docs: %s",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "Don't Save",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Done",
+			"Files": [
+				"lists/lists.go",
+				"lists/mobile.go",
+				"lists/typeeditor.go"
+			]
+		},
+		{
+			"Source": "Download",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Dpi",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Draw using bezier curves (straight lines and curves with control points)",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Drawing",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Drawing aligns to the drawing (the page)",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Duplicate",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go",
+				"canvas/tree.go",
+				"files/dirtable.go",
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Duplicate duplicates selected items in SVG view, using Tree methods",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Duplicated %d photo into All",
+			"Plural": "Duplicated %d photos into All",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Duration",
+			"Files": [
+				"lists/types.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Duration is a length of time, such as 1h30m",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Edit",
+			"Files": [
+				"canvas/svg.go",
+				"canvas/tree.go",
+				"code/filetree.go",
+				"files/favorites.go",
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Edit bookmarks",
+			"Files": [
+				"web/bookmarks.go"
+			]
+		},
+		{
+			"Source": "Edit calls EditFile on selected files",
+			"Files": [
+				"code/filetree.go"
+			]
+		},
+		{
+			"Source": "Edit cmds",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Edit cmds opens the editor of the commands of the Command menu, which\nare shared by the apps (see [commands.Default]), with their macros.",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Edit commands",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "Edit favorites",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Edit lang opts",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Edit lang opts opens the LangsView editor to customize options for each type of\nlanguage / data / file type",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Edit list type",
+			"Files": [
+				"lists/typeeditor.go"
+			]
+		},
+		{
+			"Source": "Edit node",
+			"Files": [
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Edit opens the draft being read for writing it more. A message in\nthe outbox goes back to the drafts until it is sent again. A draft on\nthe server, as one written in Gmail, is written here, and then replaced\nby the draft of this app (see [App.editServerDraft]).",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Edit recent paths",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Edit registers",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Edit registers opens the RegistersView editor to customize saved registers",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Edit text",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Edit the commands of the toolbar and their categories",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "Edit the favorite paths, which are shared by all Cogent Core apps",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Edit the fields of the type of the current list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Edit the gradients of the selection: drag across an item for a new one (Shift: its stroke), drag the handles to move the axis, radii and stops, click a stop to set its color, double-click the line to add one",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Edit the keyboard shortcuts of the actions in the main window",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Edit the library of list types",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Edit the lines of the text in the Text panel",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Edit the name, icon and path of this favorite",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Edit the settings and type of the current list and the library of list types, and save the current list as a CSV file or open one as a new list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Edit the settings of the current list: its type, and whether to show the values of the groups of items",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Edit type",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Editor",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Email",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Email is the email address of the account",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Emails",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Emails are the email addresses. Use Open in dialog (in the context\nmenu of an item) to change the order of the items.",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Empty trash",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Empty trash deletes all of the photos in the trash for good",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "End of file, spelling check complete",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "End selecting items by tapping (clicking) them",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "End task",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Enter the email address",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Error",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Error adding contact",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Error adding photos",
+			"Files": [
+				"photos/drop.go"
+			]
+		},
+		{
+			"Source": "Error adding the account",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Error attaching files",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Error attaching pasted files",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Error backing up to Google Photos",
+			"Files": [
+				"photos/sync.go"
+			]
+		},
+		{
+			"Source": "Error copying file",
+			"Files": [
+				"files/dirtable_dnd.go"
+			]
+		},
+		{
+			"Source": "Error deleting contact",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Error deleting file",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Error dragging attachment",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Error dragging image",
+			"Files": [
+				"mail/read.go"
+			]
+		},
+		{
+			"Source": "Error ending task",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Error filing in %s",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Error getting response (%s): %s",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Error getting system processes",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Error importing",
+			"Files": [
+				"photos/camera.go"
+			]
+		},
+		{
+			"Source": "Error importing from Google Takeout",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Error importing photos",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Error including attachments",
+			"Files": [
+				"mail/actions.go",
+				"mail/drafts.go",
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Error making %s file",
+			"Files": [
+				"files/archive.go"
+			]
+		},
+		{
+			"Source": "Error opening %s",
+			"Files": [
+				"photos/viewer.go"
+			]
+		},
+		{
+			"Source": "Error opening PDF document",
+			"Files": [
+				"web/pdf.go"
+			]
+		},
+		{
+			"Source": "Error opening attachment",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Error opening file",
+			"Files": [
+				"code/editor.go",
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Error opening page",
+			"Files": [
+				"web/page.go",
+				"web/pagescript.go"
+			]
+		},
+		{
+			"Source": "Error opening the library of photos in %s",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Error opening the link",
+			"Files": [
+				"mail/mailto.go"
+			]
+		},
+		{
+			"Source": "Error playing the video",
+			"Files": [
+				"photos/viewer.go"
+			]
+		},
+		{
+			"Source": "Error reading message",
+			"Files": [
+				"mail/rawmessage.go",
+				"mail/read.go"
+			]
+		},
+		{
+			"Source": "Error reading some of the Google Takeout export",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Error reading the Google Takeout export",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Error reading the draft",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Error reading the state of the sync",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Error rotating",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Error saving %s settings",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Error saving PDF document",
+			"Files": [
+				"web/pdf.go"
+			]
+		},
+		{
+			"Source": "Error saving contact",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Error saving draft",
+			"Files": [
+				"mail/drafts.go",
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Error saving lists",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Error saving messages",
+			"Files": [
+				"mail/serveraction.go"
+			]
+		},
+		{
+			"Source": "Error saving metadata",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Error saving settings",
+			"Files": [
+				"files/defaulttabs.go",
+				"files/favorites.go",
+				"mail/app.go",
+				"photos/settings.go",
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Error scanning the photos",
+			"Files": [
+				"photos/actions.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Error searching",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Error sending message",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Error sending message (it is in Drafts)",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Error signing in",
+			"Files": [
+				"mail/accounts.go",
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Error syncing",
+			"Files": [
+				"mail/status.go"
+			]
+		},
+		{
+			"Source": "Error syncing with Google Photos",
+			"Files": [
+				"photos/sync.go"
+			]
+		},
+		{
+			"Source": "Everywhere",
+			"Files": [
+				"mail/searchscope.go"
+			]
+		},
+		{
+			"Source": "Everywhere searches all of the mailboxes of all of the accounts, except their Trash, Spam, Drafts, and Outbox",
+			"Files": [
+				"mail/searchscope.go"
+			]
+		},
+		{
+			"Source": "Exclusion",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Exe path",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "Exec cmd",
+			"Files": [
+				"code/events.go",
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Exec cmd pops up the menu of the commands (as the Command menu), shared\nby the apps, with their macros (see [Code.RunCommandLine]).",
+			"Files": [
+				"code/events.go"
+			]
+		},
+		{
+			"Source": "Expand selection",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Expires",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Expires is when the cookie expires, or zero for a session cookie,\nwhich is not saved",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Export",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Export %s as CSV",
+			"Files": [
+				"lists/csv.go"
+			]
+		},
+		{
+			"Source": "Export PDF",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Export PDF exports drawing to a PDF file (auto-names to same name\nwith .pdf suffix). Uses native PDF rendering or optionally\ncalls inkscape from the command line -- needs to be on the PATH.\nspecify DPI of resulting image for effects rendering.\nRenders full current page -- do ResizeToContents\nto render just current contents.",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Export PNG",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Export PNG exports drawing to a PNG image (auto-names to same name\nwith .png suffix).\nSpecify either width or height of resulting image, or nothing for\nphysical size as set. Renders full current page: Do Size/Resize to contents\nto render just current contents.",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Exported %s to %s",
+			"Files": [
+				"lists/csv.go"
+			]
+		},
+		{
+			"Source": "Exposure",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Expr",
+			"Files": [
+				"marbles/expr.go",
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Ext",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "F path",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "F stop",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Family",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Favorite path",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Favorite paths",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Field",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Fields",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Fields are the fields of the items, the columns of the lists,\nwhich are reordered by dragging them",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "File",
+			"Files": [
+				"canvas/canvas.go",
+				"cdebug/state.go",
+				"code/findpanel.go",
+				"code/symbolspanel.go",
+				"contacts/browser.go",
+				"mail/keys.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "File is relatively large",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "File mod",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "File open",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "File restricts the list of symbols to the active file",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "File searches in the current active file",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "File settings",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Filename",
+			"Files": [
+				"code/appbar.go",
+				"code/files.go",
+				"code/registers.go",
+				"code/values.go",
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Files",
+			"Files": [
+				"code/settings.go",
+				"files/settings.go"
+			]
+		},
+		{
+			"Source": "Files deleted on disk",
+			"Files": [
+				"code/filewatch.go"
+			]
+		},
+		{
+			"Source": "Filing account",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Filing account is the account whose folders are offered first for\nfiling messages (Control+O), from any account, as for filing all of\nthem into the folders of one account. By default it is the account\nof the message.",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Filter",
+			"Files": [
+				"code/debugpanel.go",
+				"lists/lists.go",
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Filter is a value of the field, such as true for a check field\nlike Done, for which the items are hidden when the list is filtered",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Find",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Find does Find / Replace in files, using given options and filters -- opens up a\nmain tab with the results and further controls. Its arguments have the\nnames of the options of the find panel (see [FindParams]), as the find\ndialog shows them.",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Find frames",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Find frames finds the frames where given file and line are active\nSelects the one that is closest and shows the others in Find Tab.\nThe fpath can be just the path or any string fragment contained\nwithin the target filename.",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Find given string in project files. Only open folders in file browser will be searched -- adjust those to scope the search",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Find implementations",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Find implementations lists the implementations of the interface or\nmethod at the cursor, or the interfaces that the type at the cursor\nimplements, using the language server, in a menu for selection",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Find references",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Find references lists all references to the symbol at the cursor,\nusing the language server, in the References tab, where they can be\nclicked to go to them",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Find references: %s",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "Find:",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Finds stack frames in the debugger containing this file and line",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "First",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "First aligns to the first selected item",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Fix: %s",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "Flags",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Flags are options for the field: Detail for a field that is only in\nthe form of an item, as for notes, and Remind for a date field\nwhose dates have reminders, as for due dates",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Flipped H",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped H means the image is flipped horizontally (mirrored)",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped H rotated90 L",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped H rotated90 L means the image is flipped horizontally and turned 90 degrees left (transposed)",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped H rotated90 R",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped H rotated90 R means the image is flipped horizontally and turned 90 degrees right (transversed)",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped V",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Flipped V means the image is flipped vertically",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Fname",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Fnm",
+			"Files": [
+				"canvas/canvas.go",
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Focal len",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Focus next",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Focus next moves the keyboard focus to the next panel to the right",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Focus next panel",
+			"Files": [
+				"mail/keys.go",
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Focus prev",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Focus prev moves the keyboard focus to the previous panel to the left",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Focus prev panel",
+			"Files": [
+				"mail/keys.go",
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Focus search",
+			"Files": [
+				"mail/keys.go",
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Folder",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Follow pointer",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Follow pointers",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "FollowPtr loads additional debug state information for pointer variables, so you can continue clicking through the tree to see what it points to.",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "For args: Use -- double-dash and then add args to pass args to the executable (double-dash is by itself as a separate arg first).  For Debug test, must use -test.run instead of plain -run to specify tests to run",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Format file",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Format file formats the current file using the active language\nbackend, if it supports formatting (e.g., gopls for Go).",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Forward",
+			"Files": [
+				"mail/keys.go",
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Fpath",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Frame",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "From",
+			"Files": [
+				"mail/send.go",
+				"photos/backup.go"
+			]
+		},
+		{
+			"Source": "Func",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "GPS",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "GPS coord",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Get var",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Global opacity applied to both stroke and fill",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Global vars",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Global vars lists global vars matching the given optional filter",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Go to",
+			"Files": [
+				"photos/app.go",
+				"photos/goto.go"
+			]
+		},
+		{
+			"Source": "Go to asks for a date, and goes to the first photo shown taken on\nit, in the order of the photos (see [App.goToDate]).",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Go to date",
+			"Files": [
+				"photos/goto.go"
+			]
+		},
+		{
+			"Source": "Go to definition",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Go to definition jumps to the definition of the symbol at the cursor,\nusing the active language backend",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Go to definition: %s",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "Go to the first photo taken on the date, or the next one after it, in the order of the photos:",
+			"Files": [
+				"photos/goto.go"
+			]
+		},
+		{
+			"Source": "Go to type",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Go to type jumps to the definition of the type of the symbol\nat the cursor, e.g., the type of a variable, using the language server.",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Google ID",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Google Takeout",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Google account",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Google account is the Google account whose Google Photos photos are\nsynced, which is chosen when signing in the first time",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Gradient",
+			"Files": [
+				"canvas/gradients.go"
+			]
+		},
+		{
+			"Source": "Graph",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Graph center x",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Graph center y",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Graph if",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Grid",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Grid spacing in the ViewBox units of the drawing. Saved if metadata is on.",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Group",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Group (none)",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Group groups items together",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Group values",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Height",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Help",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Help opens wiki page for code on github",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "How the ends of the arc are joined: open, a slice (to its center), or a chord",
+			"Files": [
+				"canvas/arctool.go"
+			]
+		},
+		{
+			"Source": "ID",
+			"Files": [
+				"canvas/gradients.go",
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "ID is the name of gradient",
+			"Files": [
+				"canvas/gradients.go"
+			]
+		},
+		{
+			"Source": "IMAP",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "IMAP is the address of the IMAP server, with the port, as\nimap.example.com:993.",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "ISO speed",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Icon",
+			"Files": [
+				"canvas/gradients.go"
+			]
+		},
+		{
+			"Source": "Icon of gradient, auto generated to display each gradient",
+			"Files": [
+				"canvas/gradients.go"
+			]
+		},
+		{
+			"Source": "Ignore",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Ignore and overwrite autosave file",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Ignore case",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Ignore problems",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Img1024x768",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img1024x768 1024x768 Px = XGA",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img1280x720",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img1280x720 1280x720 Px = 720p",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img1920x1080",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img1920x1080 1920x1080 Px = 1080p HD",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img320x240",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img320x240 320x240 Px = old CRT",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img3840x2160",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img3840x2160 3840x2160 Px = 4K",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img640x480",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img640x480 640x480 Px = VGA",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img720x480",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img720x480 720x480 Px = DVD",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img7680x4320",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Img7680x4320 7680x4320 Px = 8K",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Import",
+			"Files": [
+				"photos/camera.go"
+			]
+		},
+		{
+			"Source": "Import %d",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Import CSV as a new list",
+			"Files": [
+				"lists/csv.go"
+			]
+		},
+		{
+			"Source": "Import from %s",
+			"Files": [
+				"photos/camera.go"
+			]
+		},
+		{
+			"Source": "Import from camera",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Import vCards",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Import vCards imports the contacts in the given vCard (.vcf) file, as\nexported by Contacts on the Mac (File > Export > Export vCard) or by\nGoogle Contacts, replacing those that were imported before.",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Import, sync, and back up the photos",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Imported %d contact",
+			"Plural": "Imported %d contacts",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Imported %d photo",
+			"Plural": "Imported %d photos",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "In Project: %[1]v There is <b>%[2]d</b> opened file with <b>unsaved changes</b> -- do you want to save it?",
+			"Plural": "In Project: %[1]v There are <b>%[2]d</b> opened files with <b>unsaved changes</b> -- do you want to save all?",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Inboxes",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Include the attachments of the message being replied to or forwarded",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Increase quote: quote the selected lines, or the line of the cursor, one more level, with >",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Indent",
+			"Files": [
+				"code/appbar.go",
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Indent indents selected lines in active view. With a language server,\nsuch as gopls (or goalls for Goal files), they are formatted by it, as\nit formats the whole file, which indents them; otherwise their indentation\ncomes from the brackets of the lines before them.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Indent: move the selected items into the item before them",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Info",
+			"Files": [
+				"files/dirtable.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Info shows the information about the current photo, with all of the\nmetadata in its file. The description and tags can be edited.",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Info: %s",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Inherit",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Inkscape",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Inlay hints",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Install",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Integer",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Integer is a whole number",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Intersection",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Interval",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Interval is the interval for checking for changes in the\nrepository, in minutes",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Into",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Into continues to the next source line, entering function calls",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Is original",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Join",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Join joins the two selected ends of open subpaths of the active\npath into one node, halfway between them: the ends of one subpath close\nit, and those of two make them one",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Join para lines",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Join para lines merges sequences of lines with hard returns forming paragraphs,\nseparated by blank lines, into a single line per paragraph,\nfor given selected region (full text if no selection)",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Join the two selected end nodes into one, halfway between them: the ends of one subpath close it",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Join the two selected end nodes with a line: the ends of one subpath close it",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Join with line",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Join with line joins the two selected ends of open subpaths of the\nactive path with a line: the ends of one subpath close it, and those of\ntwo make them one",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Jump",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Jump to line",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Keep open",
+			"Files": [
+				"code/filewatch.go"
+			]
+		},
+		{
+			"Source": "Kept the list types that lists have: %s",
+			"Files": [
+				"lists/typeeditor.go"
+			]
+		},
+		{
+			"Source": "Keyboard shortcuts",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Keyboard shortcuts (%d)",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Keys",
+			"Files": [
+				"code/settings.go",
+				"mail/settings.go",
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Keys are the keyboard shortcuts of the actions in the main window,\nby their chords, with Command for Meta on the Mac and Control\nelsewhere",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Keys are the keyboard shortcuts of the actions in the main window,\nby their chords, with Command for Meta on the Mac and Control\nelsewhere. Only their changes from the defaults are saved\n([SettingsData.KeyChanges] and [SettingsData.KeysRemoved]), so that\nnew and changed defaults apply to the others.",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Keys are the keyboard shortcuts of the commands of Cogent Code, by\ntheir chords, which can be key sequences of two chords (as Control+X\no). They are in addition to the standard key functions of the key map\nin the core settings, whose chords they do not use by default (see\n[DefaultKeys]). Only their changes from the defaults are saved\n([SettingsData.KeyChanges] and [SettingsData.KeysRemoved]), so that\nnew and changed defaults apply to the others.",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "LSP",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "LSP uses external language servers (gopls etc), which run as separate processes and provide full IDE-level language features for any file with an available server, except for languages set to use the parser in the Languages settings (Markdown and TeX by default)",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Label",
+			"Files": [
+				"contacts/contact.go",
+				"mail/actions.go"
+			]
+		},
+		{
+			"Source": "Labeled",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Labels",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Labels shows the other labels of the messages, in a column, or after the subject in the compact view",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Lang backend",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Lang:",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Langs",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Language options",
+			"Files": [
+				"code/languages.go"
+			]
+		},
+		{
+			"Source": "Language(s) to restrict search / replace to",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Last",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Last aligns to the last selected item",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Lat",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Launch loc",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Layer",
+			"Files": [
+				"canvas/layers.go"
+			]
+		},
+		{
+			"Source": "Learn",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Library",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Library is the directory of the library of photos, with the photos\nin its All directory. It is ~/Pictures/CogentPhotos by default.\nThe app must be started again for a change to take effect.",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Line",
+			"Files": [
+				"canvas/path.go",
+				"cdebug/state.go",
+				"code/debugpanel.go",
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Line color",
+			"Files": [
+				"marbles/settings.go"
+			]
+		},
+		{
+			"Source": "Line colors",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Line height",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Line inserts a LineTo node into current active path:\nIf no selection: at end, otherwise after first selected node",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Linear",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "List",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "List all references to %s in the References tab",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "List the cookies again, as pages have set them",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "List type",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "List types",
+			"Files": [
+				"lists/lists.go",
+				"lists/typeeditor.go"
+			]
+		},
+		{
+			"Source": "List views",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "List views are the options of the view of the list of messages,\nalso set in its view menu",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Lists",
+			"Files": [
+				"lists/settings.go"
+			]
+		},
+		{
+			"Source": "Live",
+			"Files": [
+				"photos/viewer.go"
+			]
+		},
+		{
+			"Source": "Live ext",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Loc",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Loc:",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Location",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Lock",
+			"Files": [
+				"canvas/layers.go"
+			]
+		},
+		{
+			"Source": "Long",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Lookup",
+			"Files": [
+				"code/appbar.go",
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Lookup is the Ctrl+. action at the cursor: if there is an error with\nquick fixes from the language server there, it shows a menu of them,\nand otherwise it shows the completions for the text up to the cursor,\nheaded by a go to definition item for the symbol at the cursor.",
+			"Files": [
+				"code/appbar.go",
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Lookup symbol",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Made %s",
+			"Files": [
+				"files/archive.go"
+			]
+		},
+		{
+			"Source": "Mail",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Mailbox",
+			"Files": [
+				"mail/menus.go",
+				"mail/searchscope.go"
+			]
+		},
+		{
+			"Source": "Mailbox searches the mailbox being shown: the Trash only in the Trash, and the inboxes of all of the accounts when Inboxes is shown",
+			"Files": [
+				"mail/searchscope.go"
+			]
+		},
+		{
+			"Source": "Main lang",
+			"Files": [
+				"code/appbar.go",
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Make",
+			"Files": [
+				"lists/lists.go",
+				"photos/actions.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Make %s",
+			"Files": [
+				"files/archive.go"
+			]
+		},
+		{
+			"Source": "Make a %s file of %s, beside it",
+			"Files": [
+				"files/archive.go"
+			]
+		},
+		{
+			"Source": "Make a %s file of each of the selected directories, beside them",
+			"Files": [
+				"files/archive.go"
+			]
+		},
+		{
+			"Source": "Make a copy of each of the selected files",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Make a new group of lists, in the current group or after the current list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Make a new list of the items in a CSV file, as saved from a list or a spreadsheet, in the current group or after the current list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Make a new list of the items in a CSV file, as saved from a list or a spreadsheet, in this group or after this list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Make a new list, in the current group or after the current list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Make the segments to the selected nodes curves (of the same shape, for arcs)",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Make the segments to the selected nodes lines",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Make the selected arcs the whole ellipse (and new ones)",
+			"Files": [
+				"canvas/arctool.go"
+			]
+		},
+		{
+			"Source": "Make the selected nodes corners, whose handles move apart",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Make the selected nodes smooth, with handles of the same length, which moving one of them keeps",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Make the selected nodes smooth: their handles are on a line through them, which moving one of them keeps",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Make this my card",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Making a %s file of %s",
+			"Files": [
+				"files/archive.go"
+			]
+		},
+		{
+			"Source": "Map",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Map shows the location of the current photo in Google Maps",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Marble start X",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Marble start Y",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Mark all as read",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Mark as read",
+			"Files": [
+				"mail/keys.go"
+			]
+		},
+		{
+			"Source": "Mark as unread",
+			"Files": [
+				"mail/keys.go"
+			]
+		},
+		{
+			"Source": "Max array values",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Max recurse",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Max string len",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Max struct fields",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Message sender",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Message: %s",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Meta data",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Metadata",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Minute increment",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Mode",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Model",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Move out of the Trash, into the inbox, keeping the other labels",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Move to the Trash",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Move to the trash: %s?",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "My card",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "N tracking frames",
+			"Files": [
+				"marbles/settings.go"
+			]
+		},
+		{
+			"Source": "Name",
+			"Files": [
+				"canvas/layers.go",
+				"clock/timer.go",
+				"code/appbar.go",
+				"contacts/contact.go",
+				"files/dirtable.go",
+				"lists/types.go",
+				"mail/settings.go",
+				"photos/photo.go",
+				"taskmanager/taskmanager.go",
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Name is the full name, as shown",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Name is the name of the cookie",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Name is the name of the field, at the top of its column",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Name is the name of the list type",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Name, as People or 2026",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Near %s",
+			"Files": [
+				"photos/nearby.go"
+			]
+		},
+		{
+			"Source": "New",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "New account",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "New contact",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "New contact adds a new contact, and shows it to be edited",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "New file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "New file creates a new file in the project",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "New folder",
+			"Files": [
+				"files/dirtable.go",
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "New folder: make a new folder in this directory",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "New game",
+			"Files": [
+				"chess/chess.go"
+			]
+		},
+		{
+			"Source": "New group",
+			"Files": [
+				"canvas/tree.go",
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "New group at the top",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "New group makes a new group",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "New list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "New project",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "New project creates a new project at given path, making a new folder in that\npath -- all Code projects are essentially defined by a path to a folder\ncontaining files.  If the folder already exists, then use OpenPath.\nCan also specify main language and version control type.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "New tab",
+			"Files": [
+				"web/browser.go"
+			]
+		},
+		{
+			"Source": "New terminal",
+			"Files": [
+				"code/appbar.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "New terminal makes a new terminal tab, in addition to the default one.\nThe [keymap.New] key does this in a terminal (see [terminal.KeyFunction]).",
+			"Files": [
+				"code/appbar.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Newest first",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Newest first shows the newest photos first, at the top",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Next marble",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Next panel",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Next problem",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Next tab",
+			"Files": [
+				"code/appbar.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Next tab selects the next tab in the tabs panel, after the last one\nthe first, and focuses it, as the [keymap.NextTab] key (Shift+RightArrow)\ndoes when the focus is in the tabs panel (see [core.Tabs]).",
+			"Files": [
+				"code/appbar.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "No BuildCommand set",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "No RunCommand set",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "No VCS Repository found in current active file or Root path: Open a file in a repository and try again",
+			"Files": [
+				"code/views.go"
+			]
+		},
+		{
+			"Source": "No Version Control Repository",
+			"Files": [
+				"code/views.go"
+			]
+		},
+		{
+			"Source": "No buffer for active editor",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "No code actions here",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "No contact selected",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "No file in the active editor",
+			"Files": [
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "No git repository",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "No messages",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "No orient",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "No orient means no orientation was set: the image is upright",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "No task is selected",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Not Executable",
+			"Files": [
+				"code/views.go"
+			]
+		},
+		{
+			"Source": "Not my card",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Not signed in: the access to Gmail was not allowed. Sign in again, and check the box to allow it.",
+			"Files": [
+				"mail/accounts.go",
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Notes",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Notes are notes about the contact",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Nothing to redo",
+			"Files": [
+				"lists/undo.go"
+			]
+		},
+		{
+			"Source": "Nothing to undo",
+			"Files": [
+				"lists/undo.go"
+			]
+		},
+		{
+			"Source": "Notifications are not allowed for reminders: they can be allowed in the settings of the system",
+			"Files": [
+				"lists/reminders.go"
+			]
+		},
+		{
+			"Source": "Number",
+			"Files": [
+				"lists/types.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Number is a number with decimals",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Number of marbles",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "OK to delete file(s)? They are moved to the trash / recycle bin where available, and otherwise permanently deleted. If any selections are directories, all files and subdirectories in them are also deleted.",
+			"Files": [
+				"code/filetree.go"
+			]
+		},
+		{
+			"Source": "Off",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Offline",
+			"Files": [
+				"mail/serveraction.go"
+			]
+		},
+		{
+			"Source": "Offline: the message will be sent once connected",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Oldest first",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Oldest first shows the oldest photos first, at the top",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "On",
+			"Files": [
+				"cdebug/state.go",
+				"lists/reminders.go",
+				"mail/actions.go"
+			]
+		},
+		{
+			"Source": "Online",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Online is a chess game played online through the Lichess API",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Opacity",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Opacity: ",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Open",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go",
+				"code/files.go",
+				"code/findpanel.go",
+				"code/registers.go",
+				"code/values.go",
+				"craft/craft.go",
+				"files/dirtable.go",
+				"mail/values.go",
+				"marbles/app.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Open %s as an app",
+			"Files": [
+				"files/filenode.go"
+			]
+		},
+		{
+			"Source": "Open CSV",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Open CSV...",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Open File...",
+			"Files": [
+				"code/texteditors.go"
+			]
+		},
+		{
+			"Source": "Open a 3D object file for viewing",
+			"Files": [
+				"craft/craft.go"
+			]
+		},
+		{
+			"Source": "Open a new terminal in %s",
+			"Files": [
+				"code/filetree.go",
+				"code/texteditor.go",
+				"files/browser.go",
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Open all",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Open app",
+			"Files": [
+				"files/filenode.go"
+			]
+		},
+		{
+			"Source": "Open autosave",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Open autosave file",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Open console",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open console opens a main tab displaying console output (stdout, stderr)",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open default tabs",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "Open drawing check",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Open drawing check opens a new .svg drawing, first asking whether to save\nthe unsaved changes of the current drawing, if any, and checking for an\nautosave file.",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Open file",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
+			"Source": "Open last saved",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Open opens named registers from a toml-formatted file",
+			"Files": [
+				"code/registers.go"
+			]
+		},
+		{
+			"Source": "Open opens the current photo in the default app for it, as for editing",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Open path",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open path creates a new project by opening given path, which can either be a\nspecific file or a folder containing multiple files of interest -- opens in\ncurrent Code object if it is empty, changing the directory of its terminal\nto the project root, or otherwise opens a new window",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open project",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open project opens .code project file and its settings from given filename,\nin a standard toml-formatted file: in the current Code object if it is\nempty, changing the directory of its terminal to the project root.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open recent",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open searches in all open directories in a filetree",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Open terminal",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open terminal shows the default terminal tab, making it if needed.\nTerminals run the shell (or the command in the terminal settings)\nin the project root directory.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Open the selected directory, or the selected file in its default app",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Open without saving",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Organization",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Organization is the company or organization",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Orient",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Orient undef",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Orient undef is an undefined orientation",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Orig name",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Original",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Out",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Out continues to the return point of the current function",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Outdent: move the selected items out of the item they are in",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Over",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Over continues to the next source line, not entering function calls",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Overwrite",
+			"Files": [
+				"files/dirtable_dnd.go"
+			]
+		},
+		{
+			"Source": "Overwrite existing file(s) in %s: %s?",
+			"Files": [
+				"files/dirtable_dnd.go"
+			]
+		},
+		{
+			"Source": "Overwrite?",
+			"Files": [
+				"files/dirtable_dnd.go"
+			]
+		},
+		{
+			"Source": "PC",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "PID",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Package",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "Package scopes list of symbols to the package of the active file",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "Paint",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Param",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Params",
+			"Files": [
+				"cdebug/vars.go",
+				"code/debugpanel.go",
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Parser",
+			"Files": [
+				"code/languages.go",
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Parser uses the built-in interactive parse system, which runs in-process",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Pass and play",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Pass and play is a chess game played locally between two players",
+			"Files": [
+				"chess/config.go"
+			]
+		},
+		{
+			"Source": "Password",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Paste",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go",
+				"canvas/tree.go",
+				"code/texteditor.go",
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Paste history",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Paste pastes clipboard, using cur layer etc",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Paste rect",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Paste rect pastes the rectangle in active text view",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Path",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go",
+				"code/appbar.go",
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Path is the path of the cookie, if it is not the default",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Path operations on the selected shapes: union, difference, intersection and exclusion; combine and break apart; reverse, simplify and stroke to path",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Pause",
+			"Files": [
+				"clock/timer.go",
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Phones",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Phones are the phone numbers. Use Open in dialog (in the context\nmenu of an item) to change the order of the items.",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Photo",
+			"Files": [
+				"photos/actions.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Photo %s",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Photos",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Physical size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Pick the fill or stroke of an item, and apply it to others: Alt+click as a fill, Shift+click as a stroke",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Pid",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Play live",
+			"Files": [
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Play the video of the Live Photo",
+			"Files": [
+				"photos/viewer.go"
+			]
+		},
+		{
+			"Source": "Please enter a prompt",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Portrait",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Postal address",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Postal code",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Prev panel",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Previous tab",
+			"Files": [
+				"code/appbar.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Previous tab selects the previous tab in the tabs panel, before the first\none the last, and focuses it, as the [keymap.PrevTab] key\n(Shift+LeftArrow) does when the focus is in the tabs panel.",
+			"Files": [
+				"code/appbar.go",
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Problems",
+			"Files": [
+				"code/appbar.go",
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Project debug settings",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Project filename",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Project root",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Project settings",
+			"Files": [
+				"code/appbar.go",
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Project settings allows editing of project settings (settings specific to this project)",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Quick fix / refactor",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "RAM",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "RAM %",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Radial",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Raw Message: %s",
+			"Files": [
+				"mail/rawmessage.go"
+			]
+		},
+		{
+			"Source": "Re case",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Re case replaces currently selected text in current active view with given case",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Receive test message",
+			"Files": [
+				"mail/app.go"
+			]
+		},
+		{
+			"Source": "Receive test message makes the test server deliver a new random message to\nthe INBOX of the current account, as if it were just received.\nIt is only available in testing mode.",
+			"Files": [
+				"mail/app.go"
+			]
+		},
+		{
+			"Source": "Recent drawing paths",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Recent project paths",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Rect copy",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Rect cut",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Rect paste",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Redo",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Redo redoes the previously undone action",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Redo the last undone edit of the current list",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Reduce motion",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Reduce motion tells the scripts of pages that reduced motion is\npreferred, so that pages that animate by them start still (as with a\nplay button). It is also on when it is in the settings of the system\n(on macOS). The animations of CSS are never run.",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Refresh",
+			"Files": [
+				"code/symbolspanel.go",
+				"mail/keys.go",
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Reg copy",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Reg nm",
+			"Files": [
+				"code/appbar.go",
+				"code/events.go"
+			]
+		},
+		{
+			"Source": "Reg paste",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Regexp",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Region",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Register copy",
+			"Files": [
+				"code/appbar.go",
+				"code/events.go"
+			]
+		},
+		{
+			"Source": "Register copy saves current selection in active text view\nto register of given name returns true if saved",
+			"Files": [
+				"code/appbar.go",
+				"code/events.go"
+			]
+		},
+		{
+			"Source": "Register paste",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Register paste prompts user for available registers,\nand pastes selected one into active text view",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Reload this page",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Remind",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Remind is for a date field whose dates have reminders, which are notifications of the operating system, as for due dates (see [ListType.Reminders]), for the items that are not done (that are hidden when the list is filtered: see [Field.Filter]).",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Reminder settings",
+			"Files": [
+				"lists/reminders.go"
+			]
+		},
+		{
+			"Source": "Reminder time",
+			"Files": [
+				"lists/reminders.go"
+			]
+		},
+		{
+			"Source": "Reminders",
+			"Files": [
+				"lists/settings.go",
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Reminders are the times of the reminders of the items of the lists,\nfor the date fields with the Remind flag (see [Field.Flags]), each a\nnumber of days before the date, at a time of day. If there are none,\nthe times in the reminder settings are used.",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Reminders has the settings for reminders, which are notifications\nfor the dates of the items, such as due dates, in the date fields of\nthe list types with the Remind flag",
+			"Files": [
+				"lists/settings.go"
+			]
+		},
+		{
+			"Source": "Remove",
+			"Files": [
+				"mail/auth.go",
+				"mail/strip.go"
+			]
+		},
+		{
+			"Source": "Remove %s from Cogent Mail? Its mail stays on the server; the copy here is deleted.",
+			"Files": [
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Remove account",
+			"Files": [
+				"mail/auth.go",
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Remove attachments",
+			"Files": [
+				"mail/keys.go"
+			]
+		},
+		{
+			"Source": "Remove attachments?",
+			"Files": [
+				"mail/strip.go"
+			]
+		},
+		{
+			"Source": "Remove the cookies of all sites, including those saved",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Rename",
+			"Files": [
+				"code/lspcommands.go",
+				"files/dirtable.go",
+				"lists/lists.go",
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Rename %s",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Rename %s to",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "Rename folder",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Rename group",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Rename symbol...",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Rename symbol... prompts for a new name and renames the symbol at the\ncursor across the workspace, using the language server. The proposed\nedits are shown in the Find tab for review before applying: click a\nresult to jump to it, Replace for one at a time, or All for all\n(open buffers are edited, unopened files are opened; save to write).",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Rename tag",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Rename the selected file",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Replace",
+			"Files": [
+				"code/appbar.go",
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Replace find string with replace string for currently selected find result",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Replace in file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Replace in file does query-replace in active file only",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Replace the selected shapes with the bottom one minus the others",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Replace the selected shapes with their exclusion: the area of one of two of them (an odd number)",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Replace the selected shapes with their intersection: the area of all of them",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Replace the selected shapes with their union: the area of any of them, in the style of the bottom one",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Replace the strokes of the selected shapes with paths of their outlines, filled with their color",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Replace:",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Reply",
+			"Files": [
+				"mail/keys.go"
+			]
+		},
+		{
+			"Source": "Reply all",
+			"Files": [
+				"mail/keys.go",
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Reply to all of the message, adding its sender and recipients",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Repo",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Repo is the GitHub repository for the lists, as owner/name, such as\na new private one, or none for no syncing. The files of the lists are\nin its top directory, with the other files in it.",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Reset",
+			"Files": [
+				"clock/timer.go",
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Reset the keyboard shortcuts to the defaults",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Resize to contents",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Resize to contents resizes the drawing to just fit the current contents,\nincluding moving everything to start at upper-left corner,\npreserving the current grid offset, so grid snapping\nis preserved",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Restore",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Restore moves the selected photos out of the trash",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Resume",
+			"Files": [
+				"clock/timer.go",
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Resume updating the list of tasks",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Reverse",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Reverse the direction of the selected paths, which their markers show",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Revert file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Revert file reverts the active view to saved version",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Revert to standard",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Rotate left",
+			"Files": [
+				"photos/app.go",
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Rotate left rotates the selected photos 90 degrees counterclockwise",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Rotate right",
+			"Files": [
+				"photos/app.go",
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Rotate right rotates the selected photos 90 degrees clockwise",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Rotated0",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated0 means the image is upright as is",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated180",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated180 means the image is turned 180 degrees",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated90 L",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated90 L means the image is turned 90 degrees left: it is shown turned 90 degrees clockwise",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated90 R",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotated90 R means the image is turned 90 degrees right: it is shown turned 90 degrees counterclockwise",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Rotation",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Run",
+			"Files": [
+				"code/appbar.go",
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Run command",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Run command is the command line that the Run button runs, in the\ndirectory of the file of the active editor (or the project root),\nwith its output in a tab. If it is empty, it is the default\nfor the MainLang: core run for Go, and otherwise the RunExec.",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Run exec",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Run exec is the executable that the debugger runs, and the Run button\nruns by default for a project that is not in Go or TeX",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Run powerful AI models locally",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Run project",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Run runs the [ProjectSettings.RunCommand] of the project in the directory\nof the file of the active editor, or else the project root (see\n[Code.commandDir]), with its output in a tab: by default, for a project that is\nnot in Go or TeX, its RunExec executable, which is chosen if it is not\nexecutable.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Run selected module",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "RunExec file: %v is not executable",
+			"Files": [
+				"code/views.go"
+			]
+		},
+		{
+			"Source": "SMTP",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "SMTP is the address of the SMTP server, with the port, as\nsmtp.example.com:587.",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "SVG physical size",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Save",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go",
+				"mail/actions.go",
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Save All",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Save active view as",
+			"Files": [
+				"code/appbar.go",
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Save active view as saves with the specified filename the contents of the\ncurrently active texteditor",
+			"Files": [
+				"code/appbar.go",
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "Save all",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save all saves all of the open filenodes to their current file names\nand saves the project state if it has been saved before (i.e., the .code file exists)",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save and close",
+			"Files": [
+				"canvas/canvas.go",
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Save and open",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Save as",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go",
+				"code/registers.go",
+				"code/values.go",
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Save as CSV",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Save as CSV...",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Save as saves named registers to a toml-formatted file",
+			"Files": [
+				"code/registers.go"
+			]
+		},
+		{
+			"Source": "Save as saves the current layout of the splits as a named layout\nwith the given name, for all of the projects",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save as...",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Save draft",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Save draft?",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Save drawing as",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Save drawing as saves .svg drawing to given filename",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Save lang opts",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Save metadata",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Save metadata writes the dates and orientations of the selected photos,\nor of all of them, into the metadata of their files where they differ,\nso that other apps, such as Google Photos, show the dates set here, as\nfor scans of old photos. Set date and rotating JPEG photos write them\nalready. Only JPEG files can be written: other files, other than HEIC\nphotos from phones, are converted to JPEG if convert, with the original\nfiles kept in Trash/Converted, and otherwise skipped.",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Save page",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Save project",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save project as",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save project as saves project custom settings to given filename, in a standard\ntoml-formatted file\nsaveAllFiles indicates if user should be prompted for saving all files\nreturns true if the user was prompted, false otherwise",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save project saves project file containing custom project settings, in a\nstandard toml-formatted file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save saves .svg drawing to current filename",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Save saves the contents of the currently active texteditor",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Save tabs as default",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "Save the document of the page as its scripts have made it (its DOM) to an HTML file in Downloads",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Save the drawing and download it to your device",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Save the items of the current list to a CSV file, as a table",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Save the items of the list to a CSV file, as a table",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Save the message in Drafts, to finish and send it later",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Save the message in Drafts, to finish it later, or discard it?",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Save to settings",
+			"Files": [
+				"code/registers.go",
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Save to settings saves the Registers to the app settings directory,\nusing RegisterSettingsFilename",
+			"Files": [
+				"code/registers.go"
+			]
+		},
+		{
+			"Source": "Saved the PDF document to %s",
+			"Files": [
+				"web/pdf.go"
+			]
+		},
+		{
+			"Source": "Saved the tabs as the default, for new windows",
+			"Files": [
+				"files/defaulttabs.go"
+			]
+		},
+		{
+			"Source": "Scope",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Scope:",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "Script console",
+			"Files": [
+				"web/page.go",
+				"web/pagescript.go"
+			]
+		},
+		{
+			"Source": "Search",
+			"Files": [
+				"code/lspcommands.go",
+				"contacts/browser.go",
+				"lists/lists.go",
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Search the items, showing those that match, including those that are filtered; Enter adds an item with the text if none match",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Search the messages of the mailbox, the account, or all of the accounts, as chosen below while searching: all of the words, \"phrases\", from: to: cc: subject: body: attachment: for those fields, -word for not, in:mailbox (in:trash, in:anywhere) and account:name for where; Escape clears it",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Search, as kyoto 2017",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Search:",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "Select",
+			"Files": [
+				"canvas/tree.go",
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Select a list, or make a new one.",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Select a photo first",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Select and move node points within paths",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Select box",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Select box aligns to the bounding box of the selection",
+			"Files": [
+				"canvas/align.go"
+			]
+		},
+		{
+			"Source": "Select by dragging a box around items",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Select file",
+			"Files": [
+				"web/pagescript.go"
+			]
+		},
+		{
+			"Source": "Select flip horizontal flips the selection horizontally",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Select flip vertical flips the selection vertically",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Select in tree",
+			"Files": [
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Select lower bottom lowers the selection to the bottom of the layer",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Select lower lowers the selection by one level in the layer",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Select one or more photos first",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Select raise raises the selection by one level in the layer",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Select raise top raises the selection to the top of the layer",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Select rotate left rotates the selection 90 degrees counter-clockwise",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Select rotate right rotates the selection 90 degrees clockwise",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Select selects node in SVG, if it is not in a hidden or locked layer",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Select several items by tapping (clicking) them, to move them together; Shift and Command (Control) clicks also do this",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Select, move, and resize objects",
+			"Files": [
+				"canvas/tools.go"
+			]
+		},
+		{
+			"Source": "Send",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Send message",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Send now",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Send now sends the messages in the outbox being read that the server\nrefused, as after fixing the problem, and any others waiting",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "Send the message now; if it cannot be sent, as when offline, it waits in the Outbox and is sent later",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Sender",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Set Run Exec",
+			"Files": [
+				"code/filetree.go"
+			]
+		},
+		{
+			"Source": "Set Run Exec sets executable as the RunExec executable that will be run with Run / Debug buttons",
+			"Files": [
+				"code/filetree.go"
+			]
+		},
+		{
+			"Source": "Set as current",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Set as current sets this layer as the current layer name",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Set breakpoint",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Set by",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Set by is, for a date field, the name of a check field, such as\nDone, whose checking sets this date to today, if it is not set",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Set date",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Set date sets the date the selected photos were taken, as for scans of\nold photos, which renames them by it. Each photo after the first is\ntaken the given number of days and minutes after the one before it.",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Set size",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Set size prompts for the physical size of the drawing and sets it",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Set split",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Settings",
+			"Files": [
+				"canvas/canvas.go",
+				"files/browser.go",
+				"lists/lists.go",
+				"mail/app.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Settings are saved in the project .code file, along with other current state (open directories, splitter settings, etc). Do Save All or Save Project to save.",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "Settings data",
+			"Files": [
+				"canvas/settings.go",
+				"code/settings.go",
+				"contacts/settings.go",
+				"files/settings.go",
+				"lists/settings.go",
+				"mail/settings.go",
+				"photos/settings.go",
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Settings for the messages list",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Settings: reminders, syncing with GitHub, and the appearance of the app",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Show and edit the cookies of this site (of all sites if there is no page)",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Show grid",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Show hidden",
+			"Files": [
+				"files/settings.go"
+			]
+		},
+		{
+			"Source": "Show hints",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Show only the unread messages",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Show problems",
+			"Files": [
+				"code/appbar.go",
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "Show problems shows the problems (errors and warnings) reported by the\nlanguage servers for the files in the given scope in the Problems tab,\nwhere they can be clicked to go to them. The tab is updated as the\nproblems change, while it is open.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Show the files of %s in a directory tab",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Show the list",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Show the messages of %s",
+			"Files": [
+				"mail/read.go"
+			]
+		},
+		{
+			"Source": "Show the raw content of the message, with all of its headers, as it was received",
+			"Files": [
+				"mail/rawmessage.go"
+			]
+		},
+		{
+			"Source": "Show what the scripts of pages do: their requests, messages, and the properties that they get that the browser does not have (for the pages opened or reloaded after this is set)",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Showing only the unread messages: click to show all of them",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Showing the downloaded mail, and syncing once connected: %s",
+			"Files": [
+				"mail/status.go"
+			]
+		},
+		{
+			"Source": "Shrink selection",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Sign in",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Sign in again",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Sign in to the Gmail account to add in your browser.",
+			"Files": [
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Sign in to your Microsoft 365 or Outlook.com account in your browser, as with the single sign-on of your organization, which must allow IMAP, and may need to approve Cogent Mail.",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Sign out",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Signature",
+			"Files": [
+				"mail/send.go",
+				"mail/settings.go",
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "Signature help",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "Signatures",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Signatures are the signatures that can be added to the end of the\nmessages, in markdown",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Signed in",
+			"Files": [
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Signed in to %s",
+			"Files": [
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Signed out of %s: click it to sign in again",
+			"Files": [
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Signing in...",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Simplify",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Simplify the selected paths: as few segments as fit them closely, curves between their corners",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Single",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Single steps a single CPU instruction",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Site",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Site (all sites if empty)",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Site is the domain of the cookie (or the host that set it)",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Size",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/physize.go",
+				"canvas/text.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Size • grid",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Size • portrait",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Size • size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Size • standard size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Size • units",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Skip",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Slant",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Smooth",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Smooth makes the selected nodes smooth: their handles are put on a\nline through them, and kept there when they are moved",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Snap align",
+			"Files": [
+				"canvas/select.go",
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Snap grid",
+			"Files": [
+				"canvas/select.go",
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Snap movement and sizing of nodes, using overall snap settings",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Snap nodes",
+			"Files": [
+				"canvas/path.go",
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Snap to align with other elements in the scene, as indicated",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Snap to the grid (edit grid in settings)",
+			"Files": [
+				"canvas/select.go"
+			]
+		},
+		{
+			"Source": "Snap zone",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "Solid",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Sort",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Sort is the order of the photos, by the date they were taken",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Spaces to tabs",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Spaces to tabs converts spaces to tabs\nfor given selected region (full text if no selection)",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Spell",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Spell checks spelling in active text view",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Split",
+			"Files": [
+				"code/appbar.go",
+				"code/splits.go",
+				"files/splits.go"
+			]
+		},
+		{
+			"Source": "Splits",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Splits set view",
+			"Files": [
+				"code/splits.go",
+				"files/splits.go"
+			]
+		},
+		{
+			"Source": "Splits set view sets the splits to the named layout with the given name",
+			"Files": [
+				"code/splits.go"
+			]
+		},
+		{
+			"Source": "Standard size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Star",
+			"Files": [
+				"mail/keys.go"
+			]
+		},
+		{
+			"Source": "Stars",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Stars shows the stars of the starred messages, in a column, or before the sender in the compact view",
+			"Files": [
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Start",
+			"Files": [
+				"clock/clock.go",
+				"clock/timer.go"
+			]
+		},
+		{
+			"Source": "Start loc",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Start server",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Start with default tabs",
+			"Files": [
+				"files/settings.go"
+			]
+		},
+		{
+			"Source": "Starting velocity x",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Starting velocity y",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Step",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Step: ",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Stop",
+			"Files": [
+				"code/debugpanel.go",
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Stop loading this page",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Stop selected module",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Stop server",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Stop stops a running process",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "Stop syncing contacts",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Stop the currently selected task",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Stop updating the list of tasks",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Stops",
+			"Files": [
+				"canvas/gradients.go"
+			]
+		},
+		{
+			"Source": "Stops are the gradient stops",
+			"Files": [
+				"canvas/gradients.go"
+			]
+		},
+		{
+			"Source": "Stopwatches",
+			"Files": [
+				"clock/clock.go"
+			]
+		},
+		{
+			"Source": "Street",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Stretch",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "String to find -- hit enter or tab to update search -- click for history",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "String to replace find string -- click for history -- use ${n} for regexp submatch where n = 1 for first submatch, etc",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "Stroke",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Stroke to path",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Subject",
+			"Files": [
+				"mail/send.go"
+			]
+		},
+		{
+			"Source": "Symbols",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Symbols displays the Symbols of a file or package",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Symbols not ready from language server -- try again in a few moments",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "Symbols not yet parsed -- try again in a few moments",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "Symmetric",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Symmetric makes the selected nodes smooth, with handles of the same\nlength, kept so when they are moved",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Sync",
+			"Files": [
+				"canvas/canvas.go",
+				"lists/settings.go"
+			]
+		},
+		{
+			"Source": "Sync contacts",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Sync from Google Photos",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Sync has the settings for syncing the lists with a GitHub\nrepository, which makes them the same on all of the devices,\nwith the history of all of the changes in the repository",
+			"Files": [
+				"lists/settings.go"
+			]
+		},
+		{
+			"Source": "Sync now",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Sync settings",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Sync synchronizes the layer list with the current SVG structure: use the tree editor\nto rearrange layers, and then hit this button to update the layer list here.\nThe current layer can not be hidden or locked: that is undone, with a\nmessage saying so.",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Sync the contacts with Google Contacts, which asks for the access to them",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Table label",
+			"Files": [
+				"mail/actions.go"
+			]
+		},
+		{
+			"Source": "Tabs to spaces",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Tabs to spaces converts tabs to spaces\nfor given selected region (full text if no selection)",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Tag",
+			"Files": [
+				"mail/keys.go",
+				"photos/actions.go",
+				"photos/app.go",
+				"photos/keys.go"
+			]
+		},
+		{
+			"Source": "Tag %d photo with a tag, or a new one, in a group, or none:",
+			"Plural": "Tag %d photos with a tag, or a new one, in a group, or none:",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "Tag adds a tag to the selected photos, chosen from the tags, or a new\none, in a group, as 2026 or People, or none. A new tag that starts with\na year, as 2026 Trip, is in the group of that year when it is in none.",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Tag them with the titles of their albums in Google Photos",
+			"Files": [
+				"photos/takeout.go"
+			]
+		},
+		{
+			"Source": "Tagged %d photo %s",
+			"Plural": "Tagged %d photos %s",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Tags",
+			"Files": [
+				"lists/types.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Tags are more struct field tags for how the values are shown and\nedited, such as min:\"0\" max:\"10\" step:\"0.5\" for a number,\nformat:\"%.2f\" for its format, and edit:\"-\" for no editing.",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Task",
+			"Files": [
+				"cdebug/state.go",
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Task info",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Terminal",
+			"Files": [
+				"code/settings.go",
+				"files/browser.go",
+				"files/settings.go"
+			]
+		},
+		{
+			"Source": "Terminal cd to file",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Terminal cd to file changes the directory of the shell in the current\nterminal to the directory of the file in the active editor",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Terminal cd to project",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Terminal cd to project changes the directory of the shell in the current\nterminal to the project root directory",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Terminal has the settings for terminals",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "Terminal here",
+			"Files": [
+				"code/filetree.go",
+				"code/texteditor.go",
+				"files/browser.go",
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "Terminal settings",
+			"Files": [
+				"code/terminal.go"
+			]
+		},
+		{
+			"Source": "Test name",
+			"Files": [
+				"cdebug/vars.go",
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Text",
+			"Files": [
+				"canvas/canvas.go",
+				"canvas/text.go",
+				"lists/types.go",
+				"mail/settings.go"
+			]
+		},
+		{
+			"Source": "Text is text",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "Text style",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "The default tabs, the commands of the toolbar, and the settings",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "The draft is not downloaded yet",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "The favorite paths are shared by all Cogent Core apps: they are in the Core system settings.",
+			"Files": [
+				"files/favorites.go"
+			]
+		},
+		{
+			"Source": "The file: %v is relatively large at: %v; really open for editing?",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "The group of the tag, as 2026 or People/Family, or none, for the top",
+			"Files": [
+				"photos/actions.go"
+			]
+		},
+		{
+			"Source": "The layout of the panels (%s)",
+			"Files": [
+				"files/browser.go"
+			]
+		},
+		{
+			"Source": "The message is being sent",
+			"Files": [
+				"mail/drafts.go"
+			]
+		},
+		{
+			"Source": "The name of the list type",
+			"Files": [
+				"lists/typeeditor.go"
+			]
+		},
+		{
+			"Source": "The order of the photos, by the date they were taken",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "The photo has no location",
+			"Files": [
+				"photos/actions.go",
+				"photos/nearby.go"
+			]
+		},
+		{
+			"Source": "The radius of the photos nearby",
+			"Files": [
+				"photos/nearby.go"
+			]
+		},
+		{
+			"Source": "The regular expression was invalid",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "The shortcuts of the actions in the main window: click a chord to change it by pressing the new one (with Command for Control on other platforms than the Mac), and choose its action. The context menu of a row adds or deletes shortcuts.",
+			"Files": [
+				"mail/values.go"
+			]
+		},
+		{
+			"Source": "The size of the photos",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "The type of the list, which has the fields of its items",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "The types of the lists, with the fields of their items.",
+			"Files": [
+				"lists/typeeditor.go"
+			]
+		},
+		{
+			"Source": "There are Unsaved Files",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "There are unsaved changes in %s",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "There is %d open file in %s with unsaved changes",
+			"Plural": "There are %d open files in %s with unsaved changes",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "This attachment was removed from the message",
+			"Files": [
+				"mail/read.go"
+			]
+		},
+		{
+			"Source": "This edited file was deleted or renamed on disk: %s. Do you want to close it, or keep it open? Saving writes the file to disk again.",
+			"Plural": "These edited files were deleted or renamed on disk: %s. Do you want to close them, or keep them open? Saving writes the file to disk again.",
+			"Files": [
+				"code/filewatch.go"
+			]
+		},
+		{
+			"Source": "This string will replace the unknown word in text",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Thread",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Thread ID",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Threads",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "Thumb size",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Thumb size is the size of the thumbnails in the grid, in dp",
+			"Files": [
+				"photos/settings.go"
+			]
+		},
+		{
+			"Source": "Time",
+			"Files": [
+				"lists/reminders.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Timers",
+			"Files": [
+				"clock/timer.go"
+			]
+		},
+		{
+			"Source": "Times",
+			"Files": [
+				"lists/reminders.go"
+			]
+		},
+		{
+			"Source": "Title",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Title is the job title",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "To",
+			"Files": [
+				"mail/send.go",
+				"photos/backup.go"
+			]
+		},
+		{
+			"Source": "To Path",
+			"Files": [
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "To curve",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "To curve replaces selected non-cubic nodes with cubic ones\ninto current active path",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "To line",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "To line makes the segments to the selected nodes lines",
+			"Files": [
+				"canvas/path.go"
+			]
+		},
+		{
+			"Source": "Toggle lock",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Toggle lock toggles whether layer is locked or not;\nthe current layer can not be locked",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Toggle vis",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Toggle vis toggles visibility of the layer;\nthe current layer can not be hidden",
+			"Files": [
+				"canvas/tree.go"
+			]
+		},
+		{
+			"Source": "Token",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Token is a GitHub token that can read and write the repository: a\nfine-grained personal access token, for only this repository, with\nthe Contents permission for Read and write, made at\ngithub.com/settings/personal-access-tokens.",
+			"Files": [
+				"lists/sync.go"
+			]
+		},
+		{
+			"Source": "Trace",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Track",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Track by default",
+			"Files": [
+				"marbles/settings.go"
+			]
+		},
+		{
+			"Source": "Tracking settings",
+			"Files": [
+				"marbles/graph.go",
+				"marbles/settings.go"
+			]
+		},
+		{
+			"Source": "Trash",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Trash moves the selected photos to the trash, where they are deleted\nfor good after 30 days",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Trashed",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Type",
+			"Files": [
+				"lists/types.go",
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Type is the kind of the account, which determines how it signs in",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Type is the type of its values",
+			"Files": [
+				"lists/types.go"
+			]
+		},
+		{
+			"Source": "US legal",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "US legal = 8.5 x 14 in = 612 x 1008 pt",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "US letter",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "US letter = 8.5 x 11 in = 612 x 792 pt",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Undelete",
+			"Files": [
+				"mail/menus.go"
+			]
+		},
+		{
+			"Source": "Undo",
+			"Files": [
+				"canvas/canvas.go",
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Undo the last edit of the current list, including a change of its type",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Undo undoes the last action",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Ungroup",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Ungroup ungroups items from each other",
+			"Files": [
+				"canvas/select.go",
+				"canvas/svg.go"
+			]
+		},
+		{
+			"Source": "Union",
+			"Files": [
+				"canvas/pathops.go"
+			]
+		},
+		{
+			"Source": "Units",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "Unknown word",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "Unsaved changes",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Unsaved files",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Unselect",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Untag",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Untag removes the tag shown from the selected photos",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Up: show the files of the parent directory",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "Update files",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Update files updates the list of files saved in project. The main language\nand version control system, if not set, are guessed from them, as they are\nnot read when a project is first opened (see [Code.GuessMainLang]).",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Update module list",
+			"Files": [
+				"ai/ai.go"
+			]
+		},
+		{
+			"Source": "Update rate",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Use an app-specific password, made at account.apple.com under Sign-In and Security, not the password of your Apple Account.",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "User",
+			"Files": [
+				"taskmanager/taskmanager.go"
+			]
+		},
+		{
+			"Source": "User agent",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "User agent is the User-Agent header that is sent with the requests\nof pages, and that their scripts get as navigator.userAgent: the\nrequests made after it is changed send it, and the scripts of the\npages opened after then get it. Clear it for the default one.",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Username",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "Username is the username for signing in to the servers, if it is\nnot the email address",
+			"Files": [
+				"mail/accounts.go"
+			]
+		},
+		{
+			"Source": "VCS Blame: %s",
+			"Files": [
+				"files/dirtable_vcs.go"
+			]
+		},
+		{
+			"Source": "VCS Log: %s",
+			"Files": [
+				"files/dirtable_vcs.go"
+			]
+		},
+		{
+			"Source": "VCS log",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "VCS log shows the VCS log of commits in this project,\nin an interactive browser from which any revisions can be\ncompared and diffs browsed",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "VCS update all",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "VCS update all does an Update (e.g., Pull) on all VCS repositories within\nthe open tree nodes in FileTree.",
+			"Files": [
+				"code/appbar.go"
+			]
+		},
+		{
+			"Source": "Value",
+			"Files": [
+				"contacts/contact.go",
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Value is the value of the cookie",
+			"Files": [
+				"web/cookieeditor.go"
+			]
+		},
+		{
+			"Source": "Var list",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Var params",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "Vars",
+			"Files": [
+				"cdebug/state.go"
+			]
+		},
+		{
+			"Source": "Verbose",
+			"Files": [
+				"web/console.go"
+			]
+		},
+		{
+			"Source": "Verbose console",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Verbose console makes the console show what the scripts of pages do,\nfor finding why a page does not work (as a captcha that only says\nthat something went wrong): the requests that they make and the\nscripts that they load, with their statuses and sizes, the messages\nthat they post to other windows (and those that are not delivered),\nand the properties that they get that the browser does not have,\nonce each. It applies to pages opened (or reloaded) after it is set.",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Version control",
+			"Files": [
+				"code/appbar.go",
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "View",
+			"Files": [
+				"files/dirtable.go",
+				"files/favorites.go",
+				"files/filenode.go"
+			]
+		},
+		{
+			"Source": "View Message: %s",
+			"Files": [
+				"mail/msgwindow.go"
+			]
+		},
+		{
+			"Source": "View board",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "View file",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "View file views file in an existing TextEditor if it is already viewing that\nfile, otherwise opens ViewLines in active buffer",
+			"Files": [
+				"code/files.go"
+			]
+		},
+		{
+			"Source": "View in new tab",
+			"Files": [
+				"photos/actions.go",
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "View information about the selected file",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "View raw",
+			"Files": [
+				"mail/rawmessage.go"
+			]
+		},
+		{
+			"Source": "View standard",
+			"Files": [
+				"code/values.go"
+			]
+		},
+		{
+			"Source": "View the files of this app",
+			"Files": [
+				"files/dirtable.go"
+			]
+		},
+		{
+			"Source": "View the files of this directory in a directory tab, as double-clicking does",
+			"Files": [
+				"files/filenode.go"
+			]
+		},
+		{
+			"Source": "Vis",
+			"Files": [
+				"canvas/layers.go"
+			]
+		},
+		{
+			"Source": "Waiting for you to sign in in the browser...",
+			"Files": [
+				"mail/accounts.go",
+				"mail/auth.go"
+			]
+		},
+		{
+			"Source": "Web",
+			"Files": [
+				"web/settings.go"
+			]
+		},
+		{
+			"Source": "Weight",
+			"Files": [
+				"canvas/text.go"
+			]
+		},
+		{
+			"Source": "Welcome to Cogent Code!",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "Welcome to Cogent Marbles!",
+			"Files": [
+				"marbles/app.go"
+			]
+		},
+		{
+			"Source": "Where to search: the mailbox shown, all of the mailboxes of the account (but its Trash, Spam, Drafts, and Outbox), or those of all of the accounts; in: and account: in the search override it",
+			"Files": [
+				"mail/list.go"
+			]
+		},
+		{
+			"Source": "Whether to hide the items with the filter values of the fields of the type of the list, such as those that are done",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Whether to show the values of the other fields for the items that have items in them, such as categories",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "Whole",
+			"Files": [
+				"canvas/arctool.go"
+			]
+		},
+		{
+			"Source": "Whole makes the selected arcs whole ellipses, and new ones too",
+			"Files": [
+				"canvas/arctool.go"
+			]
+		},
+		{
+			"Source": "Width",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Width:  ",
+			"Files": [
+				"canvas/paint.go"
+			]
+		},
+		{
+			"Source": "Workspace symbols",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "X force (Wind)",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "Y force (Gravity)",
+			"Files": [
+				"marbles/graph.go"
+			]
+		},
+		{
+			"Source": "You can delete paths you no longer use",
+			"Files": [
+				"canvas/canvas.go",
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "You need to set the BuildCommand in the Project Settings",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "You need to set the RunCommand in the Project Settings",
+			"Files": [
+				"code/commandbufs.go"
+			]
+		},
+		{
+			"Source": "Your name in the mail you send, from any of the addresses of the contact, which are all yours",
+			"Files": [
+				"contacts/browser.go"
+			]
+		},
+		{
+			"Source": "Zoom all",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Zoom in",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Zoom of the page: click for actual size (100%)",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Zoom out",
+			"Files": [
+				"web/page.go"
+			]
+		},
+		{
+			"Source": "Zoom page",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Zoom to see all elements",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "Zoom to see the entire page size for drawing",
+			"Files": [
+				"canvas/canvas.go"
+			]
+		},
+		{
+			"Source": "add the word to the user dictionary",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "backend that provides language services (diagnostics, completion, hover, navigation, symbols) for this project -- LSP uses external language servers such as gopls, except for languages set to use the parser in the Languages settings (Markdown and TeX by default)",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "build overall project",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "change all instances of the unknown word in this document",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "change the unknown word to the selected suggestion",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "close active texteditor buffer",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "comment out region",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "continue execution from current point",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "copy color of object using marker (create separate marker object per element)",
+			"Files": [
+				"canvas/markers.go"
+			]
+		},
+		{
+			"Source": "copy rectangle",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "copy selection to named register",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "current project filename for saving / loading specific Code\nconfiguration information in a .code file (optional)",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "custom debugger parameters for this project",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "cut rectangle",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "debugger will stop here",
+			"Files": [
+				"code/texteditor.go"
+			]
+		},
+		{
+			"Source": "default units to use, e.g., in line widths etc",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "drawing size, in Units",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "edit the debugger parameters (e.g., for passing args: use -- (double dash) to separate args passed to program vs. those passed to the debugger itself)",
+			"Files": [
+				"code/debugpanel.go"
+			]
+		},
+		{
+			"Source": "editor settings",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "enables saving of metadata about the image (in inkscape-compatible format)",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "execute a command on active texteditor buffer",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "expand the selection to the next larger syntactic element",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "file picker settings",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "for standard size, use first number as width, second as height",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "go to next result",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "go to previous result",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "go to the next location",
+			"Files": [
+				"code/lsppanels.go"
+			]
+		},
+		{
+			"Source": "go to the previous location",
+			"Files": [
+				"code/lsppanels.go"
+			]
+		},
+		{
+			"Source": "grid spacing, in units of ViewBox size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "if set, info and hint problems from language servers (e.g., gopls modernize suggestions) are shown in the editor and the Problems tab, in addition to errors and warnings",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "if set, language servers that support inlay hints (e.g. gopls) are configured to return them, and they are shown inline in the editor, such as parameter names and variable types; running servers pick the change up immediately through dynamic reconfiguration",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "if set, the current customized set of language options (see Edit Lang Opts) is saved / loaded along with other settings -- if not set, then you always are using the default compiled-in standard set (which will be updated)",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "if true, then all directories are placed at the top of the tree -- otherwise everything is alpha sorted",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "indent region",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "jump to line (as [keymap.Jump])",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "marker has its own separate custom color",
+			"Files": [
+				"canvas/markers.go"
+			]
+		},
+		{
+			"Source": "move to next panel to the right",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "move to next problem (if problems tab open)",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "move to prev panel to the left",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "name of test to run for DebugTest function.\nif non-empty, only tests matching this name will be run.",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "narrow symbols list by entering a search string -- case is ignored if string is all lowercase -- otherwise case is matched",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "narrow symbols list to symbols containing text you enter here",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "new name",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "open a new file in active texteditor",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "open active file in other view",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "optional extra args to pass to the debugger.\nUse -- double-dash and then add args to pass args to the executable\n(double-dash is by itself as a separate arg first).\nTest args are passed automatically if TestName is set.",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "parameters for level of detail on overall list of variables",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "parameters for level of detail retrieving a specific variable",
+			"Files": [
+				"cdebug/vars.go"
+			]
+		},
+		{
+			"Source": "paste rectangle",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "paste selection from named register",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "problem messages to ignore: the problems (diagnostics) from language servers whose message contains a key whose value is true are not shown, in the Problems tab or in the editor; commonly ignored Go warnings are listed, disabled, so that they are easy to enable",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "refresh symbols for current file and scope",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "replace all find strings with replace string",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "report problems with open files",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "root directory for the project. all projects must be organized within\na top-level root directory, with all the files therein constituting\nthe scope of the project. By default it is the path for ProjectFilename",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "run overall project",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "save active texteditor buffer to its file",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "save as active texteditor buffer to its file",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "scope symbols to:",
+			"Files": [
+				"code/symbolspanel.go"
+			]
+		},
+		{
+			"Source": "select a standard size -- this will set units and size",
+			"Files": [
+				"canvas/physize.go"
+			]
+		},
+		{
+			"Source": "select an open buffer to edit in active texteditor",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "set named splitter config",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "show signature help for the callable at the cursor",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "shrink the selection to the next smaller syntactic element",
+			"Files": [
+				"code/keymap.go"
+			]
+		},
+		{
+			"Source": "snap individual path nodes using snap settings, while drawing and editing nodes",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "snap to align with other elements",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "snap to grid intervals",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "spell check the current file",
+			"Files": [
+				"code/spellpanel.go"
+			]
+		},
+		{
+			"Source": "sub",
+			"Files": [
+				"lists/lists.go"
+			]
+		},
+		{
+			"Source": "symbol name to search",
+			"Files": [
+				"code/lspcommands.go"
+			]
+		},
+		{
+			"Source": "texteditor: %s",
+			"Files": [
+				"code/code.go"
+			]
+		},
+		{
+			"Source": "the language associated with the most frequently encountered file\nextension in the file tree -- can be manually set here as well",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "the type of version control system used in this project (git, svn, etc).\nfilters commands available",
+			"Files": [
+				"code/settings.go"
+			]
+		},
+		{
+			"Source": "turns on the grid display",
+			"Files": [
+				"canvas/settings.go"
+			]
+		},
+		{
+			"Source": "use regular expression for search and replace -- see https://github.com/google/re2/wiki/Syntax",
+			"Files": [
+				"code/findpanel.go"
+			]
+		},
+		{
+			"Source": "use the default color of marker (typically black)",
+			"Files": [
+				"canvas/markers.go"
+			]
+		},
+		{
+			"Source": "zone of attraction around a potential snapping point (grid, align) where\nsnapping happens. Small values here allow a reasonable balance of snapping\nand non-snapping, while larger values produce more visible and strong snapping\nconstraints.",
+			"Files": [
+				"canvas/settings.go"
+			]
+		}
+	]
+}

@@ -24,6 +24,7 @@ import (
 
 	"cogentcore.org/core/base/fileinfo"
 	"cogentcore.org/core/base/fileinfo/mimedata"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -253,7 +254,7 @@ func (a *App) compose(title string) *core.Body {
 	}
 	// All of the compose windows have the same size, which is remembered
 	// by the part of the title before the colon.
-	b := core.NewBody("Message: " + title)
+	b := core.NewBody(translate.Sprintf("Message: %s", title))
 	b.Styler(func(s *styles.Style) {
 		s.Min.Set(units.Ch(80), units.Ch(80))
 	})

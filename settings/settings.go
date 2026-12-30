@@ -7,6 +7,7 @@
 package main
 
 import (
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
 	"cogentcore.org/core/core"
 )
 

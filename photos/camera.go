@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"cogentcore.org/cogent/photos/imagecapture"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/styles"
@@ -507,7 +508,7 @@ func (a *App) ImportFromCamera() { //types:add
 
 // importDialog shows what is new on a device, for importing it, with a tag.
 func (a *App) importDialog(di *deviceImport) {
-	d := core.NewBody("Import from " + di.name)
+	d := core.NewBody(translate.Sprintf("Import from %s", di.name))
 	var msg string
 	if di.photos+di.videos == 0 {
 		msg = "No new photos or videos."

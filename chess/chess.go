@@ -8,6 +8,7 @@ package chess
 //go:generate core generate
 
 import (
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"github.com/corentings/chess/v2"
