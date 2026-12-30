@@ -17,6 +17,7 @@ import (
 	"cogentcore.org/core/base/fsx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/filetree"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/states"
@@ -26,8 +27,8 @@ import (
 // handleDND sets up drag-and-drop for the table of files, as in
 // [core.FilePicker]: files can be dragged out of it, to other widgets,
 // windows and apps, and dropped files are copied (or moved) into the
-// directory, or into the folder of the row they are dropped on, which
-// is highlighted while they are dragged over it.
+// directory, or into the folder or onto the file of the row they are
+// dropped on, which is highlighted while they are dragged over it.
 func (dt *DirTable) handleDND(w *core.Table) {
 	w.On(events.DragStart, func(e events.Event) {
 		dt.dragStart(e)
@@ -47,9 +48,9 @@ func (dt *DirTable) handleDND(w *core.Table) {
 		dt.drop(e)
 	})
 
-	// the cells of the rows of folders are the targets of drops into them
+	// the cells of the rows are the targets of drops into or onto their files
 	w.TableStyler = func(cw core.Widget, s *styles.Style, row, col int) {
-		s.SetAbilities(dt.dirAt(row) != "", abilities.Droppable)
+		s.SetAbilities(row >= 0 && row < len(dt.files), abilities.Droppable)
 	}
 	tree.AddChildInit(w, "grid", func(g *core.ListGrid) {
 		g.SetOnChildAdded(func(n tree.Node) {
@@ -59,7 +60,7 @@ func (dt *DirTable) handleDND(w *core.Table) {
 			}
 			cw.AsWidget().On(events.DragEnter, func(e events.Event) {
 				e.SetHandled()
-				if idx, _ := dt.rowAt(e.Pos()); dt.dirAt(idx) != "" {
+				if idx, _ := dt.rowAt(e.Pos()); idx >= 0 {
 					w.SetDropIndex(idx)
 				}
 			})
@@ -129,19 +130,43 @@ func (dt *DirTable) dragStart(e events.Event) {
 // drop copies the files dropped on the table into the directory, or into
 // the folder of the row they are dropped on, or moves them for
 // [events.DropMove], first asking whether to overwrite any existing files
-// of the same names. A folder is not put into itself.
+// of the same names. A folder is not put into itself. For a single file
+// dropped on the row of a file, [filetree.OverwriteFileDialog] asks what to do.
 func (dt *DirTable) drop(e events.Event) {
 	de := e.(*events.DragDrop)
 	e.SetHandled()
 	dt.table.SetState(false, states.DragHovered)
 	dt.table.SetDropIndex(-1)
-	dir := dt.Dir
+	dir, target := dt.Dir, ""
 	if idx, _ := dt.rowAt(de.Pos()); dt.dirAt(idx) != "" {
 		dir = dt.dirAt(idx)
+	} else if idx >= 0 {
+		target = dt.files[idx].Path
 	}
 	paths := slices.DeleteFunc(core.DroppedFiles(de), func(p string) bool {
 		return dir == p || strings.HasPrefix(dir, p+string(filepath.Separator))
 	})
+	transfer := fsx.CopyPath
+	if de.DropMod == events.DropMove {
+		transfer = movePath
+	}
+	onFile := target != "" && len(paths) == 1
+	if onFile {
+		folder, _ := fsx.DirExists(paths[0])
+		onFile = !folder
+	}
+	if onFile {
+		src := paths[0]
+		if src == target { // dropped onto itself
+			return
+		}
+		filetree.OverwriteFileDialog(dt, target, src, func(dst string) {
+			err := transfer(dst, src)
+			dt.Update()
+			core.ErrorSnackbar(dt, err, "Error copying file")
+		})
+		return
+	}
 	var existing []string
 	for _, p := range paths {
 		tp := filepath.Join(dir, filepath.Base(p))
@@ -149,7 +174,6 @@ func (dt *DirTable) drop(e events.Event) {
 			existing = append(existing, filepath.Base(p))
 		}
 	}
-	move := de.DropMod == events.DropMove
 	drop := func() {
 		var errs []error
 		for _, p := range paths {
@@ -157,13 +181,7 @@ func (dt *DirTable) drop(e events.Event) {
 			if tp == p {
 				continue
 			}
-			var err error
-			if move {
-				err = movePath(tp, p)
-			} else {
-				err = fsx.CopyPath(tp, p)
-			}
-			errs = append(errs, err)
+			errs = append(errs, transfer(tp, p))
 		}
 		dt.Update()
 		core.ErrorSnackbar(dt, errors.Join(errs...), "Error copying file")

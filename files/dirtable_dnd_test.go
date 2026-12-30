@@ -15,6 +15,7 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/styles/units"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -149,6 +150,92 @@ func TestDirTableDropIntoFolder(t *testing.T) {
 		drop(events.DropMove, filepath.Join(dir, "d"))
 		assert.DirExists(t, filepath.Join(dir, "d"), "not into itself")
 		assert.NoDirExists(t, filepath.Join(dir, "d", "d"))
+	}))
+}
+
+// TestDirTableDropOntoFile tests dropping a file on the row of a file of a
+// directory table, which asks whether to overwrite it, as the file tree does.
+func TestDirTableDropOntoFile(t *testing.T) {
+	testSettings(t)
+	dir := cleanDir(t.TempDir())
+	other := cleanDir(t.TempDir())
+	writeTestFile(t, filepath.Join(dir, "a.txt"), "a\n")
+	for _, name := range []string{"a.txt", "b.txt", "c.txt", "m.txt", "n.txt"} {
+		writeTestFile(t, filepath.Join(other, name), "other "+name+"\n")
+	}
+
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.Set(units.Dp(800), units.Dp(600)) })
+	dt := NewDirTable(b).SetDir(dir)
+	core.RenderImage(b, core.Locked(b, func() {
+		// drop drops the files on the row of a.txt
+		drop := func(mod events.DropMods, paths ...string) {
+			var md mimedata.Mimes
+			for _, p := range paths {
+				md = append(md, mimedata.NewTextData(p))
+			}
+			var cell core.Widget
+			dt.table.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+				if tf, ok := cw.(*core.TextField); ok && tf.Text() == "a.txt" {
+					cell = cw
+				}
+				return cell == nil
+			})
+			require.NotNil(t, cell)
+			assert.True(t, cell.AsWidget().AbilityIs(abilities.Droppable), "files are targets")
+			bb := cell.AsWidget().Geom.TotalBBox
+			de := &events.DragDrop{DropMod: mod, Data: md}
+			de.Typ = events.Drop
+			de.Where = bb.Min.Add(bb.Size().Div(2))
+			de.WhereLocal = de.Where
+			dt.drop(de)
+		}
+		// click clicks the button of the dialog, which must have all of the given ones
+		click := func(button string, others ...string) {
+			sc := core.TopScene(b)
+			require.NotNil(t, sc)
+			require.Equal(t, "Overwrite?", sc.Body.Title)
+			for _, o := range others {
+				assert.NotNil(t, core.ButtonByText(sc, o), o)
+			}
+			bt := core.ButtonByText(sc, button)
+			require.NotNil(t, bt, button)
+			bt.Send(events.Click)
+		}
+		target := filepath.Join(dir, "a.txt")
+
+		// another name: nothing is done before asking
+		drop(events.DropCopy, filepath.Join(other, "b.txt"))
+		assert.NoFileExists(t, filepath.Join(dir, "b.txt"))
+		click("Copy new file", "Diff (compare)", "Overwrite target")
+		assert.Equal(t, "other b.txt\n", readTestFile(t, filepath.Join(dir, "b.txt")))
+		assert.Equal(t, "a\n", readTestFile(t, target))
+		dt.table.Update()
+
+		drop(events.DropCopy, filepath.Join(other, "c.txt"))
+		click("Overwrite target")
+		assert.Equal(t, "other c.txt\n", readTestFile(t, target))
+		assert.NoFileExists(t, filepath.Join(dir, "c.txt"))
+
+		// the same name
+		drop(events.DropCopy, filepath.Join(other, "a.txt"))
+		assert.Equal(t, "other c.txt\n", readTestFile(t, target))
+		click("Overwrite", "Diff (compare)")
+		assert.Equal(t, "other a.txt\n", readTestFile(t, target))
+
+		// a move deletes the source only when it is done
+		drop(events.DropMove, filepath.Join(other, "m.txt"))
+		assert.FileExists(t, filepath.Join(other, "m.txt"))
+		click("Overwrite target")
+		assert.Equal(t, "other m.txt\n", readTestFile(t, target))
+		assert.NoFileExists(t, filepath.Join(other, "m.txt"))
+
+		// onto itself, and several files, which are copied into the directory
+		drop(events.DropMove, target)
+		drop(events.DropCopy, filepath.Join(other, "c.txt"), filepath.Join(other, "n.txt"))
+		assert.Equal(t, "other m.txt\n", readTestFile(t, target))
+		assert.FileExists(t, filepath.Join(dir, "c.txt"))
+		assert.FileExists(t, filepath.Join(dir, "n.txt"))
 	}))
 }
 
