@@ -610,16 +610,16 @@ func (cv *Canvas) MakeToolbar(p *tree.Plan) {
 // them, and the settings.
 func (cv *Canvas) fileMenu(m *core.Scene) {
 	core.NewButton(m).SetText("Open recent").SetIcon(icons.History).SetMenu(cv.recentMenu)
-	svgFilename(core.NewFuncButton(m).SetFunc(cv.OpenDrawingCheck)).SetText("Open").SetIcon(icons.Open)
-	core.NewButton(m).SetText("New").SetIcon(icons.Add).OnClick(func(e events.Event) {
+	svgFilename(core.NewFuncButton(m).SetFunc(cv.OpenDrawingCheck)).SetText("Open").SetIcon(icons.Open).SetKey(keymap.Open)
+	core.NewButton(m).SetText("New").SetIcon(icons.Add).SetKey(keymap.New).OnClick(func(e events.Event) {
 		ndr := cv.NewDrawing(Settings.Size)
 		ndr.PromptPhysicalSize()
 	})
 
 	core.NewSeparator(m)
 
-	core.NewFuncButton(m).SetFunc(cv.SaveDrawing).SetText("Save").SetIcon(icons.Save)
-	svgFilename(core.NewFuncButton(m).SetFunc(cv.SaveDrawingAs)).SetText("Save as").SetIcon(icons.SaveAs)
+	core.NewFuncButton(m).SetFunc(cv.SaveDrawing).SetText("Save").SetIcon(icons.Save).SetKey(keymap.Save)
+	svgFilename(core.NewFuncButton(m).SetFunc(cv.SaveDrawingAs)).SetText("Save as").SetIcon(icons.SaveAs).SetKey(keymap.SaveAs)
 	if core.TheApp.Platform() == system.Web {
 		core.NewFuncButton(m).SetFunc(cv.Download).SetIcon(icons.Download).
 			SetTooltip("Save the drawing and download it to your device")

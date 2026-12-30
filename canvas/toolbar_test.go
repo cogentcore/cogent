@@ -12,6 +12,7 @@ import (
 
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
+	"cogentcore.org/core/keymap"
 	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -42,12 +43,41 @@ func TestFileMenu(t *testing.T) {
 			require.NotNil(t, bt)
 			assert.Equal(t, 0, bt.IndexInParent(), "at the start")
 			assert.Equal(t, []string{"Open recent", "Open", "New", "Save", "Save as", "Export", "Size", "Settings"}, texts(bt.Menu))
+			m := core.NewScene()
+			bt.Menu(m, image.Point{})
+			for txt, kf := range map[string]keymap.Functions{"Open": keymap.Open, "New": keymap.New, "Save": keymap.Save, "Save as": keymap.SaveAs} {
+				assert.Equal(t, kf.Chord(), core.ButtonByText(m, txt).Shortcut, txt)
+			}
 			assert.Equal(t, []string{"a.svg", "Clear recent paths", "Edit recent paths"}, texts(cv.recentMenu))
 			for _, txt := range []string{"Open", "Save", "Settings"} {
 				assert.Nil(t, core.ButtonByText(b.Scene, txt), txt)
 			}
 		})()
 	})
+}
+
+// pressKeys presses the keys of the given function in the window of the body.
+func pressKeys(t *testing.T, b *core.Body, kf keymap.Functions) {
+	t.Helper()
+	r, code, mods, err := kf.Chord().PlatformChord().Decode()
+	require.NoError(t, err)
+	sysEvents(b).KeyChord(r, code, mods)
+}
+
+// TestFileKeys tests that the keys of the items of the File menu work without
+// opening it, with the focus on the drawing.
+func TestFileKeys(t *testing.T) {
+	runCanvas(t, "shapes.svg", func(cv *Canvas) {
+		cv.SVG.SetFocus()
+		cv.EditState.Changed = true
+		require.True(t, cv.EditState.Changed)
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		pressKeys(t, b, keymap.Save)
+		assert.Eventually(t, func() (saved bool) {
+			core.Locked(b, func() { saved = !cv.EditState.Changed })()
+			return
+		}, 5*time.Second, 20*time.Millisecond, "saved")
+	}))
 }
 
 // TestSVGExtension tests that the file pickers for opening and saving a
@@ -96,9 +126,10 @@ func TestSVGExtension(t *testing.T) {
 	}
 	core.RenderImage(b, func() {
 		for name, open := range map[string]func(){
-			"Open":    menuItem("Open"),
-			"Save as": menuItem("Save as"),
-			"Save":    core.Locked(b, func() { cv.SaveDrawing() }), // has no filename yet
+			"Open":         menuItem("Open"),
+			"Save as":      menuItem("Save as"),
+			"Save as keys": func() { pressKeys(t, b, keymap.SaveAs) },
+			"Save":         core.Locked(b, func() { cv.SaveDrawing() }), // has no filename yet
 		} {
 			fp := pick(open)
 			core.Locked(fp, func() {
