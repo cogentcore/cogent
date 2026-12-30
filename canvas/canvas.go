@@ -512,7 +512,10 @@ func (cv *Canvas) ResizeToContents() { //types:add
 	sv.UpdateView()
 }
 
-// AddImage adds a new image node set to the given image
+// AddImage adds the given image to the drawing, with the given width and
+// height, which scale it without changing its pixels. If only one of them is
+// set, the other one keeps the aspect ratio of the image, and if neither is,
+// it has its own size.
 func (cv *Canvas) AddImage(fname core.Filename, width, height float32) error { //types:add
 	sv := cv.SVG
 	sv.UndoSave("AddImage", string(fname))
