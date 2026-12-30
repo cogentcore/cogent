@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/net/html"
 )
 
 // TestAdBlock tests that the requests to the hosts of ads and tracking
@@ -61,4 +62,21 @@ func TestAdStyles(t *testing.T) {
 		_, err := cascadia.ParseGroup(strings.TrimSpace(sel))
 		assert.NoError(t, err, sel)
 	}
+}
+
+// TestAdStylesContainers tests that the containers of ads that keep the
+// height of the ads are hidden, and that others are not.
+func TestAdStylesContainers(t *testing.T) {
+	sel, _, _ := strings.Cut(adStyles, "{")
+	m, err := cascadia.ParseGroup(sel)
+	require.NoError(t, err)
+	doc, err := html.Parse(strings.NewReader(`<div id="a" class="ad-slot-container x"></div>` +
+		`<div id="b" class="top-fronts-banner-ad-container"></div><div id="c" class="AdSlot-styles__Box-sc-1"></div>` +
+		`<div id="d" class="banner-container"></div><div id="e" class="load-slot-container"></div>`))
+	require.NoError(t, err)
+	got := ""
+	for _, n := range cascadia.QueryAll(doc, m) {
+		got += n.Attr[0].Val
+	}
+	assert.Equal(t, "abc", got)
 }
