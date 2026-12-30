@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/base/reflectx"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -198,6 +199,73 @@ func TestTree(t *testing.T) {
 		assert.Len(t, cv.SVG.Root().Children, n0+1)
 		assert.True(t, NodeIsMetaData(cv.SVG.Root().Child(0)))
 		cv.UpdateAll()
+	})
+}
+
+// moveInTree moves the given node to the end of the given group, as dragging
+// it there in the tree does.
+func moveInTree(t *testing.T, cv *Canvas, name, group string) {
+	t.Helper()
+	var md mimedata.Mimes
+	from := treeNode(t, cv, name)
+	from.MimeData(&md)
+	treeNode(t, cv, group).PasteChildren(md, events.DropMove)
+	from.DropDeleteSource(&events.DragDrop{Data: md, DropMod: events.DropMove})
+}
+
+// TestTreeMoveSelected tests that a selected element that is moved to another
+// layer in the tree stays selected, so that it can then be resized by
+// dragging its handle, which used the deleted one before (a crash), and that
+// one that is deleted in the tree is not selected.
+func TestTreeMoveSelected(t *testing.T) {
+	var corner image.Point
+	var size math32.Vector2
+	runCanvas(t, "seplays.svg", func(cv *Canvas) {
+		cv.SetTool(SelectTool)
+		selectNodes(t, cv, "ellipse318")
+		assert.False(t, cv.EditState.Changed)
+	}, func(cv *Canvas) {
+		moveInTree(t, cv, "ellipse318", "LayerBG")
+		assert.True(t, cv.EditState.Changed, "to be saved")
+	}, func(cv *Canvas) {
+		el := node(t, cv, "ellipse318")
+		assert.Equal(t, "LayerBG", el.AsTree().Parent.AsTree().Name)
+		assert.Equal(t, []svg.Node{el}, cv.EditState.SelectedList(reflectx.Ascending), "the moved one")
+		bb := el.AsNodeBase().BBox
+		size = bb.Size()
+		corner = bb.Min.ToPoint().Sub(image.Pt(4, 4)) // the handle at the upper left
+	}, unlocked(func(b *core.Body, cv *Canvas) {
+		dragMods(b, corner, corner.Sub(image.Pt(40, 30)))
+	}), func(cv *Canvas) {
+		assert.Greater(t, node(t, cv, "ellipse318").AsNodeBase().BBox.Size().X, size.X+20, "resized")
+		treeNode(t, cv, "ellipse318").DeleteNode()
+		assert.False(t, cv.EditState.HasSelected())
+		assert.True(t, cv.EditState.SelectBBox.IsEmpty())
+	})
+}
+
+// TestTreeMovePath tests that the path whose nodes are edited stays the one
+// that is edited when it is moved in the tree, until it is deleted.
+func TestTreeMovePath(t *testing.T) {
+	runCanvas(t, "node_paths.svg", func(cv *Canvas) {
+		var path *svg.Path
+		for n := range cv.SVG.Root().All() {
+			if p, ok := n.(*svg.Path); ok {
+				path = p
+				break
+			}
+		}
+		require.NotNil(t, path)
+		nm := path.Name
+		cv.SetTool(NodeTool)
+		cv.EditState.ActivePath = path
+		cv.SVG.UpdateSelect()
+		treeNode(t, cv, nm).NewGroup()
+		gp := cv.SVG.Root().Child(cv.SVG.Root().NumChildren() - 1).AsTree().Name
+		moveInTree(t, cv, nm, gp)
+		assert.Equal(t, node(t, cv, nm), svg.Node(cv.EditState.ActivePath), "the moved one")
+		treeNode(t, cv, nm).DeleteNode()
+		assert.Nil(t, cv.EditState.ActivePath)
 	})
 }
 

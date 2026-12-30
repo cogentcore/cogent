@@ -47,6 +47,11 @@ func (tv *Tree) Init() {
 			}
 		}
 	})
+	tv.OnChange(func(e events.Event) {
+		if tv.Canvas != nil { // the root, which gets the changes of all
+			tv.Canvas.treeChanged()
+		}
+	})
 	tree.AddChildInit(tv.Parts, "text", func(w *core.Text) {
 		w.Styler(func(s *styles.Style) {
 			sn := tv.SyncNode
@@ -236,6 +241,18 @@ func (tv *Tree) contextMenu(m *core.Scene, pos image.Point) {
 }
 
 //////// Canvas methods
+
+// treeChanged updates the drawing after nodes were added, moved or deleted
+// in the tree, as by drag-and-drop or its context menu.
+func (cv *Canvas) treeChanged() {
+	sv := cv.SVG
+	cv.EditState.Changed = true
+	cv.EditState.updateDeleted(sv)
+	sv.SVG.UpdateBBoxes() // of the new nodes, for the selection
+	sv.UpdateSelect()
+	cv.UpdateLayers()
+	cv.ChangeMade()
+}
 
 // SelectNodeInTree selects given node in Tree
 func (cv *Canvas) SelectNodeInTree(nd tree.Node, mode events.SelectModes) {

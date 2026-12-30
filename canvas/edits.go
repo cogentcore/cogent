@@ -380,6 +380,37 @@ func (es *EditState) SanitizeSelected() {
 	}
 }
 
+// updateDeleted updates the selected items and the active path after nodes of
+// the given drawing were deleted, other than by the functions that reset the
+// selection. A node that was moved in the tree is a new copy with the same
+// name (and its source is deleted), which takes its place.
+func (es *EditState) updateDeleted(sv *SVG) {
+	es.NewRecents()
+	moved := func(n svg.Node) svg.Node {
+		for k := range sv.Root().All() {
+			if sn, ok := k.(svg.Node); ok && k.AsTree().Name == n.AsTree().Name {
+				return sn
+			}
+		}
+		return nil
+	}
+	for itm, ss := range es.Selected {
+		if itm.AsTree().This != nil {
+			continue
+		}
+		delete(es.Selected, itm)
+		if n := moved(itm); n != nil {
+			ss.InitState = svg.BitCloneNode(n)
+			es.Selected[n] = ss
+		}
+	}
+	if es.ActivePath != nil && es.ActivePath.This == nil {
+		path, _ := moved(es.ActivePath).(*svg.Path)
+		es.ActivePath = path
+		es.ResetSelectedNodes()
+	}
+}
+
 // SelectedNames returns names of selected items, in order selected
 func (es *EditState) SelectedNames() []string {
 	sl := es.SelectedList(reflectx.Ascending)
@@ -485,7 +516,7 @@ func (es *EditState) UpdateSelectBBox() {
 	}
 	bbox := math32.Box2{}
 	bbox.SetEmpty()
-	for itm := range es.Selected {
+	for _, itm := range es.SelectedList(reflectx.Ascending) { // without deleted items
 		g := itm.AsNodeBase()
 		bb := g.BBox
 		bbox.ExpandByBox(bb)
