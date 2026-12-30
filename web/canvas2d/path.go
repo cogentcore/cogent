@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 
+	"cogentcore.org/core/math32"
 	"cogentcore.org/core/paint/ppath"
 	"cogentcore.org/core/paint/renderers/rasterx"
 	"golang.org/x/image/math/fixed"
@@ -15,25 +16,12 @@ import (
 
 type point struct{ x, y float64 }
 
-type pathOp uint8
-
-const (
-	opMove  pathOp = iota // 1 point
-	opLine                // 1 point
-	opQuad                // 2 points
-	opCube                // 3 points
-	opClose               // no points
-)
-
 // Path is a path of a canvas, or a Path2D. The functions that add to it
 // have the transform of their points: that of the canvas, for its current
-// path, whose points are those of its pixels.
+// path, whose points are those of its pixels. They add raw commands (see
+// [ppath.Path.RawLineTo]), as a line without a length is drawn, by its caps.
 type Path struct {
-	ops []pathOp
-	pts []point
-
-	// start is the start of the current subpath, and cur its last point.
-	start, cur point
+	path ppath.Path
 }
 
 // Errors of the functions of paths and canvases, which are those of the
@@ -45,26 +33,10 @@ var (
 )
 
 // Reset removes all of the path.
-func (p *Path) Reset() {
-	p.ops, p.pts = p.ops[:0], p.pts[:0]
-	p.start, p.cur = point{}, point{}
-}
+func (p *Path) Reset() { p.path.Reset() }
 
 // Clone returns a copy of the path.
-func (p *Path) Clone() *Path {
-	c := *p
-	c.ops = append([]pathOp(nil), p.ops...)
-	c.pts = append([]point(nil), p.pts...)
-	return &c
-}
-
-func (p *Path) add(op pathOp, pts ...point) {
-	p.ops = append(p.ops, op)
-	p.pts = append(p.pts, pts...)
-	if n := len(pts); n > 0 {
-		p.cur = pts[n-1]
-	}
-}
+func (p *Path) Clone() *Path { return &Path{p.path.Clone()} }
 
 func (m Matrix) pt(x, y float64) point {
 	x, y = m.Apply(x, y)
@@ -74,25 +46,22 @@ func (m Matrix) pt(x, y float64) point {
 // ensure starts a subpath at the given point if there is none, returning
 // whether there was.
 func (p *Path) ensure(pt point) bool {
-	if len(p.ops) == 0 {
+	if len(p.path) == 0 {
 		p.moveTo(pt)
 		return false
 	}
 	return true
 }
 
-func (p *Path) moveTo(pt point) {
-	if n := len(p.ops); n > 0 && p.ops[n-1] == opMove { // (it replaces it)
-		p.pts[len(p.pts)-1] = pt
-	} else {
-		p.add(opMove, pt)
-	}
-	p.start, p.cur = pt, pt
-}
+func (p *Path) moveTo(pt point) { p.path.MoveTo(float32(pt.x), float32(pt.y)) }
 
 func (p *Path) lineTo(pt point) {
 	p.ensure(pt)
-	p.add(opLine, pt)
+	p.path.RawLineTo(float32(pt.x), float32(pt.y))
+}
+
+func (p *Path) cubeTo(c1, c2, pt point) {
+	p.path.RawCubeTo(float32(c1.x), float32(c1.y), float32(c2.x), float32(c2.y), float32(pt.x), float32(pt.y))
 }
 
 // MoveTo starts a subpath at the given point.
@@ -112,8 +81,9 @@ func (p *Path) LineTo(m Matrix, x, y float64) {
 // QuadTo adds a quadratic Bézier curve to x, y.
 func (p *Path) QuadTo(m Matrix, cx, cy, x, y float64) {
 	if finite(cx, cy, x, y) {
-		p.ensure(m.pt(cx, cy))
-		p.add(opQuad, m.pt(cx, cy), m.pt(x, y))
+		c, pt := m.pt(cx, cy), m.pt(x, y)
+		p.ensure(c)
+		p.path.RawQuadTo(float32(c.x), float32(c.y), float32(pt.x), float32(pt.y))
 	}
 }
 
@@ -121,17 +91,12 @@ func (p *Path) QuadTo(m Matrix, cx, cy, x, y float64) {
 func (p *Path) CubeTo(m Matrix, c1x, c1y, c2x, c2y, x, y float64) {
 	if finite(c1x, c1y, c2x, c2y, x, y) {
 		p.ensure(m.pt(c1x, c1y))
-		p.add(opCube, m.pt(c1x, c1y), m.pt(c2x, c2y), m.pt(x, y))
+		p.cubeTo(m.pt(c1x, c1y), m.pt(c2x, c2y), m.pt(x, y))
 	}
 }
 
 // Close closes the current subpath, and starts one at its start.
-func (p *Path) Close() {
-	if n := len(p.ops); n > 0 && p.ops[n-1] != opClose {
-		p.add(opClose)
-		p.cur = p.start
-	}
-}
+func (p *Path) Close() { p.path.RawClose() }
 
 // Rect adds a rectangle.
 func (p *Path) Rect(m Matrix, x, y, w, h float64) {
@@ -229,7 +194,7 @@ func (p *Path) ellipse(m Matrix, x, y, rx, ry, rot, from, sweep float64) {
 	k := 4.0 / 3 * math.Tan(step/4)
 	for i := 1; i <= n; i++ {
 		s1, c1 := math.Sincos(from + step*float64(i))
-		p.add(opCube, m.pt(c-k*s, s+k*c), m.pt(c1+k*s1, s1-k*c1), m.pt(c1, s1))
+		p.cubeTo(m.pt(c-k*s, s+k*c), m.pt(c1+k*s1, s1-k*c1), m.pt(c1, s1))
 		s, c = s1, c1
 	}
 }
@@ -247,12 +212,14 @@ func (p *Path) ArcTo(m Matrix, x1, y1, x2, y2, r float64) error {
 	if !p.ensure(m.pt(x1, y1)) || !ok {
 		return nil
 	}
-	p0 := inv.pt(p.cur.x, p.cur.y)
+	cur := p.path.Pos()
+	p0 := inv.pt(float64(cur.X), float64(cur.Y))
 	ax, ay := p0.x-x1, p0.y-y1
 	bx, by := x2-x1, y2-y1
 	la, lb := math.Hypot(ax, ay), math.Hypot(bx, by)
 	cross := ax*by - ay*bx
-	if r == 0 || la == 0 || lb == 0 || math.Abs(cross) < 1e-9*la*lb {
+	if r == 0 || la == 0 || lb == 0 || math.Abs(cross) < 1e-6*la*lb {
+		// (also if they are in line but for the precision of the path)
 		p.lineTo(m.pt(x1, y1))
 		return nil
 	}
@@ -271,59 +238,30 @@ func (p *Path) ArcTo(m Matrix, x1, y1, x2, y2, r float64) error {
 
 // AddPath adds the given path, transformed.
 func (p *Path) AddPath(m Matrix, o *Path) {
-	if o == p {
-		o = o.Clone()
+	if len(o.path) == 0 {
+		return
 	}
-	pts := o.pts
-	for _, op := range o.ops {
-		n := opPoints[op]
-		tp := make([]point, n)
-		for i := range tp {
-			tp[i] = m.pt(pts[i].x, pts[i].y)
+	pts := o.path.Clone()
+	for i := 0; i < len(pts); {
+		n := ppath.CmdLen(pts[i])
+		for j := i + 1; j < i+n-1; j += 2 { // (it has no arcs: all are points)
+			x, y := m.Apply(float64(pts[j]), float64(pts[j+1]))
+			pts[j], pts[j+1] = float32(x), float32(y)
 		}
-		pts = pts[n:]
-		switch op {
-		case opMove:
-			p.moveTo(tp[0])
-		case opClose:
-			p.Close()
-		default:
-			p.ensure(tp[0])
-			p.add(op, tp...)
-		}
+		i += n
 	}
+	p.path.MoveTo(pts[1], pts[2]) // (it replaces one that p ends with)
+	p.path = append(p.path, pts[ppath.CmdLen(ppath.MoveTo):]...)
 }
 
-var opPoints = [...]int{opMove: 1, opLine: 1, opQuad: 2, opCube: 3, opClose: 0}
-
-// ParsePath returns the path of the given data of an SVG path, up to its
-// first error.
+// ParsePath returns the path of the given data of an SVG path, or an empty
+// one if it has an error.
 func ParsePath(d string) *Path {
-	p := &Path{}
 	sp, err := ppath.ParseSVGPath(d)
 	if err != nil {
-		return p
+		return &Path{}
 	}
-	sp = sp.ReplaceArcs()
-	for s := sp.Scanner(); s.Scan(); {
-		e := s.End()
-		x, y := float64(e.X), float64(e.Y)
-		switch s.Cmd() {
-		case ppath.MoveTo:
-			p.MoveTo(Identity, x, y)
-		case ppath.LineTo:
-			p.LineTo(Identity, x, y)
-		case ppath.QuadTo:
-			c := s.CP1()
-			p.QuadTo(Identity, float64(c.X), float64(c.Y), x, y)
-		case ppath.CubeTo:
-			c1, c2 := s.CP1(), s.CP2()
-			p.CubeTo(Identity, float64(c1.X), float64(c1.Y), float64(c2.X), float64(c2.Y), x, y)
-		case ppath.Close:
-			p.Close()
-		}
-	}
-	return p
+	return &Path{sp.ReplaceArcs()}
 }
 
 // toFixed returns the given point for the rasterizer, limited to what it
@@ -339,37 +277,24 @@ func toFixed(pt point) fixed.Point26_6 {
 	return fixed.Point26_6{X: f(pt.x), Y: f(pt.y)}
 }
 
-// raster adds the path, transformed, to a path of the rasterizer.
+// raster adds the path, transformed, to a path of the rasterizer. Unlike
+// [rasterx.PathToRasterx], it limits the points to those that it can have.
 func (p *Path) raster(m Matrix, out *rasterx.Path) {
-	pts := p.pts
-	closed := false
-	var start point
-	for i, op := range p.ops {
-		if closed && op != opMove && op != opClose {
-			out.Start(toFixed(start)) // from the start of the closed subpath
-		}
-		closed = false
-		n := opPoints[op]
-		var t [3]point
-		for j := range n {
-			t[j] = m.pt(pts[j].x, pts[j].y)
-		}
-		pts = pts[n:]
-		switch op {
-		case opMove:
-			start = t[0]
-			if i+1 < len(p.ops) && p.ops[i+1] != opMove {
-				out.Start(toFixed(t[0]))
+	pt := func(v math32.Vector2) fixed.Point26_6 { return toFixed(m.pt(float64(v.X), float64(v.Y))) }
+	for s := p.path.Scanner(); s.Scan(); {
+		switch s.Cmd() {
+		case ppath.MoveTo:
+			if s.Index()+ppath.CmdLen(ppath.MoveTo) < len(p.path) { // (else it is not drawn)
+				out.Start(pt(s.End()))
 			}
-		case opLine:
-			out.Line(toFixed(t[0]))
-		case opQuad:
-			out.QuadBezier(toFixed(t[0]), toFixed(t[1]))
-		case opCube:
-			out.CubeBezier(toFixed(t[0]), toFixed(t[1]), toFixed(t[2]))
-		case opClose:
+		case ppath.LineTo:
+			out.Line(pt(s.End()))
+		case ppath.QuadTo:
+			out.QuadBezier(pt(s.CP1()), pt(s.End()))
+		case ppath.CubeTo:
+			out.CubeBezier(pt(s.CP1()), pt(s.CP2()), pt(s.End()))
+		case ppath.Close:
 			out.Stop(true)
-			closed = true
 		}
 	}
 }
@@ -377,25 +302,32 @@ func (p *Path) raster(m Matrix, out *rasterx.Path) {
 // pixelRect returns the rectangle that the path is, if it is one of whole
 // pixels along the axes (as most of those that are clips).
 func (p *Path) pixelRect() (x0, y0, x1, y1 int, ok bool) {
-	n := len(p.ops)
-	if n > 0 && p.ops[n-1] == opClose {
-		n--
-	}
-	if (n != 4 && n != 5) || len(p.pts) != n || p.ops[0] != opMove {
-		return
-	}
-	for _, op := range p.ops[1:n] {
-		if op != opLine {
+	var pts [5]math32.Vector2
+	n := 0
+	for s := p.path.Scanner(); s.Scan(); {
+		switch s.Cmd() {
+		case ppath.MoveTo, ppath.LineTo:
+			if n == len(pts) || (s.Cmd() == ppath.MoveTo) != (n == 0) {
+				return
+			}
+			pts[n] = s.End()
+			n++
+		case ppath.Close:
+			if s.Index()+ppath.CmdLen(ppath.Close) != len(p.path) {
+				return
+			}
+		default:
 			return
 		}
 	}
-	if n == 5 && p.pts[4] != p.pts[0] {
+	if n < 4 || n == 5 && pts[4] != pts[0] {
 		return
 	}
 	var xs, ys [4]int
-	for i, pt := range p.pts[:4] {
-		rx, ry := math.Round(pt.x), math.Round(pt.y)
-		if math.Abs(pt.x-rx) > 1.0/256 || math.Abs(pt.y-ry) > 1.0/256 || math.Abs(rx) > 1<<30 || math.Abs(ry) > 1<<30 {
+	for i, pt := range pts[:4] {
+		x, y := float64(pt.X), float64(pt.Y)
+		rx, ry := math.Round(x), math.Round(y)
+		if !(math.Abs(x-rx) <= 1.0/256 && math.Abs(y-ry) <= 1.0/256) || math.Abs(rx) > 1<<30 || math.Abs(ry) > 1<<30 {
 			return
 		}
 		xs[i], ys[i] = int(rx), int(ry)

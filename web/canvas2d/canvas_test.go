@@ -584,3 +584,20 @@ func TestClearPixels(t *testing.T) {
 		}
 	}
 }
+
+// TestArcToInLine tests that an arc between lines that go back on each other
+// is only a line to the corner, also if the points, which the path has with
+// less precision, are transformed, as the arc would be very far away.
+func TestArcToInLine(t *testing.T) {
+	for i := range 200 {
+		sin, cos := math.Sincos(float64(i) * 0.1)
+		m := Matrix{A: 3 * cos, B: 3 * sin, C: -2 * sin, D: 2 * cos, E: 700.3, F: 411.7}
+		p := &Path{}
+		p.MoveTo(m, 10, 10)
+		assert.NoError(t, p.ArcTo(m, 110, 60, 30, 20, 5))
+		want := &Path{}
+		want.MoveTo(m, 10, 10)
+		want.LineTo(m, 110, 60)
+		assert.Equal(t, want, p, i)
+	}
+}

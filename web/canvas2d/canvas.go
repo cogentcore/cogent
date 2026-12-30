@@ -247,7 +247,7 @@ func (c *Canvas) Clip(p *Path, evenOdd bool) {
 		dev = &Path{}
 		dev.AddPath(c.Transform, p)
 	}
-	if len(dev.ops) == 0 {
+	if len(dev.path) == 0 {
 		c.clip = image.Rectangle{}
 		return
 	}

@@ -129,7 +129,7 @@ func (r *raster) spans(sh *shape, off image.Point, region image.Rectangle, f sca
 		return
 	}
 	clip := region.Sub(off)
-	if clip.Empty() || len(sh.path.ops) == 0 {
+	if clip.Empty() || len(sh.path.path) == 0 {
 		return
 	}
 	r.scanner.SetClip(clip)
