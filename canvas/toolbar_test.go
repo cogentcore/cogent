@@ -49,6 +49,10 @@ func TestFileMenu(t *testing.T) {
 				assert.Equal(t, kf.Chord(), core.ButtonByText(m, txt).Shortcut, txt)
 			}
 			assert.Equal(t, []string{"a.svg", "Clear recent paths", "Edit recent paths"}, texts(cv.recentMenu))
+			for txt, kf := range map[string]keymap.Functions{"Undo": keymap.Undo, "Redo": keymap.Redo} {
+				tip, _ := core.ButtonByText(b.Scene, txt).WidgetTooltip(image.Point{})
+				assert.Contains(t, tip, kf.Chord().Label(), "in the tooltip")
+			}
 			for _, txt := range []string{"Open", "Save", "Settings"} {
 				assert.Nil(t, core.ButtonByText(b.Scene, txt), txt)
 			}

@@ -553,13 +553,13 @@ func (cv *Canvas) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.Separator) {})
 
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Undo).SetIcon(icons.Undo)
+		w.SetFunc(cv.Undo).SetIcon(icons.Undo).SetKey(keymap.Undo)
 		w.FirstStyler(func(s *styles.Style) {
 			s.SetEnabled(cv.EditState.Undos.HasUndoAvail())
 		})
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.Redo).SetIcon(icons.Redo)
+		w.SetFunc(cv.Redo).SetIcon(icons.Redo).SetKey(keymap.Redo)
 		w.FirstStyler(func(s *styles.Style) {
 			s.SetEnabled(cv.EditState.Undos.HasRedoAvail())
 		})
