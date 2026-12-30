@@ -383,6 +383,7 @@ func (e *Engine) defineDOM() {
 			return goja.Undefined()
 		}
 		name, val := attrName(n, str(call, 1)), str(call, 2)
+		defer e.canvasResized(n, name)
 		for i, a := range n.Attr {
 			if a.Key == name {
 				if a.Val != val {
@@ -406,6 +407,7 @@ func (e *Engine) defineDOM() {
 			if a.Key == name {
 				n.Attr = append(n.Attr[:i], n.Attr[i+1:]...)
 				e.attrChanged(n, name)
+				e.canvasResized(n, name)
 				break
 			}
 		}

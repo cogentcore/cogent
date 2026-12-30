@@ -24,6 +24,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"image"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -128,6 +129,16 @@ type Options struct {
 	// (see [MediaPlayer]); they are not played otherwise.
 	Media MediaPlayer
 
+	// Canvas, if set, shows the given image of what the scripts have drawn
+	// on the given canvas element of the document (nil if it has no
+	// pixels), which is not changed after. It is called after tasks, and
+	// not with the lock held.
+	Canvas func(n *html.Node, frame *image.RGBA)
+
+	// Image, if set, returns the image at the given URL if the page has
+	// loaded it, for the canvases of the scripts, or nil.
+	Image func(url string) image.Image
+
 	// Navigate, if set, opens the given URL, as for location.href, which
 	// replaces the current page in the history if replace is true.
 	Navigate func(url string, replace bool)
@@ -196,6 +207,8 @@ const maxCallStack = 10000
 
 // Engine runs the scripts of a page (see the package documentation).
 type Engine struct {
+	canvas scriptCanvas // the canvases of the page (see canvas.go)
+
 	// moveMu guards movePending, the pending move of the mouse, which is
 	// dispatched in a task (see Engine.Move), and replaced by later moves
 	// until then.
@@ -245,8 +258,9 @@ type Engine struct {
 	closed  bool
 	timers  map[int]*time.Timer
 	timerID int
-	fetches map[int]*scriptFetch // the requests of fetch that are not done
-	blobs   map[string]blob      // the object URLs of blobs (URL.createObjectURL)
+	fetches map[int]*scriptFetch  // the requests of fetch that are not done
+	sockets map[int]*scriptSocket // the WebSockets that are not closed
+	blobs   map[string]blob       // the object URLs of blobs (URL.createObjectURL)
 
 	// mediaSources are the MediaSources of the page, by their object URLs
 	// (see mse.go).
@@ -536,6 +550,7 @@ func (e *Engine) Close() {
 	e.closeWorkers()
 	e.closeMediaSources()
 	e.closeFetches()
+	e.closeSockets()
 }
 
 var errClosed = errors.New("the page is closed")
@@ -562,6 +577,7 @@ func (e *Engine) loop() {
 			e.lockMu.Unlock()
 			e.runTask(task)
 			e.unlockTask()
+			e.presentCanvases()
 			gone := e.lockLost
 			e.lockMu.Lock()
 			e.taskLock, e.taskUnlock, e.taskLocked, e.lockLost = nil, nil, false, false

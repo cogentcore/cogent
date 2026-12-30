@@ -403,6 +403,7 @@
 		constructor(type, init) { super(type, init); popStates.set(this, init && init.state !== undefined ? init.state : null); }
 		get state() { return popStates.get(this); }
 	}
+	class CloseEvent extends Event { constructor(type, init) { super(type, init); this.code = (init && init.code) || 0; this.reason = (init && init.reason) || ""; this.wasClean = !!(init && init.wasClean); } }
 	class HashChangeEvent extends Event { constructor(type, init) { super(type, init); this.oldURL = (init && init.oldURL) || ""; this.newURL = (init && init.newURL) || ""; } }
 	class SubmitEvent extends Event { constructor(type, init) { super(type, init); this.submitter = (init && init.submitter) || null; } }
 	class AnimationEvent extends Event {
@@ -1099,16 +1100,68 @@
 		urlParts(cls, function () { return this.href; }, function (v) { this.href = v; });
 	});
 	const HTMLAreaElement = elementClass(["area"], HTMLElement, cls => { reflectURL(cls, ["href"]); reflect(cls, ["alt", "coords", "shape", "target"]); });
+	// loadedImage returns the image of the given img element for a canvas:
+	// null if it is not loaded, and false if it failed to; get is whether
+	// to get it if it is not.
+	const loadedImage = (img, get) => {
+		const u = img.src;
+		return u ? D.canvasImage(u, img.hasAttribute("crossorigin"), get) : null;
+	};
 	const HTMLImageElement = elementClass(["img"], HTMLElement, cls => {
 		reflectURL(cls, ["src"]);
 		reflect(cls, ["alt", "srcset", "sizes", "crossOrigin", "useMap", "loading", "decoding"]);
-		Object.defineProperty(cls.prototype, "width", { get() { const r = D.rect(this[ID]); return r ? Math.round(r[2]) : (parseInt(this.getAttribute("width"), 10) || 0); }, set(v) { this.setAttribute("width", String(v)); } });
-		Object.defineProperty(cls.prototype, "height", { get() { const r = D.rect(this[ID]); return r ? Math.round(r[3]) : (parseInt(this.getAttribute("height"), 10) || 0); }, set(v) { this.setAttribute("height", String(v)); } });
-		Object.defineProperty(cls.prototype, "naturalWidth", { get() { return this.width; } });
-		Object.defineProperty(cls.prototype, "naturalHeight", { get() { return this.height; } });
-		Object.defineProperty(cls.prototype, "complete", { get() { return true; } });
+		for (const p of ["width", "height"]) {
+			// the size of the box of the image (or its attribute), and the
+			// natural one of the image, if it is known (or else that of the box)
+			const known = img => { const im = loadedImage(img, false); return im ? im[p] : 0; };
+			Object.defineProperty(cls.prototype, p, {
+				get() {
+					const r = D.rect(this[ID]);
+					return r ? Math.round(r[p === "width" ? 2 : 3]) : (parseInt(this.getAttribute(p), 10) || known(this));
+				},
+				set(v) { this.setAttribute(p, String(v)); },
+			});
+			Object.defineProperty(cls.prototype, p === "width" ? "naturalWidth" : "naturalHeight", { get() { return known(this) || this[p]; } });
+		}
+		// Images in the document are loaded by the page. Those that are not
+		// (as those that scripts draw on canvases) are loaded for the
+		// scripts that wait for them: with a listener of their load or error
+		// event, or that check whether they are complete, or decode them.
+		const loads = new WeakMap(); // image -> the last { src, done, ok, then } of it
+		const loadDetached = img => {
+			const src = sourceOf(img);
+			let l = loads.get(img);
+			if (l && l.src === src) return l;
+			l = { src, done: false, ok: false, then: [] };
+			loads.set(img, l);
+			D.loadImage(newCallback(ok => {
+				l.done = true;
+				l.ok = ok;
+				for (const f of l.then) f(ok);
+				if (sourceOf(img) !== src) return; // another source since
+				loadedSrc.set(img, src);
+				const e = new Event(ok ? "load" : "error");
+				e.isTrusted = true;
+				img.dispatchEvent(e);
+			}), img.src, img.hasAttribute("crossorigin"));
+			return l;
+		};
+		const listens = (img, type) => {
+			const m = listeners.get(img);
+			return !!(m && m[type] && m[type].length) || typeof img["_on" + type] === "function";
+		};
+		const detached = img => !!img.getAttribute("src") && !connected(img[ID]);
+		Object.defineProperty(cls.prototype, "complete", { get() { return !detached(this) || !!loadedImage(this, false) || loadDetached(this).done; } });
 		Object.defineProperty(cls.prototype, "currentSrc", { get() { return this.src; } });
-		cls.prototype.decode = function () { return Promise.resolve(); };
+		cls.prototype.decode = function () {
+			if (!detached(this)) return Promise.resolve();
+			const l = loadDetached(this);
+			return new Promise((resolve, reject) => {
+				const end = ok => ok ? resolve() : reject(domException("EncodingError", "the image cannot be decoded"));
+				if (l.done) end(l.ok);
+				else l.then.push(end);
+			});
+		};
 		// Images fire load (once for each source) for the scripts that wait
 		// for it, as the page loads them (as the photos of bbc.com, whose
 		// placeholders were removed only on it, and covered them).
@@ -1120,6 +1173,11 @@
 			loadedSrc.set(img, src);
 			setTimeout(() => {
 				if (sourceOf(img) !== src) return; // another source since
+				if (detached(img)) {
+					loadedSrc.delete(img);
+					if (listens(img, "load") || listens(img, "error")) loadDetached(img);
+					return;
+				}
 				const e = new Event("load");
 				e.isTrusted = true;
 				img.dispatchEvent(e);
@@ -1692,67 +1750,376 @@
 			configurable: true,
 		});
 	});
-	// The 2D context of a canvas draws nothing (the canvas is not rendered),
-	// but scripts that draw on one work (as the QR code of the postings of
-	// craigslist.org, whose script stopped with no context); other contexts
-	// (as webgl) are not supported, which scripts check for.
-	class CanvasRenderingContext2D {
-		constructor(canvas) {
-			this.canvas = canvas;
-			Object.assign(this, {
-				fillStyle: "#000000", strokeStyle: "#000000", lineWidth: 1, lineCap: "butt", lineJoin: "miter",
-				miterLimit: 10, font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic",
-				globalAlpha: 1, globalCompositeOperation: "source-over", shadowBlur: 0, shadowColor: "rgba(0, 0, 0, 0)",
-				shadowOffsetX: 0, shadowOffsetY: 0, imageSmoothingEnabled: true, direction: "ltr", filter: "none",
+	// ---- canvases ----
+
+	// The 2D contexts of canvases are drawn in Go (see canvas.go), which has
+	// most of their methods and properties (D.canvasProto) and those of
+	// paths (D.pathProto); those that have objects of scripts are here.
+	// Other contexts (as webgl) are not supported, which scripts check for.
+
+	// DOMMatrix is a matrix of a transform, with the methods for those in
+	// the plane (of the others, only the values are kept).
+	const matrix3D = { m13: 0, m14: 0, m23: 0, m24: 0, m31: 0, m32: 0, m33: 1, m34: 0, m43: 0, m44: 1 };
+	class DOMMatrixReadOnly {
+		constructor(init) {
+			Object.assign(this, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, matrix3D);
+			if (init === undefined || init === null) return;
+			if (typeof init === "string") {
+				this._setCSS(init);
+				return;
+			}
+			const v = Array.from(init, Number);
+			if (v.length === 6) [this.a, this.b, this.c, this.d, this.e, this.f] = v;
+			else if (v.length === 16) [this.a, this.b, this.m13, this.m14, this.c, this.d, this.m23, this.m24, this.m31, this.m32, this.m33, this.m34, this.e, this.f, this.m43, this.m44] = v;
+			else throw new TypeError("a DOMMatrix has 6 or 16 values");
+		}
+		// _setCSS sets it to that of the given transform of CSS.
+		_setCSS(css) {
+			css = css.trim();
+			if (css === "" || css === "none") return;
+			const invalid = () => domException("SyntaxError", "invalid transform: " + css);
+			if (css.replace(/[\w-]+\([^()]*\)/g, "").trim() !== "") throw invalid();
+			const angle = v => { const n = parseFloat(v); return /grad$/.test(v) ? n * 0.9 : /rad$/.test(v) ? n * 180 / Math.PI : /turn$/.test(v) ? n * 360 : n; };
+			for (const [, fn, list] of css.matchAll(/([\w-]+)\(([^()]*)\)/g)) {
+				const t = list.trim().split(/[\s,]+/), v = t.map(parseFloat);
+				if (v.some(isNaN)) throw invalid();
+				switch (fn.toLowerCase()) {
+					case "matrix": case "matrix3d": this._mul(new DOMMatrix(v)); break;
+					case "translate": case "translate3d": this._mul(planeMatrix(1, 0, 0, 1, v[0], v[1] || 0)); break;
+					case "translatex": this._mul(planeMatrix(1, 0, 0, 1, v[0], 0)); break;
+					case "translatey": this._mul(planeMatrix(1, 0, 0, 1, 0, v[0])); break;
+					case "scale": case "scale3d": this._mul(planeMatrix(v[0], 0, 0, v.length > 1 ? v[1] : v[0], 0, 0)); break;
+					case "scalex": this._mul(planeMatrix(v[0], 0, 0, 1, 0, 0)); break;
+					case "scaley": this._mul(planeMatrix(1, 0, 0, v[0], 0, 0)); break;
+					case "rotate": case "rotatez": this._rotate(angle(t[0])); break;
+					case "skew": this._mul(planeMatrix(1, tan(angle(t[1] || "0")), tan(angle(t[0])), 1, 0, 0)); break;
+					case "skewx": this._mul(planeMatrix(1, 0, tan(angle(t[0])), 1, 0, 0)); break;
+					case "skewy": this._mul(planeMatrix(1, tan(angle(t[0])), 0, 1, 0, 0)); break;
+					case "translatez": case "scalez": case "perspective": case "rotatex": case "rotatey": case "rotate3d": break;
+					default: throw invalid();
+				}
+			}
+		}
+		// _mul multiplies it by the given one after it, and returns it.
+		_mul(o) {
+			const { a, b, c, d, e, f } = this;
+			this.a = a * o.a + c * o.b;
+			this.b = b * o.a + d * o.b;
+			this.c = a * o.c + c * o.d;
+			this.d = b * o.c + d * o.d;
+			this.e = a * o.e + c * o.f + e;
+			this.f = b * o.e + d * o.f + f;
+			return this;
+		}
+		_rotate(deg) { const r = deg * Math.PI / 180, s = Math.sin(r), c = Math.cos(r); return this._mul(planeMatrix(c, s, -s, c, 0, 0)); }
+		_scale(x, y, ox, oy) {
+			x = x === undefined ? 1 : Number(x);
+			y = y === undefined ? x : Number(y);
+			return this._mul(planeMatrix(x, 0, 0, y, ox - x * ox, oy - y * oy));
+		}
+		_invert() {
+			const { a, b, c, d, e, f } = this, det = a * d - b * c;
+			if (!det || !isFinite(det)) this.a = this.b = this.c = this.d = this.e = this.f = NaN;
+			else [this.a, this.b, this.c, this.d, this.e, this.f] = [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+			return this;
+		}
+		_copy() { return Object.assign(new DOMMatrix(), this); }
+		get is2D() { for (const k in matrix3D) if (this[k] !== matrix3D[k]) return false; return true; }
+		get isIdentity() { return this.is2D && this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0; }
+		multiply(o) { return this._copy()._mul(toMatrix(o)); }
+		inverse() { return this._copy()._invert(); }
+		translate(x = 0, y = 0) { return this._copy()._mul(planeMatrix(1, 0, 0, 1, Number(x), Number(y))); }
+		scale(x, y, z, ox = 0, oy = 0) { return this._copy()._scale(x, y, ox, oy); }
+		scaleNonUniform(x, y) { return this._copy()._scale(x, y === undefined ? 1 : y, 0, 0); }
+		rotate(x = 0, y, z) { return this._copy()._rotate(y === undefined && z === undefined ? x : z || 0); }
+		rotateFromVector(x = 0, y = 0) { return this._copy()._rotate(Math.atan2(y, x) * 180 / Math.PI); }
+		skewX(deg = 0) { return this._copy()._mul(planeMatrix(1, 0, tan(deg), 1, 0, 0)); }
+		skewY(deg = 0) { return this._copy()._mul(planeMatrix(1, tan(deg), 0, 1, 0, 0)); }
+		flipX() { return this._copy()._mul(planeMatrix(-1, 0, 0, 1, 0, 0)); }
+		flipY() { return this._copy()._mul(planeMatrix(1, 0, 0, -1, 0, 0)); }
+		transformPoint(p) {
+			const x = p && p.x !== undefined ? Number(p.x) : 0, y = p && p.y !== undefined ? Number(p.y) : 0;
+			return new DOMPoint(this.a * x + this.c * y + this.e, this.b * x + this.d * y + this.f, p && p.z || 0, p && p.w !== undefined ? p.w : 1);
+		}
+		_values() { return [this.a, this.b, this.m13, this.m14, this.c, this.d, this.m23, this.m24, this.m31, this.m32, this.m33, this.m34, this.e, this.f, this.m43, this.m44]; }
+		toFloat32Array() { return new Float32Array(this._values()); }
+		toFloat64Array() { return new Float64Array(this._values()); }
+		toJSON() {
+			const o = {};
+			for (const k of ["a", "b", "c", "d", "e", "f"]) o[k] = this[k];
+			this._values().forEach((v, i) => { o["m" + ((i >> 2) + 1) + ((i & 3) + 1)] = v; });
+			o.is2D = this.is2D;
+			o.isIdentity = this.isIdentity;
+			return o;
+		}
+		toString() { return this.is2D ? "matrix(" + [this.a, this.b, this.c, this.d, this.e, this.f].join(", ") + ")" : "matrix3d(" + this._values().join(", ") + ")"; }
+		static fromMatrix(m) { return Object.assign(new this(), toMatrix(m)); }
+		static fromFloat32Array(v) { return new this(v); }
+		static fromFloat64Array(v) { return new this(v); }
+	}
+	for (const [m, p] of [["m11", "a"], ["m12", "b"], ["m21", "c"], ["m22", "d"], ["m41", "e"], ["m42", "f"]]) {
+		Object.defineProperty(DOMMatrixReadOnly.prototype, m, { get() { return this[p]; }, set(v) { this[p] = Number(v); }, configurable: true });
+	}
+	class DOMMatrix extends DOMMatrixReadOnly {
+		multiplySelf(o) { return this._mul(toMatrix(o)); }
+		preMultiplySelf(o) { return Object.assign(this, toMatrix(o)._copy()._mul(this)); }
+		translateSelf(x = 0, y = 0) { return this._mul(planeMatrix(1, 0, 0, 1, Number(x), Number(y))); }
+		scaleSelf(x, y, z, ox = 0, oy = 0) { return this._scale(x, y, ox, oy); }
+		rotateSelf(x = 0, y, z) { return this._rotate(y === undefined && z === undefined ? x : z || 0); }
+		rotateFromVectorSelf(x = 0, y = 0) { return this._rotate(Math.atan2(y, x) * 180 / Math.PI); }
+		skewXSelf(deg = 0) { return this._mul(planeMatrix(1, 0, tan(deg), 1, 0, 0)); }
+		skewYSelf(deg = 0) { return this._mul(planeMatrix(1, tan(deg), 0, 1, 0, 0)); }
+		invertSelf() { return this._invert(); }
+		setMatrixValue(css) { Object.assign(this, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, matrix3D); this._setCSS(String(css)); return this; }
+	}
+	const tan = deg => Math.tan(Number(deg) * Math.PI / 180);
+	const planeMatrix = (a, b, c, d, e, f) => new DOMMatrix([a, b, c, d, e, f]);
+	// toMatrix returns the matrix of the given values (a DOMMatrixInit).
+	function toMatrix(o) {
+		if (o instanceof DOMMatrixReadOnly) return o;
+		const m = new DOMMatrix();
+		if (o) for (const [k, p] of [["m11", "a"], ["m12", "b"], ["m21", "c"], ["m22", "d"], ["m41", "e"], ["m42", "f"]]) {
+			const v = o[p] !== undefined ? o[p] : o[k];
+			if (v !== undefined) m[p] = Number(v);
+		}
+		return m;
+	}
+	class DOMPointReadOnly {
+		constructor(x = 0, y = 0, z = 0, w = 1) { this.x = Number(x); this.y = Number(y); this.z = Number(z); this.w = Number(w); }
+		matrixTransform(m) { return toMatrix(m).transformPoint(this); }
+		toJSON() { return { x: this.x, y: this.y, z: this.z, w: this.w }; }
+		static fromPoint(p) { p = p || {}; return new this(p.x, p.y, p.z, p.w); }
+	}
+	class DOMPoint extends DOMPointReadOnly {}
+
+	class ImageData {
+		constructor(a, b, c, d) {
+			let data, w, h, settings;
+			if (ArrayBuffer.isView(a)) {
+				data = a;
+				w = b >>> 0;
+				if (!data.length || data.length % 4) throw domException("InvalidStateError", "the length of the data is not a multiple of 4");
+				if (!w || (data.length / 4) % w) throw domException("IndexSizeError", "the length of the data is not a multiple of the width");
+				h = data.length / 4 / w;
+				if (c !== undefined && (c >>> 0) !== h) throw domException("IndexSizeError", "the length of the data is not that of the size");
+				settings = d;
+			} else {
+				w = a >>> 0;
+				h = b >>> 0;
+				if (!w || !h) throw domException("IndexSizeError", "the size of an ImageData cannot be zero");
+				data = new Uint8ClampedArray(w * h * 4);
+				settings = c;
+			}
+			this.data = data;
+			this.width = w;
+			this.height = h;
+			this.colorSpace = settings && settings.colorSpace || "srgb";
+		}
+	}
+
+	const illegal = () => new TypeError("Illegal constructor");
+	class CanvasGradient {
+		constructor() { throw illegal(); }
+		addColorStop(pos, color) { D.canvasStop(this, pos, color); }
+	}
+	class CanvasPattern {
+		constructor() { throw illegal(); }
+		setTransform(m) { m = toMatrix(m); D.patternTransform(this, m.a, m.b, m.c, m.d, m.e, m.f); }
+	}
+	class TextMetrics { constructor() { throw illegal(); } }
+	class ImageBitmap {
+		constructor() { throw illegal(); }
+		close() { this.width = this.height = 0; this._closed = true; }
+	}
+	const newBitmap = (w, h) => Object.assign(Object.create(ImageBitmap.prototype), { width: w, height: h });
+
+	class Path2D {
+		constructor(path) { D.pathInit(this, path); }
+		addPath(path, m) { m = toMatrix(m); D.pathAdd(this, path, m.a, m.b, m.c, m.d, m.e, m.f); }
+	}
+	D.pathProto(Path2D.prototype);
+	// roundRect has the radii as numbers or points: one for all corners,
+	// or as for border-radius in CSS.
+	const roundRect = function roundRect(x, y, w, h, radii = 0) {
+		const list = (typeof radii === "object" && radii !== null && typeof radii[Symbol.iterator] === "function" ? Array.from(radii) : [radii]).map(r => {
+			const p = typeof r === "object" && r !== null ? [Number(r.x || 0), Number(r.y || 0)] : [Number(r), Number(r)];
+			if (p[0] < 0 || p[1] < 0) throw new RangeError("the radii of roundRect cannot be negative");
+			return p;
+		});
+		if (list.length < 1 || list.length > 4) throw new RangeError("roundRect has 1 to 4 radii");
+		const [tl, tr = tl, br = tl, bl = tr] = list;
+		D.roundRect(this, x, y, w, h, ...tl, ...tr, ...br, ...bl);
+	};
+
+	// contexts has the 2D contexts of canvases, by their object.
+	const contexts = new WeakMap();
+	function contextFor(canvas, opts) {
+		let c = contexts.get(canvas);
+		if (!c) {
+			c = Object.create((canvas instanceof OffscreenCanvas ? OffscreenCanvasRenderingContext2D : CanvasRenderingContext2D).prototype);
+			const opaque = !!(opts && opts.alpha === false);
+			D.canvasContext(c, canvas[ID] || 0, opaque, canvas.width, canvas.height);
+			Object.defineProperty(c, "canvas", { value: canvas, enumerable: true });
+			Object.defineProperty(c, "_opaque", { value: opaque });
+			contexts.set(canvas, c);
+		}
+		return c;
+	}
+	// canvasSource returns the object of the image of the given source of
+	// drawImage and others, with its width and height, or null if it is not
+	// loaded yet.
+	function canvasSource(src) {
+		if (src instanceof HTMLImageElement) {
+			const im = loadedImage(src, true);
+			if (im === false) throw domException("InvalidStateError", "the image is broken");
+			return im && { image: im, width: im.width, height: im.height };
+		}
+		if (src instanceof HTMLCanvasElement || src instanceof OffscreenCanvas) {
+			if (!src.width || !src.height) throw domException("InvalidStateError", "the canvas has no pixels");
+			return { image: contextFor(src), width: src.width, height: src.height };
+		}
+		if (src instanceof ImageBitmap) {
+			if (src._closed) throw domException("InvalidStateError", "the ImageBitmap is closed");
+			return { image: src, width: src.width, height: src.height };
+		}
+		if (src instanceof HTMLMediaElement) {
+			const im = D.videoImage(src[ID], src.currentSrc || src.src);
+			return im && { image: im, width: im.width, height: im.height };
+		}
+		throw new TypeError("the source is not an image");
+	}
+	const newGradient = (type, ...v) => { const o = Object.create(CanvasGradient.prototype); D.canvasGradient(o, type, ...v); return o; };
+	class CanvasRenderingContext2D { constructor() { throw illegal(); } }
+	class OffscreenCanvasRenderingContext2D { constructor() { throw illegal(); } }
+	for (const cls of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+		D.canvasProto(cls.prototype);
+		const setMatrix = cls.prototype._setTransform;
+		delete cls.prototype._setTransform;
+		const methods = {
+			roundRect,
+			setTransform(a, b, c, d, e, f) {
+				if (arguments.length >= 6) return setMatrix.call(this, a, b, c, d, e, f);
+				const m = toMatrix(a);
+				setMatrix.call(this, m.a, m.b, m.c, m.d, m.e, m.f);
+			},
+			getTransform() { return new DOMMatrix(D.canvasMatrix(this)); },
+			getContextAttributes() { return { alpha: !this._opaque, colorSpace: "srgb", desynchronized: false, willReadFrequently: false }; },
+			isContextLost() { return false; },
+			drawFocusIfNeeded() {},
+			createLinearGradient(x0, y0, x1, y1) { return newGradient(0, x0, y0, 0, x1, y1, 0); },
+			createRadialGradient(x0, y0, r0, x1, y1, r1) {
+				if (r0 < 0 || r1 < 0) throw domException("IndexSizeError", "the radii of a gradient cannot be negative");
+				return newGradient(1, x0, y0, r0, x1, y1, r1);
+			},
+			createConicGradient(angle, x, y) { return newGradient(2, x, y, angle, 0, 0, 0); },
+			createPattern(src, repeat) {
+				repeat = repeat === null || repeat === "" ? "repeat" : String(repeat);
+				if (!["repeat", "repeat-x", "repeat-y", "no-repeat"].includes(repeat)) throw domException("SyntaxError", "invalid repetition of a pattern: " + repeat);
+				const s = canvasSource(src);
+				return s && D.canvasPattern(Object.create(CanvasPattern.prototype), s.image, repeat === "repeat" || repeat === "repeat-x", repeat === "repeat" || repeat === "repeat-y");
+			},
+			drawImage(src, ...v) {
+				if (v.length !== 2 && v.length !== 4 && v.length < 8) throw new TypeError("drawImage has 3, 5 or 9 arguments");
+				const s = canvasSource(src);
+				if (!s) return;
+				if (v.length === 2) D.canvasDraw(this, s.image, 0, 0, s.width, s.height, v[0], v[1], s.width, s.height);
+				else if (v.length === 4) D.canvasDraw(this, s.image, 0, 0, s.width, s.height, ...v);
+				else D.canvasDraw(this, s.image, ...v);
+			},
+			measureText(text) {
+				const v = D.canvasMeasure(this, text), m = Object.create(TextMetrics.prototype);
+				["width", "actualBoundingBoxLeft", "actualBoundingBoxRight", "fontBoundingBoxAscent", "fontBoundingBoxDescent", "actualBoundingBoxAscent", "actualBoundingBoxDescent",
+					"emHeightAscent", "emHeightDescent", "hangingBaseline", "alphabeticBaseline", "ideographicBaseline"].forEach((k, i) => { m[k] = v[i]; });
+				return m;
+			},
+			createImageData(w, h) { return typeof w === "object" ? new ImageData(w.width, w.height) : new ImageData(Math.abs(w), Math.abs(h)); },
+			getImageData(x, y, w, h) { return new ImageData(new Uint8ClampedArray(D.canvasPixels(this, x, y, w, h)), Math.abs(Math.trunc(w))); },
+			putImageData(im, x, y, dx = 0, dy = 0, dw = im.width, dh = im.height) {
+				if (dw < 0) { dx += dw; dw = -dw; }
+				if (dh < 0) { dy += dh; dh = -dh; }
+				D.canvasSetPixels(this, im.data, im.width, x, y, dx, dy, dw, dh);
+			},
+		};
+		for (const m in methods) Object.defineProperty(cls.prototype, m, { value: methods[m], writable: true, configurable: true, enumerable: true });
+	}
+	Object.defineProperty(Path2D.prototype, "roundRect", { value: roundRect, writable: true, configurable: true, enumerable: true });
+
+	// encodeCanvas returns the image file of the canvas, of the given type
+	// (of those supported: PNG and JPEG), and its type.
+	const encodeCanvas = (canvas, type, quality) => {
+		const jpeg = /^image\/jpeg$/i.test(String(type));
+		return [canvas.width && canvas.height ? D.canvasEncode(contextFor(canvas), jpeg, typeof quality === "number" ? quality : undefined) : null, jpeg ? "image/jpeg" : "image/png"];
+	};
+	const HTMLCanvasElement = elementClass(["canvas"], HTMLElement, cls => {
+		for (const [p, i] of [["width", 0], ["height", 1]]) {
+			Object.defineProperty(cls.prototype, p, {
+				get() { const v = /^\s*\+?(\d+)/.exec(this.getAttribute(p) || ""); return v ? Number(v[1]) : i ? 150 : 300; },
+				set(v) { v = v >>> 0; this.setAttribute(p, String(v > 0x7fffffff ? i ? 150 : 300 : v)); },
+				configurable: true, enumerable: true,
 			});
 		}
-		measureText(text) {
-			const size = parseFloat(/(\d+(\.\d+)?)px/.exec(this.font)?.[1] || "10");
-			const width = String(text).length * size * 0.5;
-			return { width, actualBoundingBoxLeft: 0, actualBoundingBoxRight: width, actualBoundingBoxAscent: size * 0.8, actualBoundingBoxDescent: size * 0.2, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 };
-		}
-		createImageData(w, h) {
-			if (typeof w === "object") { h = w.height; w = w.width; }
-			return { width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) };
-		}
-		getImageData(x, y, w, h) { return this.createImageData(w, h); }
-		createLinearGradient() { return { addColorStop() {} }; }
-		createRadialGradient() { return { addColorStop() {} }; }
-		createConicGradient() { return { addColorStop() {} }; }
-		createPattern() { return {}; }
-		getTransform() { return new DOMMatrixStub(); }
-		getLineDash() { return []; }
-		isPointInPath() { return false; }
-		isPointInStroke() { return false; }
-		getContextAttributes() { return { alpha: true }; }
-	}
-	for (const m of ["fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "beginPath", "closePath", "moveTo", "lineTo",
-		"bezierCurveTo", "quadraticCurveTo", "arc", "arcTo", "ellipse", "rect", "roundRect", "fill", "stroke", "clip", "save", "restore",
-		"scale", "rotate", "translate", "transform", "setTransform", "resetTransform", "drawImage", "putImageData", "setLineDash", "drawFocusIfNeeded", "reset"]) {
-		CanvasRenderingContext2D.prototype[m] = function () {};
-	}
-	g.CanvasRenderingContext2D = CanvasRenderingContext2D;
-	const HTMLCanvasElement = elementClass(["canvas"], HTMLElement, cls => {
-		const contexts = new WeakMap();
-		cls.prototype.getContext = function (type) {
-			if (String(type).toLowerCase() !== "2d") return null;
-			if (!contexts.has(this)) contexts.set(this, new CanvasRenderingContext2D(this));
-			return contexts.get(this);
+		cls.prototype.getContext = function (type, opts) { return String(type) === "2d" ? contextFor(this, opts) : null; };
+		cls.prototype.toDataURL = function (type, quality) {
+			const [data, t] = encodeCanvas(this, type, quality);
+			return data ? "data:" + t + ";base64," + D.base64(data) : "data:,";
 		};
-		cls.prototype.toDataURL = function () { return "data:,"; };
-		reflect(cls, ["width", "height"]);
+		cls.prototype.toBlob = function (f, type, quality) {
+			const [data, t] = encodeCanvas(this, type, quality);
+			setTimeout(() => f(data ? new Blob([data], { type: t }) : null), 0);
+		};
 	});
-	// OffscreenCanvas is a canvas that is not in a document, with a 2D
-	// context as that of canvas elements (which draws nothing).
+	// OffscreenCanvas is a canvas that is not in a document.
 	class OffscreenCanvas extends EventTarget {
-		constructor(width, height) { super(); this.width = width >>> 0; this.height = height >>> 0; }
-		getContext(type) {
-			if (String(type).toLowerCase() !== "2d") return null;
-			if (!this._ctx) this._ctx = new CanvasRenderingContext2D(this);
-			return this._ctx;
+		constructor(width, height) { super(); this._size = [width >>> 0, height >>> 0]; }
+		get width() { return this._size[0]; }
+		set width(v) { this._size[0] = v >>> 0; this._resize(); }
+		get height() { return this._size[1]; }
+		set height(v) { this._size[1] = v >>> 0; this._resize(); }
+		_resize() { const c = contexts.get(this); if (c) D.canvasResize(c, ...this._size); }
+		getContext(type, opts) { return String(type) === "2d" ? contextFor(this, opts) : null; }
+		convertToBlob(opts) {
+			return new Promise((resolve, reject) => {
+				const [data, t] = encodeCanvas(this, opts && opts.type, opts && opts.quality);
+				if (data) resolve(new Blob([data], { type: t }));
+				else reject(domException("IndexSizeError", "the canvas has no pixels"));
+			});
 		}
-		convertToBlob(opts) { return Promise.resolve(new Blob([], { type: (opts && opts.type) || "image/png" })); }
-		transferToImageBitmap() { return { width: this.width, height: this.height, close() {} }; }
+		transferToImageBitmap() {
+			const c = contexts.get(this), [w, h] = this._size;
+			if (!c) throw domException("InvalidStateError", "the canvas has no context");
+			const b = D.cropImage(newBitmap(w, h), c, 0, 0, w, h, w, h, false, false);
+			D.canvasResize(c, w, h);
+			return b;
+		}
+	}
+	// createImageBitmap returns the image of a source (or its given part),
+	// also of a blob of an image file or an ImageData.
+	function createImageBitmap(src, ...args) {
+		const opts = (typeof args[args.length - 1] === "object" && args[args.length - 1]) || {};
+		const crop = s => {
+			if (!s) throw domException("InvalidStateError", "the image is not loaded");
+			let [x, y, w, h] = args.length >= 4 ? args.map(v => Math.trunc(Number(v))) : [0, 0, s.width, s.height];
+			if (!w || !h) throw new RangeError("the size of an ImageBitmap cannot be zero");
+			if (w < 0) { x += w; w = -w; }
+			if (h < 0) { y += h; h = -h; }
+			let rw = opts.resizeWidth, rh = opts.resizeHeight;
+			if (rw === undefined) rw = rh === undefined ? w : Math.ceil(w * rh / h);
+			if (rh === undefined) rh = opts.resizeWidth === undefined ? h : Math.ceil(h * rw / w);
+			const b = D.cropImage(newBitmap(rw, rh), s.image, x, y, w, h, rw, rh, opts.imageOrientation === "flipY", opts.resizeQuality !== "pixelated");
+			if (!b) throw domException("InvalidStateError", "the image has no pixels");
+			return b;
+		};
+		return new Promise((resolve, reject) => {
+			if (src instanceof Blob) {
+				D.decodeImage(newCallback(im => {
+					try {
+						resolve(crop(im && { image: im, width: im.width, height: im.height }));
+					} catch (e) { reject(e); }
+				}), src._data);
+			} else if (src instanceof ImageData) {
+				resolve(crop({ image: D.pixelsImage(src.data, src.width, src.height), width: src.width, height: src.height }));
+			} else resolve(crop(canvasSource(src)));
+		});
 	}
 	// BroadcastChannel sends messages to the other channels of its name in
 	// the page (the only one of its origin here), asynchronously.
@@ -2191,8 +2558,8 @@
 	// of pexels.com, whose getBBox was missing
 	const SVGElement = class extends Element {
 		getBBox() { const r = this.getBoundingClientRect(); return { x: 0, y: 0, width: r.width, height: r.height }; }
-		getScreenCTM() { return new DOMMatrixStub(); }
-		getCTM() { return new DOMMatrixStub(); }
+		getScreenCTM() { return new DOMMatrix(); }
+		getCTM() { return new DOMMatrix(); }
 		getComputedTextLength() { return this.getBoundingClientRect().width; }
 		getTotalLength() { return 0; }
 		getPointAtLength() { return { x: 0, y: 0 }; }
@@ -2203,19 +2570,9 @@
 	const SVGSVGElement = class extends SVGElement {
 		createSVGRect() { return { x: 0, y: 0, width: 0, height: 0 }; }
 		createSVGPoint() { return { x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } }; }
-		createSVGMatrix() { return new DOMMatrixStub(); }
-		createSVGTransform() { return { type: 1, matrix: new DOMMatrixStub(), setMatrix() {}, setTranslate() {}, setScale() {}, setRotate() {} }; }
+		createSVGMatrix() { return new DOMMatrix(); }
+		createSVGTransform() { return { type: 1, matrix: new DOMMatrix(), setMatrix() {}, setTranslate() {}, setScale() {}, setRotate() {} }; }
 	};
-	// DOMMatrixStub is an identity matrix, for the geometry of SVG.
-	class DOMMatrixStub {
-		constructor() { Object.assign(this, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }); }
-		multiply() { return new DOMMatrixStub(); }
-		inverse() { return new DOMMatrixStub(); }
-		translate() { return new DOMMatrixStub(); }
-		scale() { return new DOMMatrixStub(); }
-		rotate() { return new DOMMatrixStub(); }
-	}
-
 	// submitForm submits the given form, by navigating (as for a GET).
 	function submitForm(form, submitter) {
 		const method = (form.getAttribute("method") || "get").toLowerCase();
@@ -4157,6 +4514,81 @@
 	}
 	defineSimpleHandlers(FileReader, ["load", "error", "loadend", "abort"]);
 
+	// WebSocket is a connection of messages (see websocket.go).
+	const sockets = new Map(); // by their ids
+	let socketCount = 0;
+	class WebSocket extends EventTarget {
+		constructor(url, protocols) {
+			super();
+			const ps = protocols === undefined ? [] : typeof protocols === "object" && protocols !== null && protocols[Symbol.iterator] ? Array.from(protocols, String) : [String(protocols)];
+			if (new Set(ps.map(p => p.toLowerCase())).size !== ps.length || !ps.every(p => /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(p))) {
+				throw domException("SyntaxError", "Failed to construct 'WebSocket': The subprotocols are not valid.");
+			}
+			const id = ++socketCount;
+			const u = D.newSocket(id, String(url), ps);
+			if (u === undefined) throw domException("SyntaxError", "Failed to construct 'WebSocket': The URL '" + url + "' is invalid.");
+			Object.defineProperty(this, "_s", { value: { id, url: u, state: 0, protocol: "", binary: "blob", unsent: 0 } });
+			sockets.set(id, this);
+		}
+		get url() { return this._s.url; }
+		get readyState() { return this._s.state; }
+		get protocol() { return this._s.protocol; }
+		get extensions() { return ""; }
+		get bufferedAmount() { return this._s.unsent + (this._s.state < 3 ? D.socketBuffered(this._s.id) : 0); }
+		get binaryType() { return this._s.binary; }
+		set binaryType(v) { if (v === "blob" || v === "arraybuffer") this._s.binary = v; }
+		send(data) {
+			const s = this._s;
+			if (arguments.length === 0) throw new TypeError("Failed to execute 'send' on 'WebSocket': 1 argument required, but only 0 present.");
+			if (s.state === 0) throw domException("InvalidStateError", "Failed to execute 'send' on 'WebSocket': Still in CONNECTING state.");
+			if (data instanceof Blob) data = data._data;
+			else if (!(data instanceof ArrayBuffer || ArrayBuffer.isView(data))) data = String(data);
+			if (s.state === 1) D.sendSocket(s.id, data);
+			else s.unsent += typeof data === "string" ? D.encodeUTF8(data).byteLength : data.byteLength; // (it is lost)
+		}
+		close(code, reason) {
+			const s = this._s;
+			if (code !== undefined) {
+				code = Number(code);
+				if (code !== 1000 && !(code >= 3000 && code <= 4999)) throw domException("InvalidAccessError", "Failed to execute 'close' on 'WebSocket': The close code must be either 1000, or between 3000 and 4999. " + code + " is neither.");
+			}
+			reason = reason === undefined ? "" : String(reason);
+			if (D.encodeUTF8(reason).byteLength > 123) throw domException("SyntaxError", "Failed to execute 'close' on 'WebSocket': The close reason must not be greater than 123 UTF-8 bytes.");
+			if (s.state >= 2) return;
+			s.state = 2;
+			D.closeSocket(s.id, code === undefined ? (reason ? 1000 : 0) : Math.trunc(code), reason);
+		}
+	}
+	for (const [i, name] of ["CONNECTING", "OPEN", "CLOSING", "CLOSED"].entries()) {
+		Object.defineProperty(WebSocket, name, { value: i, enumerable: true });
+		Object.defineProperty(WebSocket.prototype, name, { value: i, enumerable: true });
+	}
+	defineSimpleHandlers(WebSocket, ["open", "message", "error", "close"]);
+	const socketEvents = {
+		open(ws, s, protocol) {
+			if (s.state !== 0) return; // (closed as it connected)
+			s.state = 1;
+			s.protocol = protocol;
+			ws.dispatchEvent(new Event("open"));
+		},
+		message(ws, s, data) {
+			if (s.state !== 1) return;
+			if (typeof data !== "string" && s.binary === "blob") data = new Blob([data]);
+			ws.dispatchEvent(new MessageEvent("message", { data, origin: new URL(s.url).origin }));
+		},
+		closed(ws, s, code, reason, wasClean, failed, buffered) {
+			s.state = 3;
+			s.unsent += buffered;
+			sockets.delete(s.id);
+			if (failed) ws.dispatchEvent(new Event("error"));
+			ws.dispatchEvent(new CloseEvent("close", { code, reason, wasClean }));
+		},
+	};
+	D.socketEvent = function (id, name, ...args) {
+		const ws = sockets.get(id);
+		if (ws) socketEvents[name](ws, ws._s, ...args);
+	};
+
 	class FormData {
 		constructor(form, submitter) {
 			this._list = [];
@@ -5165,7 +5597,9 @@
 		} },
 		localStorage: storageProxy("local"), sessionStorage: storageProxy("session"),
 		performance, crypto, customElements,
-		devicePixelRatio: 1, status: "", isSecureContext: true, OffscreenCanvas, BroadcastChannel,
+		devicePixelRatio: 1, status: "", isSecureContext: true, BroadcastChannel,
+		OffscreenCanvas, CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D, CanvasGradient, CanvasPattern, TextMetrics, Path2D, ImageData, ImageBitmap,
+		DOMMatrix, DOMMatrixReadOnly, WebKitCSSMatrix: DOMMatrix, DOMPoint, DOMPointReadOnly,
 		Node, Element, HTMLElement, Text, Comment, CDATASection, ProcessingInstruction, CharacterData, Document, HTMLDocument, DocumentFragment, DocumentType, Range, Window,
 		HTMLAnchorElement, HTMLAreaElement, HTMLImageElement, HTMLScriptElement, HTMLLinkElement, HTMLStyleElement,
 		HTMLMetaElement, HTMLBaseElement, HTMLIFrameElement, HTMLInputElement, HTMLTextAreaElement, HTMLSelectElement,
@@ -5183,7 +5617,7 @@
 		WheelEvent, ErrorEvent, MessageEvent, ProgressEvent, PopStateEvent, HashChangeEvent, SubmitEvent, History,
 		AnimationEvent, TransitionEvent, TouchEvent,
 		DOMTokenList, CSSStyleDeclaration, DOMRect, DOMRectReadOnly: DOMRect, Location, MediaQueryList, MediaQueryListEvent,
-		URL, URLSearchParams, Headers, Request, Response, XMLHttpRequest, XMLHttpRequestUpload, Blob, File, FileList, FileReader, FormData,
+		URL, URLSearchParams, Headers, Request, Response, WebSocket, CloseEvent, XMLHttpRequest, XMLHttpRequestUpload, Blob, File, FileList, FileReader, FormData,
 		AbortController, AbortSignal, TextEncoder, TextDecoder, DOMParser, XMLSerializer,
 		ReadableStream, ReadableStreamDefaultReader, ReadableStreamDefaultController, CountQueuingStrategy, ByteLengthQueuingStrategy,
 		WritableStream, WritableStreamDefaultWriter, WritableStreamDefaultController,
@@ -5223,6 +5657,7 @@
 		atob(s) { return D.atob(String(s)); },
 		btoa(s) { return D.btoa(String(s)); },
 		matchMedia(q) { return new MediaQueryList(q); },
+		createImageBitmap,
 		getComputedStyle,
 		getSelection() { return { rangeCount: 0, isCollapsed: true, toString() { return ""; }, removeAllRanges() {}, addRange() {}, getRangeAt() { return document.createRange(); }, collapse() {} }; },
 		alert(m) { D.log("info", "alert: " + m); },

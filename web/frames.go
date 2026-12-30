@@ -48,6 +48,7 @@ type frame struct {
 func (pg *Page) setContent(content *core.Frame) {
 	opens := pg.attachFrames(content)
 	pg.attachVideos(content)
+	pg.attachCanvases(content)
 	pg.DeleteChildren()
 	pg.AddChild(content)
 	// the pages of the frames are opened in the scene of the page

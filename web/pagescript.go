@@ -73,6 +73,9 @@ type pageScripts struct {
 	// input elements for them (*html.Node), for their widgets.
 	files sync.Map
 
+	// canvases are the canvases that the scripts have drawn on (canvas.go).
+	canvases pageCanvases
+
 	// width is the width of the viewport that the document is read for.
 	width float32
 
@@ -172,6 +175,8 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 			return ctx.MediaMatches(q)
 		},
 		Media:       pg,
+		Canvas:      ps.showCanvas,
+		Image:       ps.loadedImage,
 		Navigate:    ps.navigate,
 		Submit:      ps.submit,
 		SubmitFrame: ps.submitFrame,
@@ -560,6 +565,7 @@ func (ps *pageScripts) reread(self, children, styled []*html.Node) func() bool {
 		}
 		opens := pg.attachFrames(content)
 		pg.attachVideos(content) // (as a script sets the source of a video)
+		pg.attachCanvases(content)
 		for _, fp := range pg.frames {
 			fp.setShown()
 		}

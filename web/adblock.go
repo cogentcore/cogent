@@ -7,6 +7,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"cogentcore.org/cogent/web/script"
@@ -70,6 +71,7 @@ func init() {
 	}
 	httpClient.Transport = adBlocker{}
 	script.Transport = adBlocker{}
+	script.BlockURL = func(u *url.URL) bool { return Settings.BlockAds && adHost(u.Hostname()) }
 }
 
 // adHost returns whether the given host (without a port) is one of the

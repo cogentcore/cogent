@@ -292,6 +292,8 @@ func (e *Engine) defineNet() {
 		return goja.Undefined()
 	})
 	e.defineFetch(set)
+	e.defineSockets(set)
+	e.defineCanvas(set)
 	e.defineFiles(set)
 	set("decodeUTF8", func(call goja.FunctionCall) goja.Value {
 		b := bytesOf(call.Argument(0))

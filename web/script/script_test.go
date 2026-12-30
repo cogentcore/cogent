@@ -903,15 +903,18 @@ func htmlAttr(n *html.Node, key string) string {
 }
 
 // TestImageLoad tests that images fire load for the scripts that wait for
-// it (as the photos of bbc.com, whose placeholders are removed on it).
+// it (as the photos of bbc.com, whose placeholders are removed on it), and
+// error for one that is not in the document and cannot be loaded.
 func TestImageLoad(t *testing.T) {
-	e, _ := testEngine(t, `<html><body><img id="i" src="a.png"></body></html>`, nil)
+	e, _ := testEngine(t, `<html><body><img id="i" src="a.png"></body></html>`,
+		map[string]string{"/b.png": `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"></svg>`})
 	run(t, e, `window.got = [];
 		document.getElementById("i").addEventListener("load", () => got.push("listener"));
-		const im = new Image(); im.onload = () => got.push("onload"); im.src = "b.png";`)
+		const im = new Image(); im.onload = () => got.push("onload"); im.src = "b.png";
+		const no = new Image(); no.onload = () => got.push("wrong"); no.onerror = () => got.push("error"); no.src = "none.png";`)
 	assert.Eventually(t, func() bool {
 		v, _ := e.RunString(`got.slice().sort().join(" ")`)
-		return v == "listener onload"
+		return v == "error listener onload"
 	}, 3*time.Second, 20*time.Millisecond)
 }
 
