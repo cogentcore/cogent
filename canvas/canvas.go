@@ -532,62 +532,11 @@ func (cv *Canvas) PasteAvailFunc(bt *core.Button) {
 	bt.SetEnabled(!cv.Clipboard().IsEmpty())
 }
 
+// MakeToolbar makes the toolbar: the File menu, and buttons for editing the
+// drawing and zooming the view.
 func (cv *Canvas) MakeToolbar(p *tree.Plan) {
-	// tree.Add(p, func(w *core.FuncButton) {
-	// 	w.SetFunc(cv.UpdateAll).SetText("Update").SetIcon(icons.Update)
-	// })
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("New").SetIcon(icons.Add).
-			OnClick(func(e events.Event) {
-				ndr := cv.NewDrawing(Settings.Size)
-				ndr.PromptPhysicalSize()
-			})
-	})
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Size").SetIcon(icons.FormatSize).SetMenu(func(m *core.Scene, pos image.Point) {
-			core.NewFuncButton(m).SetFunc(cv.PromptPhysicalSize).SetText("Set size").SetIcon(icons.FormatSize)
-			core.NewFuncButton(m).SetFunc(cv.ResizeToContents).SetIcon(icons.Resize)
-		})
-	})
-
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Open recent").SetMenu(func(m *core.Scene, pos image.Point) {
-			for _, rp := range RecentPaths {
-				core.NewButton(m).SetText(rp).OnClick(func(e events.Event) {
-					cv.OpenDrawingCheck(core.Filename(rp))
-				})
-			}
-			core.NewSeparator(m)
-			core.NewButton(m).SetText("Clear recent paths").OnClick(func(e events.Event) {
-				RecentPaths = nil
-			})
-			core.NewButton(m).SetText("Edit recent paths").OnClick(func(e events.Event) {
-				cv.EditRecentPaths()
-			})
-		})
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.OpenDrawingCheck).SetText("Open").SetIcon(icons.Open)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.SaveDrawing).SetText("Save").SetIcon(icons.Save)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(cv.SaveDrawingAs).SetText("Save as").SetIcon(icons.SaveAs)
-	})
-
-	if core.TheApp.Platform() == system.Web {
-		tree.Add(p, func(w *core.FuncButton) {
-			w.SetFunc(cv.Download).SetIcon(icons.Download).
-				SetTooltip("Save the drawing and download it to your device")
-		})
-	}
-
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Export").SetIcon(icons.ExportNotes).SetMenu(func(m *core.Scene, pos image.Point) {
-			core.NewFuncButton(m).SetFunc(cv.ExportPNG).SetIcon(icons.Image)
-			core.NewFuncButton(m).SetFunc(cv.ExportPDF).SetIcon(icons.PictureAsPdf)
-		})
+	tree.AddAt(p, "file-menu", func(w *core.Button) {
+		w.SetText("File").SetMenu(func(m *core.Scene, pos image.Point) { cv.fileMenu(m) })
 	})
 
 	tree.Add(p, func(w *core.Separator) {})
@@ -644,10 +593,57 @@ func (cv *Canvas) MakeToolbar(p *tree.Plan) {
 			sv.UpdateView()
 		})
 	})
+}
 
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(core.SettingsWindow).SetText("Settings").SetIcon(icons.Settings)
-		w.SetTooltip("Canvas and system settings")
+// fileMenu adds the items of the File menu: drawings, their size, exporting
+// them, and the settings.
+func (cv *Canvas) fileMenu(m *core.Scene) {
+	core.NewButton(m).SetText("Open recent").SetIcon(icons.History).SetMenu(cv.recentMenu)
+	core.NewFuncButton(m).SetFunc(cv.OpenDrawingCheck).SetText("Open").SetIcon(icons.Open)
+	core.NewButton(m).SetText("New").SetIcon(icons.Add).OnClick(func(e events.Event) {
+		ndr := cv.NewDrawing(Settings.Size)
+		ndr.PromptPhysicalSize()
+	})
+
+	core.NewSeparator(m)
+
+	core.NewFuncButton(m).SetFunc(cv.SaveDrawing).SetText("Save").SetIcon(icons.Save)
+	core.NewFuncButton(m).SetFunc(cv.SaveDrawingAs).SetText("Save as").SetIcon(icons.SaveAs)
+	if core.TheApp.Platform() == system.Web {
+		core.NewFuncButton(m).SetFunc(cv.Download).SetIcon(icons.Download).
+			SetTooltip("Save the drawing and download it to your device")
+	}
+	core.NewButton(m).SetText("Export").SetIcon(icons.ExportNotes).SetMenu(func(m *core.Scene, pos image.Point) {
+		core.NewFuncButton(m).SetFunc(cv.ExportPNG).SetIcon(icons.Image)
+		core.NewFuncButton(m).SetFunc(cv.ExportPDF).SetIcon(icons.PictureAsPdf)
+	})
+
+	core.NewSeparator(m)
+
+	core.NewButton(m).SetText("Size").SetIcon(icons.FormatSize).SetMenu(func(m *core.Scene, pos image.Point) {
+		core.NewFuncButton(m).SetFunc(cv.PromptPhysicalSize).SetText("Set size").SetIcon(icons.FormatSize)
+		core.NewFuncButton(m).SetFunc(cv.ResizeToContents).SetIcon(icons.Resize)
+	})
+
+	core.NewSeparator(m)
+
+	core.NewFuncButton(m).SetFunc(core.SettingsWindow).SetText("Settings").SetIcon(icons.Settings).
+		SetTooltip("Canvas and system settings")
+}
+
+// recentMenu adds the [RecentPaths] to the given menu.
+func (cv *Canvas) recentMenu(m *core.Scene, pos image.Point) {
+	for _, rp := range RecentPaths {
+		core.NewButton(m).SetText(rp).OnClick(func(e events.Event) {
+			cv.OpenDrawingCheck(core.Filename(rp))
+		})
+	}
+	core.NewSeparator(m)
+	core.NewButton(m).SetText("Clear recent paths").OnClick(func(e events.Event) {
+		RecentPaths = nil
+	})
+	core.NewButton(m).SetText("Edit recent paths").OnClick(func(e events.Event) {
+		cv.EditRecentPaths()
 	})
 }
 

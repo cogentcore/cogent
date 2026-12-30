@@ -15,6 +15,7 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/math32"
+	"cogentcore.org/core/styles"
 	"cogentcore.org/core/svg"
 	"cogentcore.org/core/tree"
 	"github.com/stretchr/testify/assert"
@@ -33,9 +34,11 @@ func copyTestdata(t *testing.T, name string) string {
 	return fn
 }
 
-// newCanvas returns a new body with a canvas and its toolbar.
+// newCanvas returns a new body with a canvas and its toolbar, with a width
+// that has room for the whole drawing next to the panels.
 func newCanvas() (*core.Body, *Canvas) {
 	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(2033) })
 	cv := NewCanvas(b)
 	b.AddTopBar(func(bar *core.Frame) {
 		core.NewToolbar(bar).Maker(cv.MakeToolbar)
