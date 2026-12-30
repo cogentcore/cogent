@@ -36,6 +36,7 @@ func (e *Engine) newWorker(id int, src string) {
 	opts := Options{
 		PageURL:     u,
 		GetURL:      e.opts.GetURL,
+		GetStream:   e.opts.GetStream,
 		Storage:     e.opts.Storage,
 		Cookies:     e.opts.Cookies,
 		TaskTimeout: e.opts.TaskTimeout,
@@ -63,8 +64,15 @@ func (e *Engine) newWorker(id int, src string) {
 	e.workers[id] = w
 	e.mu.Unlock()
 	e.logf(slog.LevelDebug, "worker %s started", workerName(u))
+	get := func() (string, error) { return e.getScript(u) }
+	if strings.HasPrefix(u, "blob:") {
+		// gotten now, as scripts can revoke the URL just after they make
+		// the worker, which has the blob of it in browsers
+		code, err := e.getScript(u)
+		get = func() (string, error) { return code, err }
+	}
 	go func() {
-		code, err := e.getScript(u) // (outside of a task, as it can take time)
+		code, err := get() // (outside of a task, as it can take time)
 		if err != nil {
 			e.logf(slog.LevelWarn, "worker %s: %v", u, err)
 			e.Post(func() { e.callPrelude("workerError", id, err.Error()) })

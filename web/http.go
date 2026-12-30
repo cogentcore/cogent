@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"cogentcore.org/cogent/web/script"
 	"cogentcore.org/core/htmlcore/htmlengine"
 )
 
@@ -33,19 +34,36 @@ type postRequest struct {
 }
 
 // withCookies returns a function that gets URLs as the given one does,
-// except for http and https URLs, which it gets with the [cookies].
+// except for http and https URLs, which it gets with the [cookies]. It
+// returns the response once its headers have been gotten, and its body comes
+// as it is read, without a timeout, which [resourceCache] has for it.
 func withCookies(get func(url string) (*http.Response, error)) func(url string) (*http.Response, error) {
 	return func(url string) (*http.Response, error) {
 		if !strings.HasPrefix(url, "http:") && !strings.HasPrefix(url, "https:") {
 			return get(url)
 		}
-		return doRequest(http.MethodGet, url, nil)
+		req, err := newRequest(http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		client := *httpClient
+		client.Timeout = 0 // (it is of all of the response)
+		return script.DoLive(&client, req)
 	}
 }
 
 // doRequest makes the given request with the [httpClient], with the
 // headers of browsers ([htmlengine.SetRequestHeaders]), and with the given body, if not nil.
 func doRequest(method, url string, post *postRequest) (*http.Response, error) {
+	req, err := newRequest(method, url, post)
+	if err != nil {
+		return nil, err
+	}
+	return httpClient.Do(req)
+}
+
+// newRequest returns the request of [doRequest].
+func newRequest(method, url string, post *postRequest) (*http.Request, error) {
 	var body *bytes.Reader
 	if post != nil {
 		body = bytes.NewReader(post.body)
@@ -60,7 +78,7 @@ func doRequest(method, url string, post *postRequest) (*http.Response, error) {
 	if post != nil {
 		req.Header.Set("Content-Type", post.contentType)
 	}
-	return httpClient.Do(req)
+	return req, nil
 }
 
 // postPage opens the page of the given URL with the given POST request

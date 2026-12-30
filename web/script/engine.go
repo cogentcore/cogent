@@ -56,6 +56,11 @@ type Options struct {
 	// its scripts), as [htmlengine.Context.GetURL].
 	GetURL func(url string) (*http.Response, error)
 
+	// GetStream, if set, is used instead of GetURL for the requests of
+	// fetch. It returns the response once its headers have been gotten,
+	// and its body, which has to be closed, comes as it is read.
+	GetStream func(url string) (*http.Response, error)
+
 	// Lock and Unlock, if set, lock and unlock the widgets of the page
 	// for running a task (see [Engine.SetLock]). Lock returns false if
 	// the page is gone (as when its window is closed), which closes the
@@ -220,6 +225,10 @@ type Engine struct {
 	// shadowHosts has the hosts of the shadow roots, by their root.
 	shadowHosts map[*html.Node]*html.Node
 
+	// fetchIdle is how long the next part of the body of a response is
+	// waited for (which tests set).
+	fetchIdle time.Duration
+
 	// mu protects the fields below it, which are used by other goroutines.
 	mu      sync.Mutex
 	queue   []func()
@@ -227,7 +236,8 @@ type Engine struct {
 	closed  bool
 	timers  map[int]*time.Timer
 	timerID int
-	blobs   map[string]blob // the object URLs of blobs (URL.createObjectURL)
+	fetches map[int]*scriptFetch // the requests of fetch that are not done
+	blobs   map[string]blob      // the object URLs of blobs (URL.createObjectURL)
 
 	// mediaSources are the MediaSources of the page, by their object URLs
 	// (see mse.go).
@@ -383,7 +393,7 @@ func New(doc *html.Node, opts Options) (*Engine, error) {
 	if opts.TaskTimeout == 0 {
 		opts.TaskTimeout = 10 * time.Second
 	}
-	e := &Engine{opts: opts, doc: doc, wake: make(chan struct{}, 1), stopped: make(chan struct{}),
+	e := &Engine{fetchIdle: fetchIdle, opts: opts, doc: doc, wake: make(chan struct{}, 1), stopped: make(chan struct{}),
 		timers: map[int]*time.Timer{}, lock: opts.Lock, unlock: opts.Unlock}
 	e.nodes.init()
 	e.shadowRoots = map[*html.Node]*html.Node{}
@@ -516,6 +526,7 @@ func (e *Engine) Close() {
 	close(e.wake)
 	e.closeWorkers()
 	e.closeMediaSources()
+	e.closeFetches()
 }
 
 var errClosed = errors.New("the page is closed")

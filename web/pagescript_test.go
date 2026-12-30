@@ -465,6 +465,33 @@ func TestScriptsResize(t *testing.T) {
 	})
 }
 
+// TestScriptsMediaChange tests that a media query list gets a change event
+// when the size of the viewport makes it match, and link.disabled.
+func TestScriptsMediaChange(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><p id="out">none</p><link id="l"><script>
+			let n = 0;
+			const mq = matchMedia("(max-width: 600px)"), was = mq.matches;
+			mq.onchange = e => { n++; document.getElementById("out").textContent = "changed " + was + " to " + e.matches + " " + n; };
+			const l = document.getElementById("l");
+			l.disabled = true;
+		</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		b.AsyncLock()
+		ps := pg.scripts
+		b.AsyncUnlock()
+		v, err := ps.engine.RunString(`l.disabled + " " + l.hasAttribute("disabled")`)
+		assert.NoError(t, err)
+		assert.Equal(t, "true true", v)
+		ps.engine.Post(func() {
+			ps.width = 500 // as for a narrower window (see Page.readMedia)
+			ps.engine.Changed()
+		})
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "changed false to true 1") }), pageTexts(b, pg))
+	})
+}
+
 // TestScriptsResizeOnce tests that the scripts get one resize event for a
 // change of the size of the viewport, also when their resize listener does
 // not read it and changes the page (as that of pkg.go.dev), which got a
@@ -1704,5 +1731,108 @@ func TestScriptsShadowDOM(t *testing.T) {
 		if assert.NotNil(t, host) {
 			assert.InDelta(t, 7*pg.pxDots(), host.Styles.Padding.Top.Dots, 0.5, ":host")
 		}
+	})
+}
+
+// TestAbsoluteNoFlowSpace tests that an absolute element (as a list of links
+// to skip to the parts of the page) takes no space from the items of a page
+// that is a grid, whose track has a minimum of 0.
+func TestAbsoluteNoFlowSpace(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body style="display: grid; grid-template-columns: minmax(0, 1fr); margin: 0">` +
+			`<ul style="position: absolute; width: 300px"><li>skip</li></ul><div id="main">hello there</div></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, core.Locked(b, func() {
+		found := false
+		pg.WalkDown(func(n tree.Node) bool {
+			wb := core.AsWidget(n)
+			if wb == nil || found {
+				return tree.Break
+			}
+			if wb.Property("id") == "main" {
+				found = true
+				assert.InDelta(t, pg.Geom.Size.Actual.Content.X, wb.Geom.Size.Actual.Total.X, 30)
+			}
+			return tree.Continue
+		})
+		assert.True(t, found)
+	}))
+}
+
+// TestScriptsLiveFetch tests that a page shows the parts of a response that
+// it fetches as they come (as an answer of a chat), and that closing the
+// page ends the request.
+func TestScriptsLiveFetch(t *testing.T) {
+	next, ended := make(chan bool), make(chan bool, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/answer" {
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, `<html><body><p id="out">none</p><script>
+				(async () => {
+					const r = await fetch("/answer");
+					let s = "";
+					for await (const x of r.body.pipeThrough(new TextDecoderStream())) {
+						s += x;
+						document.getElementById("out").textContent = s;
+					}
+				})();
+			</script></body></html>`)
+			return
+		}
+		for _, s := range []string{"Hello", " there"} {
+			io.WriteString(w, s)
+			w.(http.Flusher).Flush()
+			select {
+			case <-next:
+			case <-r.Context().Done():
+				ended <- true
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		shows := func(want string) bool {
+			return eventually(func() bool { return pageTexts(b, pg) == want })
+		}
+		assert.True(t, shows("Hello"), pageTexts(b, pg))
+		next <- true
+		assert.True(t, shows("Hello there"), pageTexts(b, pg))
+		pg.scripts.engine.Close()
+		select {
+		case <-ended:
+		case <-time.After(3 * time.Second):
+			t.Error("the request goes on")
+		}
+	})
+}
+
+// TestScriptsBlobImage tests an image whose source is the object URL of a
+// blob of the bytes of an image.
+func TestScriptsBlobImage(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><img id="im"><script>
+			const s = atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+			const bytes = Uint8Array.from(s, c => c.charCodeAt(0));
+			document.getElementById("im").src = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+		</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		assert.True(t, eventually(func() bool {
+			b.AsyncLock()
+			defer b.AsyncUnlock()
+			found := false
+			pg.WalkDown(func(n tree.Node) bool {
+				if im, ok := n.(*core.Image); ok && im.Image != nil && im.Image.Bounds().Dx() == 1 {
+					found = true
+				}
+				return tree.Continue
+			})
+			return found
+		}), "the image is shown")
 	})
 }

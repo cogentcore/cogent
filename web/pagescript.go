@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"net/http"
 	"net/url"
 	neturl "net/url"
 	"os"
@@ -133,12 +134,21 @@ type loadTimes struct {
 }
 
 // newPageScripts returns the scripts of the given parsed document of the
-// page, which was gotten with the given context, for the given final URL.
-func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, openedBy string, start time.Time) (*pageScripts, error) {
+// page, which was gotten with the given context, for the given final URL,
+// whose fetch requests are gotten with the given function.
+func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, openedBy string, start time.Time, getStream func(url string) (*http.Response, error)) (*pageScripts, error) {
 	ps := &pageScripts{pg: pg, doc: doc, base: ctx, width: ctx.MediaWidth, height: ctx.MediaHeight, start: start}
+	get := ctx.GetURL
+	ctx.GetURL = func(u string) (*http.Response, error) {
+		if strings.HasPrefix(u, "blob:") && ps.engine != nil {
+			return ps.engine.BlobResponse(u) // (as for images that scripts have made)
+		}
+		return get(u)
+	}
 	e, err := script.New(doc, script.Options{
 		PageURL:       final,
 		GetURL:        ctx.GetURL,
+		GetStream:     getStream,
 		Render:        ps.render,
 		Restyle:       ps.restyle,
 		Reread:        ps.reread,
@@ -146,18 +156,27 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 		ElementAt:     ps.elementAt,
 		ComputedStyle: ps.computedStyle,
 		Viewport:      ps.viewport,
-		MediaMatches:  func(q string) bool { return ps.context().MediaMatches(q) },
-		Media:         pg,
-		Navigate:      ps.navigate,
-		Submit:        ps.submit,
-		SubmitFrame:   ps.submitFrame,
-		PushState:     ps.pushState,
-		Storage:       localStorage,
-		Cookies:       cookies,
-		Log:           ps.log,
-		Trace:         func() bool { return Settings.VerboseConsole },
-		Parent:        pg.parentEngine,
-		FrameOf:       pg.frameEngine,
+		MediaMatches: func(q string) bool {
+			if ps.seen == (math32.Vector2{}) {
+				ps.viewport() // (they get the changes of it: see resizeIfNeeded)
+			}
+			// (it records the query, which the layout checks; see checkMedia)
+			ctx := ps.context()
+			ctx.LockStyles()
+			defer ctx.UnlockStyles()
+			return ctx.MediaMatches(q)
+		},
+		Media:       pg,
+		Navigate:    ps.navigate,
+		Submit:      ps.submit,
+		SubmitFrame: ps.submitFrame,
+		PushState:   ps.pushState,
+		Storage:     localStorage,
+		Cookies:     cookies,
+		Log:         ps.log,
+		Trace:       func() bool { return Settings.VerboseConsole },
+		Parent:      pg.parentEngine,
+		FrameOf:     pg.frameEngine,
 	})
 	if err != nil {
 		return nil, err
@@ -1538,7 +1557,12 @@ func (pg *Page) openScripts(ctx *htmlengine.Context, page []byte, final string, 
 	// its resources, in parallel, as it is read
 	prefetch(ctx.PrefetchURLs(doc), ctx.GetURL, ctx.WebFonts, ctx.ImageCache, canceled)
 	parsed := time.Since(lt.start)
-	ps, err := pg.newPageScripts(ctx, doc, final, openedBy, lt.start)
+	ps, err := pg.newPageScripts(ctx, doc, final, openedBy, lt.start, func(u string) (*http.Response, error) {
+		if canceled() {
+			return nil, errStopped
+		}
+		return cache.Stream(u)
+	})
 	if err != nil {
 		slog.Error("web: running the scripts of the page", "url", final, "err", err)
 		ctx.Scripting = false

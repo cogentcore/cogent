@@ -6,6 +6,7 @@ package script
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -194,7 +195,7 @@ func (e *Engine) defineNet() {
 		}
 		e.timerID++
 		u := fmt.Sprintf("blob:%s/%d-%d", origin(e.opts.PageURL), time.Now().UnixNano(), e.timerID)
-		e.blobs[u] = blob{data: str(call, 0), typ: str(call, 1)}
+		e.blobs[u] = blob{data: string(bytesOf(call.Argument(0))), typ: str(call, 1)}
 		return vm.ToValue(u)
 	})
 	set("revokeObjectURL", func(call goja.FunctionCall) goja.Value {
@@ -289,90 +290,17 @@ func (e *Engine) defineNet() {
 		}
 		return goja.Undefined()
 	})
-	// fetch gets the given URL with the given method, headers (an array of
-	// names and values) and body (a string or undefined) in another
-	// goroutine, and calls the callback of the given id with the status,
-	// status text, headers, body (ArrayBuffer), final URL, and error.
-	set("fetch", func(call goja.FunctionCall) goja.Value {
-		cb := int(call.Argument(0).ToInteger())
-		u, err := resolveURL(str(call, 1), e.baseURL())
-		method := strings.ToUpper(str(call, 2))
-		var headers []string
-		if h, ok := call.Argument(3).Export().([]any); ok {
-			for _, v := range h {
-				headers = append(headers, fmt.Sprint(v))
-			}
-		}
-		var body []byte
-		hasBody := false
-		if b := call.Argument(4); !goja.IsUndefined(b) && !goja.IsNull(b) {
-			hasBody = true
-			if ab, ok := b.Export().(goja.ArrayBuffer); ok {
-				body = ab.Bytes()
-			} else {
-				body = []byte(b.String())
-			}
-		}
-		credentials := call.Argument(5).ToBoolean()
-		if err != nil {
-			e.callBack(cb, 0, "", nil, nil, "", err.Error())
-			return goja.Undefined()
-		}
-		go func() {
-			start := time.Now()
-			resp, err := e.request(u, method, headers, body, hasBody, credentials)
-			// failed requests are in the console, as in browsers (as those
-			// that a captcha makes, which says only that something went
-			// wrong)
-			m := method
-			if m == "" {
-				m = "GET"
-			}
-			if err != nil {
-				e.logf(slog.LevelWarn, "%s %s: %v", m, logURL(u), err)
-				e.callBack(cb, 0, "", nil, nil, "", err.Error())
-				return
-			}
-			defer resp.Body.Close()
-			data, err := io.ReadAll(resp.Body)
-			if resp.StatusCode >= 400 {
-				e.logf(slog.LevelWarn, "%s %s: %s%s", m, logURL(u), resp.Status, errorBody(resp, data))
-			}
-			if err != nil {
-				e.callBack(cb, 0, "", nil, nil, "", err.Error())
-				return
-			}
-			if e.tracing() {
-				typ := ""
-				if ct := resp.Header.Get("Content-Type"); ct != "" {
-					typ = ", " + ct
-				}
-				e.tracef("%s %s (%d bytes): %d, %d bytes%s, %v", m, logURL(u), len(body), resp.StatusCode, len(data),
-					typ, time.Since(start).Round(time.Millisecond))
-			}
-			var hs []any
-			for k, vs := range resp.Header {
-				hs = append(hs, strings.ToLower(k), strings.Join(vs, ", "))
-			}
-			final := u
-			if resp.Request != nil && resp.Request.URL != nil {
-				final = resp.Request.URL.String()
-			}
-			text := http.StatusText(resp.StatusCode)
-			e.Post(func() {
-				_, err := e.callback(goja.Undefined(), vm.ToValue(cb), vm.ToValue(resp.StatusCode), vm.ToValue(text),
-					vm.NewArray(hs...), vm.ToValue(vm.NewArrayBuffer(data)), vm.ToValue(final), goja.Null())
-				e.reportError(err)
-			})
-		}()
-		return goja.Undefined()
-	})
+	e.defineFetch(set)
 	set("decodeUTF8", func(call goja.FunctionCall) goja.Value {
 		b := bytesOf(call.Argument(0))
 		if !utf8.Valid(b) {
 			b = bytes.ToValidUTF8(b, []byte("�"))
 		}
 		return vm.ToValue(string(b))
+	})
+	// base64 returns the base64 encoding of the given bytes.
+	set("base64", func(call goja.FunctionCall) goja.Value {
+		return vm.ToValue(base64.StdEncoding.EncodeToString(bytesOf(call.Argument(0))))
 	})
 	set("encodeUTF8", func(call goja.FunctionCall) goja.Value {
 		return vm.ToValue(vm.NewArrayBuffer([]byte(str(call, 0))))
@@ -471,8 +399,9 @@ func logURL(u string) string {
 // client. A GET with headers is a request of data (as the JSON of the
 // page_data of github.com, with Accept: application/json, which GetURL,
 // without them, got as 406 Not Acceptable, and which its cache kept). The
-// cookies of other origins are sent if credentials.
-func (e *Engine) request(u, method string, headers []string, body []byte, hasBody, credentials bool) (*http.Response, error) {
+// cookies of other origins are sent if credentials. The body of the response
+// comes as it is read if live (see [DoLive]).
+func (e *Engine) request(ctx context.Context, u, method string, headers []string, body []byte, hasBody, credentials, live bool) (*http.Response, error) {
 	if strings.HasPrefix(u, "blob:") {
 		return e.blobResponse(u)
 	}
@@ -480,9 +409,12 @@ func (e *Engine) request(u, method string, headers []string, body []byte, hasBod
 		return dataResponse(u)
 	}
 	if (method == "" || method == "GET") && !hasBody && len(headers) == 0 && e.opts.GetURL != nil {
+		if live && e.opts.GetStream != nil {
+			return e.opts.GetStream(u)
+		}
 		return e.opts.GetURL(u)
 	}
-	req, err := http.NewRequest(method, u, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -506,10 +438,14 @@ func (e *Engine) request(u, method string, headers []string, body []byte, hasBod
 	// by default (not with the requests of a page to other sites), unless
 	// the request is with credentials (as the APIs of Google, of other
 	// hosts, which were 401 Unauthorized without its cookies).
-	client := &http.Client{Timeout: 30 * time.Second, Transport: Transport}
+	client := &http.Client{Transport: Transport}
 	if credentials || origin(u) == origin(e.opts.PageURL) {
 		client.Jar = e.opts.Cookies
 	}
+	if live {
+		return DoLive(client, req)
+	}
+	client.Timeout = 30 * time.Second
 	return client.Do(req)
 }
 
@@ -984,6 +920,10 @@ func (e *Engine) ControlState(n *html.Node) (value string, hasValue, checked, ha
 type blob struct {
 	data, typ string
 }
+
+// BlobResponse returns a response with the data of the given blob: URL of
+// the scripts of the page, as for an image of it.
+func (e *Engine) BlobResponse(u string) (*http.Response, error) { return e.blobResponse(u) }
 
 // blobResponse returns a response with the data of the given blob: URL,
 // or an error if there is none (as when it was revoked).

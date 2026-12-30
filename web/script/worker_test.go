@@ -48,6 +48,23 @@ func TestWorker(t *testing.T) {
 	assert.Contains(t, *logs, "INFO: [worker https://example.com/w.js] in worker")
 }
 
+// TestWorkerRevokedURL tests that a worker runs the blob of its URL when the
+// URL is revoked just after the worker is made, as in browsers.
+func TestWorkerRevokedURL(t *testing.T) {
+	e, _ := testEngine(t, `<html><body></body></html>`, nil)
+	loaded := make(chan bool, 1)
+	e.Load(func() { loaded <- true })
+	<-loaded
+	run(t, e, `
+		window.got = "";
+		const u = URL.createObjectURL(new Blob(["postMessage('ran')"], { type: "text/javascript" }));
+		const w = new Worker(u);
+		w.onmessage = e => { got = e.data; };
+		URL.revokeObjectURL(u);`)
+	assert.Eventually(t, func() bool { return run(t, e, `got`) == "ran" }, 3*time.Second, 10*time.Millisecond)
+	e.Wait()
+}
+
 // TestTransferPorts tests message ports that are transferred to a worker
 // and to the window of a frame (as reCAPTCHA talks to them, which it timed
 // out waiting for without them): the moved port is in the ports of the
