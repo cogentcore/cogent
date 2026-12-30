@@ -376,8 +376,16 @@ func (cv *Canvas) SaveDrawing() error { //types:add
 	if cv.Filename != "" {
 		return cv.SaveDrawingAs(cv.Filename)
 	}
-	core.CallFunc(cv, cv.SaveDrawingAs)
+	svgFilename(core.NewSoloFuncButton(cv).SetFunc(cv.SaveDrawingAs)).CallFunc()
 	return nil
+}
+
+// svgFilename configures the first argument of the given button, which is
+// the filename of a drawing, for .svg files: the file picker shows those, and
+// adds the extension to the name of a new file without it.
+func svgFilename(fb *core.FuncButton) *core.FuncButton {
+	fb.Args[0].SetTag(`extension:".svg"`)
+	return fb
 }
 
 // SaveDrawingAs saves .svg drawing to given filename
@@ -599,7 +607,7 @@ func (cv *Canvas) MakeToolbar(p *tree.Plan) {
 // them, and the settings.
 func (cv *Canvas) fileMenu(m *core.Scene) {
 	core.NewButton(m).SetText("Open recent").SetIcon(icons.History).SetMenu(cv.recentMenu)
-	core.NewFuncButton(m).SetFunc(cv.OpenDrawingCheck).SetText("Open").SetIcon(icons.Open)
+	svgFilename(core.NewFuncButton(m).SetFunc(cv.OpenDrawingCheck)).SetText("Open").SetIcon(icons.Open)
 	core.NewButton(m).SetText("New").SetIcon(icons.Add).OnClick(func(e events.Event) {
 		ndr := cv.NewDrawing(Settings.Size)
 		ndr.PromptPhysicalSize()
@@ -608,7 +616,7 @@ func (cv *Canvas) fileMenu(m *core.Scene) {
 	core.NewSeparator(m)
 
 	core.NewFuncButton(m).SetFunc(cv.SaveDrawing).SetText("Save").SetIcon(icons.Save)
-	core.NewFuncButton(m).SetFunc(cv.SaveDrawingAs).SetText("Save as").SetIcon(icons.SaveAs)
+	svgFilename(core.NewFuncButton(m).SetFunc(cv.SaveDrawingAs)).SetText("Save as").SetIcon(icons.SaveAs)
 	if core.TheApp.Platform() == system.Web {
 		core.NewFuncButton(m).SetFunc(cv.Download).SetIcon(icons.Download).
 			SetTooltip("Save the drawing and download it to your device")
