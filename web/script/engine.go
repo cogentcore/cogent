@@ -1272,6 +1272,11 @@ func (e *Engine) run(name, src string) {
 
 // compile compiles the given script, rewriting it if needed (see [Engine.run]).
 func (e *Engine) compile(name, src string) (*goja.Program, error) {
+	if strings.Contains(src, litTemplates) {
+		if lowered, err := lower(src, name); err == nil {
+			src = lowered
+		}
+	}
 	prog, err := goja.Compile(name, rewriteImports(src, name), false)
 	if err == nil {
 		return prog, nil

@@ -167,10 +167,16 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 	}
 	res := api.Transform(src, opts)
 	isAsync := false
+	names := "" // code for the names of the exports of one with a top-level await
 	if len(res.Errors) > 0 && strings.Contains(res.Errors[0].Text, "Top-level await") {
-		if async, err := asyncModule(src, u); err == nil {
+		if async, exports, err := asyncModule(src, u); err == nil {
 			res = api.Transform(async, opts)
 			isAsync = true
+			// (before its imports, which copy the names of what they get:
+			// it can import itself, as the main script of MDN, which got
+			// no exports, so that its menus and its search did not open)
+			nj, _ := json.Marshal(exports)
+			names = "__async.names(" + string(nj) + "); "
 		}
 	}
 	if len(res.Errors) > 0 {
@@ -209,7 +215,7 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 		pairs = append(pairs, string(sj)+": "+string(rj))
 	}
 	// on one line before the code, so that its lines are those of errors
-	script := "__defineModule(" + quoteJS(u) + ", {" + strings.Join(pairs, ", ") + "}, function (exports, require, module, __async) { \"use strict\"; " + out + "\n}, " + strconv.FormatBool(isAsync) + ");"
+	script := "__defineModule(" + quoteJS(u) + ", {" + strings.Join(pairs, ", ") + "}, function (exports, require, module, __async) { \"use strict\"; " + names + out + "\n}, " + strconv.FormatBool(isAsync) + ");"
 	return script, urls, nil
 }
 
@@ -221,8 +227,9 @@ var exportList = regexp.MustCompile(`(?:^|\n)export \{([^{}]*)\};\s*$`)
 // has a top-level await, with its code in an async function, which the
 // registry calls (__async) and waits for, as esbuild does not support a
 // top-level await in the CommonJS format. The function is given one that
-// sets the exports, as functions that return their current values.
-func asyncModule(src, u string) (string, error) {
+// sets the exports, as functions that return their current values. It also
+// returns the names of the exports.
+func asyncModule(src, u string) (string, []string, error) {
 	// esbuild first bundles the module on its own, for its exports to be
 	// in one statement. The specifiers of its imports are marked, to find
 	// their statements, as a string can have the text of one.
@@ -246,14 +253,15 @@ func asyncModule(src, u string) (string, error) {
 		}}},
 	})
 	if len(res.Errors) > 0 {
-		return "", buildError(res.Errors)
+		return "", nil, buildError(res.Errors)
 	}
 	if len(res.OutputFiles) == 0 {
-		return "", errors.New("no output")
+		return "", nil, errors.New("no output")
 	}
 	code := string(res.OutputFiles[0].Contents)
 
 	// the exports
+	names := []string{}
 	var getters []string
 	if m := exportList.FindStringSubmatchIndex(code); m != nil {
 		for _, ex := range strings.Split(code[m[2]:m[3]], ",") {
@@ -264,6 +272,7 @@ func asyncModule(src, u string) (string, error) {
 			if !ok {
 				as = name
 			}
+			names = append(names, strings.Trim(as, `"`))
 			getters = append(getters, as+": () => "+name)
 		}
 		code = code[:m[0]]
@@ -279,7 +288,7 @@ func asyncModule(src, u string) (string, error) {
 		start := max(strings.LastIndex(code[:i], "\nimport "), strings.LastIndex(code[:i], "\nexport ")) + 1
 		end := strings.Index(code[i:], ";\n")
 		if end < 0 {
-			return "", errors.New("import statement not found")
+			return "", nil, errors.New("import statement not found")
 		}
 		end += i + 2
 		body.WriteString(code[:start])
@@ -287,5 +296,5 @@ func asyncModule(src, u string) (string, error) {
 		code = code[end:]
 	}
 	body.WriteString(code)
-	return imports.String() + "__async(async (__exports) => { __exports({" + strings.Join(getters, ", ") + "});\n" + body.String() + "\n});\n", nil
+	return imports.String() + "__async(async (__exports) => { __exports({" + strings.Join(getters, ", ") + "});\n" + body.String() + "\n});\n", names, nil
 }

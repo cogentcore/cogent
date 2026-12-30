@@ -2566,16 +2566,59 @@
 	defineSimpleHandlers(MediaSource, ["sourceopen", "sourceended", "sourceclose"]);
 
 	const HTMLDetailsElement = elementClass(["details"], HTMLElement, cls => reflect(cls, [], ["open"]));
+	// openDialogs are the dialogs that scripts have opened, in order, with
+	// the elements that had the focus before.
+	const openDialogs = [];
+	// opened gives the focus to the element of the given dialog, that has
+	// been opened, with autofocus, or to the first that can have it, as in
+	// browsers (as the field of the search dialog of MDN).
+	function opened(d) {
+		if (!openDialogs.some(o => o.dialog === d)) openDialogs.push({ dialog: d, focused });
+		const can = [...d.querySelectorAll("input, textarea, select, button, a[href], [tabindex], [contenteditable]")].filter(el =>
+			!el.disabled && el.type !== "hidden" && el.getAttribute("tabindex") !== "-1" && !el.closest("[hidden], [inert]"));
+		const el = can.find(el => el.hasAttribute("autofocus")) || can[0];
+		if (el) el.focus();
+	}
+	// topDialog returns the last open dialog for which the given function
+	// returns true, if any.
+	function topDialog(f) {
+		for (let i = openDialogs.length - 1; i >= 0; i--) {
+			const d = openDialogs[i].dialog;
+			if (!d.open || !d.isConnected) openDialogs.splice(i, 1); // (closed by its attribute, or removed)
+			else if (f(d)) return d;
+		}
+		return null;
+	}
+	const isModal = d => d.hasAttribute("data-htmlcore-modal");
+	// inFlat returns whether the given node is in the given element as it is
+	// rendered: in its shadow tree, or its slots, too.
+	function inFlat(el, n) {
+		while (n && n !== el) n = n.assignedSlot || (n instanceof ShadowRoot ? n.host : n.parentNode);
+		return !!n;
+	}
 	const HTMLDialogElement = elementClass(["dialog"], HTMLElement, cls => {
 		reflect(cls, [], ["open"]);
 		// a modal dialog is marked for the :modal selector of the style
 		// sheets (htmlcore.ModalAttr), which is in the top layer
-		cls.prototype.show = function () { this.open = true; };
-		cls.prototype.showModal = function () { this.setAttribute("data-htmlcore-modal", ""); this.open = true; };
+		cls.prototype.show = function () { this.open = true; opened(this); };
+		cls.prototype.showModal = function () { this.setAttribute("data-htmlcore-modal", ""); this.open = true; opened(this); };
+		// requestClose closes the dialog unless a listener of its cancel
+		// event prevents it, as for the Escape key
+		cls.prototype.requestClose = function (v) {
+			if (this.open && this.dispatchEvent(new Event("cancel", { cancelable: true }))) this.close(v);
+		};
 		cls.prototype.close = function (v) {
 			if (!this.open) return;
 			this.removeAttribute("data-htmlcore-modal");
 			this.open = false;
+			const d = openDialogs.find(d => d.dialog === this);
+			if (d) {
+				// the focus goes back to what had it before, if it is in the dialog
+				openDialogs.splice(openDialogs.indexOf(d), 1);
+				if (focused && inFlat(this, focused)) {
+					if (d.focused && d.focused.isConnected) d.focused.focus(); else focused.blur();
+				}
+			}
 			this.returnValue = v === undefined ? this.returnValue || "" : String(v);
 			this.dispatchEvent(new Event("close"));
 		};
@@ -3341,13 +3384,23 @@
 		};
 		// a module with a top-level await calls this with its code (see
 		// asyncModule), which is done when the promise is
+		let values = null, names = []; // the functions of its exports, by name, once it runs
+		const define = () => {
+			const x = m.module.exports;
+			if (!x.__esModule) Object.defineProperty(x, "__esModule", { value: true });
+			for (const k of names) if (!Object.hasOwn(x, k)) Object.defineProperty(x, k, {
+				get() {
+					if (!values) throw new ReferenceError("Cannot access '" + k + "' before initialization");
+					return values[k]();
+				}, enumerable: true, configurable: true,
+			});
+		};
 		const runAsync = f => {
-			if (!m.module.exports.__esModule) Object.defineProperty(m.module.exports, "__esModule", { value: true });
-			m.promise = f(getters => {
-				for (const k of Object.keys(getters)) Object.defineProperty(m.module.exports, k, { get: getters[k], enumerable: true, configurable: true });
-			}).then(() => { m.promise = null; }, e => { m.promise = null; m.error = e; throw e; });
+			define(); // (a module with an export * has another object by now)
+			m.promise = f(getters => { values = getters; }).then(() => { m.promise = null; }, e => { m.promise = null; m.error = e; throw e; });
 			m.promise.catch(() => {}); // (it is reported by what imports it)
 		};
+		runAsync.names = n => { names = n; define(); };
 		try {
 			m.factory.call(undefined, m.module.exports, req, m.module, runAsync);
 		} catch (e) {
@@ -5855,9 +5908,22 @@
 	// dispatch dispatches a trusted event from the app (as a click) to the
 	// node of the given id, returning whether its default was prevented.
 	D.dispatch = function (id, type, init) {
-		const t = wrap(id);
+		let t = wrap(id);
 		if (!t) return false;
 		init = init || {};
+		// (the dialog that a click outside of it closes, if it was open before)
+		let dismiss = null, outside = false;
+		if (type === "click") {
+			const modal = topDialog(isModal);
+			dismiss = topDialog(d => (d.getAttribute("closedby") || "").toLowerCase() === "any");
+			if (modal && !inFlat(modal, t)) {
+				// the page is inert under a modal dialog: the click is on its
+				// backdrop, and does nothing else
+				t = modal;
+				outside = true;
+			}
+			if (dismiss && inFlat(dismiss, t) && !(outside && dismiss === t)) dismiss = null;
+		}
 		let ev;
 		const opts = Object.assign({ bubbles: true, cancelable: true, view: g }, init);
 		if (/^pointer/.test(type)) ev = new PointerEvent(type, opts);
@@ -5878,11 +5944,19 @@
 		}
 		t.dispatchEvent(ev);
 		if (type === "keydown" && !ev.defaultPrevented && t === focused && editable(t)) typeKey(t, ev);
-		if (type === "click" && !ev.defaultPrevented) {
+		if (type === "keydown" && !ev.defaultPrevented && ev.key === "Escape") {
+			const d = topDialog(d => {
+				const by = (d.getAttribute("closedby") || "").toLowerCase();
+				return by === "any" || by === "closerequest" || (isModal(d) && by !== "none");
+			});
+			if (d) d.requestClose();
+		}
+		if (dismiss) dismiss.requestClose();
+		if (type === "click" && !ev.defaultPrevented && !outside) {
 			summaryActivation(t);
 			labelActivation(t);
 		}
-		return ev.defaultPrevented;
+		return ev.defaultPrevented || outside;
 	};
 
 	// summaryActivation does the default action of a click on the given

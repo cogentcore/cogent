@@ -163,6 +163,53 @@ func TestDialogModal(t *testing.T) {
 	assert.Empty(t, *logs)
 }
 
+// TestDialogFocusAndDismiss tests that a dialog that opens gives the focus
+// to its element with autofocus, or its first one that can have it, and
+// gives it back when it closes, by the Escape key (unless its cancel event is
+// prevented) or a click outside of it with closedby="any" (as the search of
+// MDN), which does nothing else while the dialog is modal.
+func TestDialogFocusAndDismiss(t *testing.T) {
+	e, logs := testEngine(t, `<html><body><input id="in"><a id="out" href="x">out</a><dialog id="d" closedby="any"><button id="b">b</button><p id="p">x</p><input id="q" autofocus></dialog>
+		<dialog id="d2"><button id="b2">b</button></dialog></body></html>`, nil)
+	dispatch := func(id, typ string, props map[string]any) bool {
+		var n *html.Node
+		for d := range e.doc.Descendants() {
+			for _, a := range d.Attr {
+				if a.Key == "id" && a.Val == id {
+					n = d
+				}
+			}
+		}
+		done := make(chan bool, 1)
+		e.Dispatch(n, typ, props, func(prevented bool) { done <- prevented })
+		return <-done
+	}
+	escape := map[string]any{"key": "Escape"}
+	run(t, e, `window.$ = id => document.getElementById(id); window.outs = 0; $("out").addEventListener("click", () => outs++); $("in").focus(); 0`)
+	state := `[document.activeElement.id, $("d").open, $("d2").open].join()`
+
+	assert.Equal(t, "q,true,false", run(t, e, `$("d").showModal(); `+state), "autofocus")
+	dispatch("d", "keydown", escape)
+	assert.Equal(t, "in,false,false", run(t, e, state), "Escape gives the focus back")
+
+	run(t, e, `$("d2").addEventListener("cancel", e => e.preventDefault(), { once: true }); $("d2").showModal(); 0`)
+	dispatch("b2", "keydown", escape)
+	assert.Equal(t, "b2,false,true", run(t, e, state), "cancel prevented")
+	assert.True(t, dispatch("out", "click", nil), "the page is inert")
+	assert.Equal(t, "b2,false,true", run(t, e, state), "without closedby")
+	dispatch("b2", "keydown", escape)
+	assert.Equal(t, "in,false,false", run(t, e, state))
+
+	run(t, e, `$("d").showModal(); 0`)
+	dispatch("p", "click", nil)
+	assert.Equal(t, "q,true,false", run(t, e, state), "a click in the dialog")
+	dispatch("out", "click", nil)
+	assert.Equal(t, "in,false,false,0", run(t, e, `[`+state+`, outs].join()`), "a click outside of it")
+	dispatch("out", "click", nil)
+	assert.Equal(t, "1", run(t, e, `String(outs)`), "the page is not inert after it")
+	assert.Empty(t, *logs)
+}
+
 // TestResizeObserverChanges tests that a ResizeObserver reports the size
 // of its target when it is observed and again when it changes (as the
 // header of edition.cnn.com, which sizes itself by its ad slot as that is

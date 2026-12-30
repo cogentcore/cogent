@@ -1773,6 +1773,23 @@ func TestQueryHost(t *testing.T) {
 	assert.Equal(t, "1:a b 1:in 1:in 2:in 1:a b 0:", v)
 }
 
+// TestTaggedTemplateKeys tests that the strings of a tagged template are the
+// same key of a WeakMap and a Map each time that it runs, as Lit needs (for
+// the components of MDN), in modules and in classic scripts with it.
+func TestTaggedTemplateKeys(t *testing.T) {
+	const code = `const id = s => s, keys = new WeakMap(), map = new Map(), f = x => id` + "`a${x}b`" + `, g = () => id` + "`a${1}b`" + `;
+		keys.set(f(1), 1); map.set(f(1), 2);
+		log.push([keys.get(f(2)), map.get(f(3)), keys.get(g()), f(1) === f(2), f(1).raw[0], ` + "`x${1}y`" + `].join());`
+	e, logs := testEngine(t, `<html><body><script>window.log = [];</script>
+		<script type="module">`+code+`</script>
+		<script>{ const _$litType$ = 1; `+code+` }</script></body></html>`, nil)
+	loaded := make(chan bool, 1)
+	e.Load(func() { loaded <- true })
+	<-loaded
+	assert.Equal(t, "1,2,,true,a,x1y|1,2,,true,a,x1y", run(t, e, `log.join("|")`))
+	assert.Empty(t, *logs)
+}
+
 // TestTopLevelAwait tests modules with a top-level await (as those of the
 // WebGPU samples), which what imports them waits for.
 func TestTopLevelAwait(t *testing.T) {
@@ -1783,6 +1800,10 @@ func TestTopLevelAwait(t *testing.T) {
 			log.push("main " + [def(), n, new K().v, all.n, all.extra]);
 			inc();
 			log.push("live " + n);
+		</script>
+		<script type="module">
+			import { ids } from "./self.js";
+			log.push("ids " + ids);
 		</script>
 		<script type="module">
 			const v = await new Promise(r => setTimeout(() => r(7), 10));
@@ -1799,6 +1820,8 @@ const s = ` + "`\nimport \"no\";\nexport { got };\n`" + `;
 log.push("tla end " + s.length);`,
 		"/base.js": `log.push("base"); export const base = 1;`,
 		"/all.js":  `log.push("all"); export * from "./tla.js"; export const extra = await 5;`,
+		// (as the main script of MDN, which imports itself)
+		"/self.js": `export const ids = [3, 4]; import * as me from "./self.js"; log.push("self " + Object.keys(me) + me.ids.length); await 0;`,
 		"/bad.js":  `await 0; throw new Error("oops");`,
 	})
 	loaded := make(chan bool, 1)
@@ -1808,7 +1831,7 @@ log.push("tla end " + s.length);`,
 	assert.Eventually(t, func() bool {
 		v, _ := e.RunString(`log.join("|")`)
 		s, _ := v.(string)
-		for _, want := range []string{"base|tla start", "main d,2,k,2,5|live 3", "v8|", "v9", "ok 53", "err oops"} {
+		for _, want := range []string{"base|tla start", "main d,2,k,2,5|live 3", "v8|", "v9", "ok 53", "err oops", "self ids2", "ids 3,4"} {
 			if !strings.Contains(s, want) {
 				return false
 			}

@@ -175,10 +175,18 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 				ps.viewport() // (they get the changes of it: see resizeIfNeeded)
 			}
 			// (it records the query, which the layout checks; see checkMedia)
+			width, _ := ps.viewportSize()
 			ctx := ps.context()
 			ctx.LockStyles()
 			defer ctx.UnlockStyles()
 			ctx.ScriptMotion = !Settings.reduceMotion()
+			if width > 0 && width != ctx.MediaWidth {
+				// the page is not read for this width yet, but the scripts
+				// have it: they get the changes of their queries by the
+				// event for it, only once (as Wikipedia, which kept its
+				// panels hidden, as in a narrow window)
+				return ctx.MediaMatchesWidth(q, width)
+			}
 			return ctx.MediaMatches(q)
 		},
 		Media:       pg,

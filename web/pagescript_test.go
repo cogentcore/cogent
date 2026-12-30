@@ -493,6 +493,23 @@ func TestScriptsMediaChange(t *testing.T) {
 	})
 }
 
+// TestScriptsMediaChangeRead tests that a media query list gets its change
+// event also when the page is read again for the same query in its style
+// sheet (as Wikipedia, which hid its panels in a narrow window, and did not
+// show them again).
+func TestScriptsMediaChangeRead(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><head><style>@media (max-width: 600px) { p { color: red } }</style></head><body><p id="out">none</p><script>
+			const out = document.getElementById("out"), mq = matchMedia("(max-width: 600px)");
+			mq.addEventListener("change", e => { out.textContent = "changed to " + e.matches + " " + mq.matches + " at " + (innerWidth < 600); });
+		</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		narrowPage(b, pg)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "changed to true true at true") }), pageTexts(b, pg))
+	})
+}
+
 // TestScriptsResizeOnce tests that the scripts get one resize event for a
 // change of the size of the viewport, also when their resize listener does
 // not read it and changes the page (as that of pkg.go.dev), which got a
@@ -891,6 +908,52 @@ func TestScriptsFocusAndKeys(t *testing.T) {
 			return got == "down h 72, up h, down i 73, up hi"
 		}, 3*time.Second, 20*time.Millisecond, "the keys")
 		t.Logf("got %v", got)
+	})
+}
+
+// TestScriptsSearchDialog tests a menu and a search dialog as those of MDN:
+// the menu is in a slot of a component that is hidden until it is opened,
+// with a rule for the host without an attribute, and the first key typed
+// after a click opens the dialog goes to its field.
+func TestScriptsSearchDialog(t *testing.T) {
+	b, pg := newScriptPage(t, map[string]string{
+		"/": `<html><body><x-d><template shadowrootmode="open"><style>:host { display: contents } :host(:not([loaded], :focus-within)) slot[name=menu] { display: none }</style>
+			<slot></slot><slot name="menu" hidden></slot></template><button id="b">menu</button><div slot="menu">the panel</div></x-d>
+			<button id="open" style="display:block">search</button><x-s><template shadowrootmode="open"><dialog closedby="any"><input type="search" autofocus></dialog></template></x-s><script>
+			const x = document.querySelector("x-d"), d = document.querySelector("x-s").shadowRoot.querySelector("dialog");
+			x.setAttribute("loaded", "");
+			document.getElementById("open").addEventListener("click", () => { x.shadowRoot.querySelector("[name=menu]").hidden = false; d.showModal(); });</script></body></html>`,
+	})
+	core.RenderImage(b, func() { settle(pg) }, func() {
+		assert.NotContains(t, pageTexts(b, pg), "the panel")
+		b.AsyncLock()
+		var c image.Point
+		pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+			if cwb.Property("id") == "open" {
+				c = cwb.Geom.TotalBBox.Min.Add(cwb.Geom.TotalBBox.Size().Div(2))
+			}
+			return tree.Continue
+		})
+		b.AsyncUnlock()
+		ev := b.Scene.RenderWindow().SystemWindow.Events()
+		ev.MouseButton(events.MouseDown, events.Left, c, 0)
+		ev.MouseButton(events.MouseUp, events.Left, c, 0)
+		assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "the panel") }))
+		settle(pg)
+		for _, r := range "abc" {
+			ev.KeyChord(r, 0, 0)
+			time.Sleep(100 * time.Millisecond) // as typed by a person
+		}
+		assert.True(t, eventually(func() bool {
+			got, _ := pg.scripts.engine.RunString(`d.open + " " + d.querySelector("input").value`)
+			return got == "true abc"
+		}), "the text typed")
+		ev.Key(events.KeyDown, 0, key.CodeEscape, 0)
+		ev.Key(events.KeyUp, 0, key.CodeEscape, 0)
+		assert.True(t, eventually(func() bool {
+			got, _ := pg.scripts.engine.RunString(`d.open`)
+			return got == false
+		}), "closed by Escape")
 	})
 }
 
