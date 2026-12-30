@@ -25,6 +25,7 @@ import (
 	"unicode"
 
 	"cogentcore.org/cogent/web/script"
+	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/cursors"
@@ -67,6 +68,10 @@ type pageScripts struct {
 
 	// ctx is the context that the document was last read with.
 	ctx *htmlengine.Context
+
+	// files are the paths of the files that the user has chosen, by the
+	// input elements for them (*html.Node), for their widgets.
+	files sync.Map
 
 	// width is the width of the viewport that the document is read for.
 	width float32
@@ -170,6 +175,7 @@ func (pg *Page) newPageScripts(ctx *htmlengine.Context, doc *html.Node, final, o
 		Navigate:    ps.navigate,
 		Submit:      ps.submit,
 		SubmitFrame: ps.submitFrame,
+		ChooseFiles: ps.chooseFile,
 		PushState:   ps.pushState,
 		Storage:     localStorage,
 		Cookies:     cookies,
@@ -870,7 +876,9 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 		return
 	}
 	e := ps.engine
-	if form := ancestorForm(n); form != nil && e.HasListener(form, "submit") || isSubmitter(n) && e.HasListener(n, "click") {
+	// (also of a form with files, which the scripts have, as the files of an
+	// input that is not shown, or that they set)
+	if form := ancestorForm(n); form != nil && (e.HasListener(form, "submit") || hasFileInput(form)) || isSubmitter(n) && e.HasListener(n, "click") {
 		// the scripts get the click of a submit button, and the submit
 		// event of the form, which they can prevent (as to send it
 		// themselves); otherwise the form is submitted as it is in HTML
@@ -911,6 +919,14 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 			if hasValue {
 				x.SetCurrentValue(value)
 			}
+		case *core.FileButton:
+			// (the path, which the scripts do not have, or only the name of
+			// a file that they made)
+			name := value[strings.LastIndexByte(value, '\\')+1:]
+			if path, ok := ps.files.Load(n); ok && filepath.Base(path.(string)) == name {
+				name = path.(string)
+			}
+			x.SetFilename(name)
 		}
 	}
 	switch x := w.(type) {
@@ -957,6 +973,9 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 			e.Dispatch(n, "input", map[string]any{"value": fmt.Sprint(x.CurrentItem.Value)}, nil)
 			e.Dispatch(n, "change", map[string]any{"value": fmt.Sprint(x.CurrentItem.Value)}, nil)
 		})
+		return
+	case *core.FileButton:
+		x.OnChange(func(ev events.Event) { ps.setFile(n, x.Filename) })
 		return
 	case *core.Frame, *core.Button: // buttons that are not submitters (as the toggles of menus)
 	default:
@@ -1285,6 +1304,69 @@ func (ps *pageScripts) submit(url, contentType string, body []byte) {
 	}
 	pg.openedBy = "a form of " + pg.currentURL()
 	pg.openPost(url, &postRequest{contentType: contentType, body: body}, historyNew, 0, 0)
+}
+
+// hasFileInput returns whether the given form has an input for files.
+func hasFileInput(form *html.Node) bool {
+	for n := range form.Descendants() {
+		if n.Data == "input" && strings.EqualFold(strings.TrimSpace(htmlengine.GetAttr(n, "type")), "file") {
+			return true
+		}
+	}
+	return false
+}
+
+// setFile sets the file of the given input element to that of the given
+// path, which the user has chosen, for the scripts of the page.
+func (ps *pageScripts) setFile(n *html.Node, path string) {
+	if path == "" {
+		return
+	}
+	ps.files.Store(n, path)
+	go func() {
+		info, err := os.Stat(path)
+		if err == nil && info.IsDir() {
+			err = errors.New(path + " is a folder")
+		}
+		var data []byte
+		if err == nil {
+			data, err = os.ReadFile(path)
+		}
+		if err != nil {
+			slog.Error("web: the file for the page can not be read", "err", err)
+			return
+		}
+		name := filepath.Base(path)
+		ps.engine.SetFiles(n, []script.File{{Name: name, Type: htmlengine.FileType(name), Modified: info.ModTime(), Data: data}})
+	}()
+}
+
+// chooseFile opens a dialog for the file of the given input element, which
+// a script has clicked (as for an input that is not shown).
+func (ps *pageScripts) chooseFile(n *html.Node) {
+	pg := ps.pg
+	if !pg.AsyncLockIfShown() {
+		return
+	}
+	defer pg.AsyncUnlock()
+	if pg.scripts != ps {
+		return
+	}
+	path := ""
+	if p, ok := ps.files.Load(n); ok {
+		path = p.(string)
+	}
+	d := core.NewBody("Select file")
+	d.DeleteChildByName("body-title") // the file picker has its own title
+	fp := core.NewFilePicker(d).SetFilename(path).SetExtensions(htmlengine.AcceptExtensions(htmlengine.GetAttr(n, "accept")))
+	d.AddTopBar(func(bar *core.Frame) {
+		core.NewToolbar(bar).Maker(fp.MakeToolbar)
+	})
+	d.AddBottomBar(func(bar *core.Frame) {
+		d.AddCancel(bar)
+		d.AddOK(bar).OnClick(func(e events.Event) { ps.setFile(n, fp.SelectedFile()) })
+	})
+	d.RunWindowDialog(pg)
 }
 
 // submitFrame opens the page of the given URL in the frame of the given

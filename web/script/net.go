@@ -209,16 +209,17 @@ func (e *Engine) defineNet() {
 		if err != nil {
 			return goja.Undefined()
 		}
+		body := bytes.Clone(bytesOf(call.Argument(2)))
 		// in the frame of an iframe that the form targets, if any
 		if id := call.Argument(3); !goja.IsUndefined(id) && !goja.IsNull(id) && e.opts.SubmitFrame != nil {
 			if n := e.nodes.node(int(id.ToInteger())); n != nil {
 				post := call.Argument(4).ToBoolean()
-				go e.opts.SubmitFrame(n, u, str(call, 1), []byte(str(call, 2)), post) // after the task
+				go e.opts.SubmitFrame(n, u, str(call, 1), body, post) // after the task
 				return goja.Undefined()
 			}
 		}
 		if e.opts.Submit != nil {
-			go e.opts.Submit(u, str(call, 1), []byte(str(call, 2))) // after the task
+			go e.opts.Submit(u, str(call, 1), body) // after the task
 		}
 		return goja.Undefined()
 	})
@@ -291,6 +292,7 @@ func (e *Engine) defineNet() {
 		return goja.Undefined()
 	})
 	e.defineFetch(set)
+	e.defineFiles(set)
 	set("decodeUTF8", func(call goja.FunctionCall) goja.Value {
 		b := bytesOf(call.Argument(0))
 		if !utf8.Valid(b) {
@@ -401,20 +403,20 @@ func logURL(u string) string {
 // without them, got as 406 Not Acceptable, and which its cache kept). The
 // cookies of other origins are sent if credentials. The body of the response
 // comes as it is read if live (see [DoLive]).
-func (e *Engine) request(ctx context.Context, u, method string, headers []string, body []byte, hasBody, credentials, live bool) (*http.Response, error) {
+func (e *Engine) request(ctx context.Context, u, method string, headers []string, body io.Reader, credentials, live bool) (*http.Response, error) {
 	if strings.HasPrefix(u, "blob:") {
 		return e.blobResponse(u)
 	}
 	if strings.HasPrefix(u, "data:") {
 		return dataResponse(u)
 	}
-	if (method == "" || method == "GET") && !hasBody && len(headers) == 0 && e.opts.GetURL != nil {
+	if (method == "" || method == "GET") && body == nil && len(headers) == 0 && e.opts.GetURL != nil {
 		if live && e.opts.GetStream != nil {
 			return e.opts.GetStream(u)
 		}
 		return e.opts.GetURL(u)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
 		return nil, err
 	}
@@ -856,6 +858,7 @@ func (e *Engine) write(s string) {
 // preventDefault), for the app to do it otherwise (as following a link).
 func (e *Engine) Dispatch(n *html.Node, typ string, props map[string]any, after func(prevented bool)) {
 	e.Post(func() {
+		e.userEvent(typ)
 		v, err := e.dispatch(goja.Undefined(), e.vm.ToValue(e.nodes.id(n)), e.vm.ToValue(typ), e.vm.ToValue(props))
 		e.reportError(err)
 		prevented := err == nil && v.ToBoolean()

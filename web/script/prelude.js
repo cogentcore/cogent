@@ -1412,8 +1412,50 @@
 		Object.defineProperty(cls.prototype, "labels", { get() { const id = this.id; return id ? document.querySelectorAll("label[for='" + id + "']") : list([]); } });
 	}
 
+	// FileList is the files of a file input (as an array, for item).
+	class FileList extends Array {
+		item(i) { return i < this.length ? this[i] : null; }
+	}
+	const inputFiles = new WeakMap(); // the FileList of each file input that has files
+
+	// setFiles sets the files of the input element of the given id to those
+	// that the user chose (arrays of the name, type, time and data).
+	D.setFiles = function (id, files) {
+		const el = wrap(id);
+		if (!el) return;
+		inputFiles.set(el, FileList.from(files, ([name, type, lastModified, data]) => new File([data], name, { type, lastModified })));
+		changedState(el);
+		for (const t of ["input", "change"]) {
+			const ev = new Event(t, { bubbles: true });
+			ev.isTrusted = true;
+			el.dispatchEvent(ev);
+		}
+	};
+
 	const HTMLInputElement = elementClass(["input"], HTMLElement, cls => {
 		controlValue(cls, function () { return this.getAttribute("value") || (this.type === "checkbox" || this.type === "radio" ? "on" : ""); });
+		// the value of a file input is the name of its first file, with the
+		// path that browsers give it, which scripts can only make empty
+		const value = Object.getOwnPropertyDescriptor(cls.prototype, "value");
+		Object.defineProperty(cls.prototype, "value", {
+			get() {
+				if (this.type !== "file") return value.get.call(this);
+				const fs = this.files;
+				return fs.length ? "C:\\fakepath\\" + fs[0].name : "";
+			},
+			set(v) {
+				if (this.type !== "file") { value.set.call(this, v); return; }
+				if (v !== "" && v !== null && v !== undefined) throw domException("InvalidStateError", "the value of a file input can only be set to the empty string");
+				if (inputFiles.delete(this)) changedState(this);
+			},
+			configurable: true,
+		});
+		Object.defineProperty(cls.prototype, "files", {
+			get() { return this.type === "file" ? inputFiles.get(this) || new FileList() : null; },
+			set(fs) { if (this.type === "file" && fs) { inputFiles.set(this, FileList.from(fs)); changedState(this); } },
+			configurable: true,
+		});
+		cls.prototype.showPicker = function () { if (this.type === "file" && !this.disabled) D.chooseFiles(this[ID]); };
 		reflect(cls, ["placeholder", "pattern", "min", "max", "step", "accept", "list", "inputMode", "alt"], ["multiple"]);
 		reflectURL(cls, ["src"]);
 		Object.defineProperty(cls.prototype, "type", {
@@ -1451,6 +1493,7 @@
 				this.dispatchEvent(new Event("change", { bubbles: true }));
 			} else if (ok && (t === "submit" || t === "image") && this.form) this.form.requestSubmit(this);
 			else if (ok && t === "reset" && this.form) this.form.reset();
+			else if (ok && t === "file") this.showPicker();
 		};
 	});
 	const HTMLTextAreaElement = elementClass(["textarea"], HTMLElement, cls => {
@@ -1615,7 +1658,7 @@
 		};
 		cls.prototype.reset = function () {
 			if (!this.dispatchEvent(new Event("reset", { bubbles: true, cancelable: true }))) return;
-			for (const el of this.elements) { values.delete(el); checks.delete(el); }
+			for (const el of this.elements) { values.delete(el); checks.delete(el); inputFiles.delete(el); }
 			changedState(this);
 		};
 		cls.prototype.checkValidity = function () { return true; };
@@ -2177,6 +2220,7 @@
 	function submitForm(form, submitter) {
 		const method = (form.getAttribute("method") || "get").toLowerCase();
 		const action = form.action || location.href;
+		const multipart = ((submitter && submitter.getAttribute("formenctype")) || form.getAttribute("enctype") || "").toLowerCase() === "multipart/form-data";
 		const fd = new FormData(form);
 		if (submitter && submitter.name) fd.append(submitter.name, submitter.value);
 		const q = new URLSearchParams();
@@ -2196,7 +2240,8 @@
 				u.search = "?" + q.toString();
 				D.submit(u.href, "", "", frame[ID], false);
 			} else {
-				D.submit(action, "application/x-www-form-urlencoded", q.toString(), frame[ID], true);
+				const [body, type] = multipart ? encodeFormData(fd) : [q.toString(), "application/x-www-form-urlencoded"];
+				D.submit(action, type, body, frame[ID], true);
 			}
 			return;
 		}
@@ -2204,12 +2249,9 @@
 			const u = new URL(action);
 			u.search = "?" + q.toString();
 			location.href = u.href;
-		} else if ((form.getAttribute("enctype") || "").toLowerCase() === "multipart/form-data") {
-			// the files of the form are not sent, only their names
-			const boundary = "----CogentFormBoundary" + Math.random().toString(36).slice(2);
-			let body = "";
-			for (const [k, v] of fd) body += "--" + boundary + '\r\nContent-Disposition: form-data; name="' + k.replace(/"/g, "%22") + '"\r\n\r\n' + (typeof v === "string" ? v : v.name || "") + "\r\n";
-			D.submit(action, "multipart/form-data; boundary=" + boundary, body + "--" + boundary + "--\r\n");
+		} else if (multipart) {
+			const [body, type] = encodeFormData(fd);
+			D.submit(action, type, body);
 		} else {
 			D.submit(action, "application/x-www-form-urlencoded", q.toString());
 		}
@@ -3622,15 +3664,34 @@
 		_flat() { const a = []; for (const [k, v] of this._m) a.push(k, v); return a; }
 	}
 
-	function bodyBytes(body) {
-		if (body === undefined || body === null) return undefined;
-		if (typeof body === "string" || body instanceof ReadableStream) return body;
-		if (body instanceof URLSearchParams) return body.toString();
-		if (body instanceof FormData) { const q = new URLSearchParams(); for (const [k, v] of body) q.append(k, typeof v === "string" ? v : ""); return q.toString(); }
-		if (body instanceof Blob) return body._data.slice(0);
-		if (body instanceof ArrayBuffer) return body;
-		if (ArrayBuffer.isView(body)) return body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
-		return String(body);
+	// extractBody returns the data of the given body of a request or response
+	// (a string, an ArrayBuffer, a ReadableStream, or undefined), and its
+	// content type, if it has one.
+	function extractBody(body) {
+		if (body === undefined || body === null) return [undefined, ""];
+		if (body instanceof ReadableStream) return [body, ""];
+		if (body instanceof URLSearchParams) return [body.toString(), "application/x-www-form-urlencoded;charset=UTF-8"];
+		if (body instanceof FormData) return encodeFormData(body);
+		if (body instanceof Blob) return [body._data.slice(0), body.type];
+		if (body instanceof ArrayBuffer) return [body, ""];
+		if (ArrayBuffer.isView(body)) return [body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength), ""];
+		return [String(body), "text/plain;charset=UTF-8"];
+	}
+
+	// encodeFormData returns the data of the given FormData, with its files,
+	// as an ArrayBuffer, and its content type: multipart/form-data.
+	function encodeFormData(fd) {
+		const boundary = "----CogentFormBoundary" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+		const lines = v => v.replace(/\r\n|\r|\n/g, "\r\n");
+		const escape = v => v.replace(/\r/g, "%0D").replace(/\n/g, "%0A").replace(/"/g, "%22");
+		const parts = [];
+		for (const [k, v] of fd._list) {
+			const head = "--" + boundary + '\r\nContent-Disposition: form-data; name="' + escape(lines(k)) + '"';
+			if (typeof v === "string") parts.push(head + "\r\n\r\n" + lines(v) + "\r\n");
+			else parts.push(head + '; filename="' + escape(v.name) + '"\r\nContent-Type: ' + (v.type || "application/octet-stream") + "\r\n\r\n", v, "\r\n");
+		}
+		parts.push("--" + boundary + "--\r\n");
+		return [new Blob(parts)._data, "multipart/form-data; boundary=" + boundary];
 	}
 
 	// LiveBody is the body of a response of fetch that comes as it is read,
@@ -3698,7 +3759,19 @@
 		json() { return this.text().then(t => JSON.parse(t)); }
 		arrayBuffer() { return this._consume().then(b => typeof b === "string" ? D.encodeUTF8(b) : b); }
 		blob() { return this._consume().then(b => new Blob([b], { type: this.headers.get("content-type") || "" })); }
-		formData() { return this.text().then(t => { const f = new FormData(); for (const [k, v] of new URLSearchParams(t)) f.append(k, v); return f; }); }
+		formData() {
+			const type = this.headers.get("content-type") || "";
+			const f = new FormData();
+			if (/^\s*multipart\/form-data/i.test(type)) {
+				return this.arrayBuffer().then(b => {
+					const parts = D.parseMultipart(b, type);
+					if (!parts) throw new TypeError("the body is not valid form data");
+					for (const [k, name, type, data] of parts) f.append(k, name === null ? D.decodeUTF8(data) : new File([data], name, { type }));
+					return f;
+				});
+			}
+			return this.text().then(t => { for (const [k, v] of new URLSearchParams(t)) f.append(k, v); return f; });
+		}
 		get body() {
 			if (!this._stream) {
 				if ((this._body === undefined && !this._live) || this.status === 204 || this.status === 205 || this.status === 304) return null;
@@ -3734,7 +3807,11 @@
 				: { url: new URL(String(input), D.baseURL()).href, method: "GET", headers: new Headers(), body: undefined, signal: null, credentials: "same-origin", mode: "cors", cache: "default" };
 			if (init.method) st.method = String(init.method).toUpperCase();
 			if (init.headers) st.headers = new Headers(init.headers);
-			if (init.body !== undefined) st.body = bodyBytes(init.body);
+			if (init.body !== undefined) {
+				const [data, type] = extractBody(init.body);
+				st.body = data;
+				if (type && !st.headers.has("content-type")) st.headers.set("content-type", type);
+			}
 			if (init.signal !== undefined) st.signal = init.signal || null;
 			if (init.credentials) st.credentials = init.credentials;
 			if (init.mode) st.mode = init.mode;
@@ -3759,10 +3836,12 @@
 		constructor(body, init) {
 			super();
 			init = init || {};
-			this._setBody(bodyBytes(body));
+			const [data, type] = extractBody(body);
+			this._setBody(data);
 			this.status = init.status === undefined ? 200 : init.status;
 			this.statusText = init.statusText || "";
 			this.headers = new Headers(init.headers);
+			if (type && !this.headers.has("content-type")) this.headers.set("content-type", type);
 			this.ok = this.status >= 200 && this.status < 300;
 			this.url = "";
 			this.redirected = false;
@@ -3779,9 +3858,10 @@
 	// withCredentials, as the APIs of Google on clients6.google.com).
 	// It returns the id of the request. The response can be live if live (see
 	// LiveBody), and is otherwise gotten whole.
-	function goFetch(url, method, headers, body, cb, credentials, live) {
+	// The body of the request is written after it if upload (see sendStream).
+	function goFetch(url, method, headers, body, cb, credentials, live, upload) {
 		const id = newCallback(cb);
-		D.fetch(id, url, method, headers, body, !!credentials, !!live);
+		D.fetch(id, url, method, headers, body, !!credentials, !!live, !!upload);
 		return id;
 	}
 
@@ -3801,14 +3881,19 @@
 	function fetch(input, init) {
 		let req;
 		try { req = requestState.get(new Request(input, init)); } catch (e) { return Promise.reject(e); }
-		const send = () => new Promise((resolve, reject) => {
-			const signal = req.signal;
-			if (signal && signal.aborted) { reject(signal.reason); return; }
+		const signal = req.signal;
+		if (signal && signal.aborted) {
+			if (req.body instanceof ReadableStream) settle(req.body.cancel(signal.reason), ignore, ignore);
+			return Promise.reject(signal.reason);
+		}
+		// send sends the request with the given body, or one that is written
+		// after it if upload, and calls sent, if set, with its id
+		const send = (body, upload, sent) => new Promise((resolve, reject) => {
 			let done = false, id = 0;
 			const aborted = () => { done = true; signal.removeEventListener("abort", aborted); D.cancelFetch(id); reject(signal.reason); };
 			if (signal) signal.addEventListener("abort", aborted);
-			noteEmptyBody(req.method, req.url, init && init.body !== undefined ? init.body : input instanceof Request ? requestState.get(input).body : undefined, req.body);
-			id = goFetch(req.url, req.method, req.headers._flat(), req.body, (status, statusText, headers, body, final, err, live) => {
+			if (!upload) noteEmptyBody(req.method, req.url, init && init.body !== undefined ? init.body : input instanceof Request ? requestState.get(input).body : undefined, body);
+			id = goFetch(req.url, req.method, req.headers._flat(), body, (status, statusText, headers, body, final, err, live) => {
 				if (done) return;
 				done = true;
 				if (signal) signal.removeEventListener("abort", aborted);
@@ -3820,25 +3905,96 @@
 				r.url = final;
 				r.redirected = final !== req.url;
 				resolve(r);
-			}, req.credentials === "include", true);
+			}, req.credentials === "include", true, upload);
+			if (sent) sent(id);
 		});
-		// (a stream is read first, as the request is sent whole)
-		if (req.body instanceof ReadableStream) return settle(readBytes(req.body), body => { req.body = body; return send(); });
-		return send();
+		if (req.body instanceof ReadableStream) return sendStream(req.body, signal, send);
+		return send(req.body);
 	}
 
+	// uploadGrace is how long the end of a stream for the body of a request
+	// is waited for (in ms), and uploadStart how much of it, before the
+	// request is sent with the body written after it. One that ends before
+	// that is sent whole, with its length, which some servers need.
+	const uploadGrace = 30, uploadStart = 1 << 20;
+
+	// sendStream sends a request with the given stream as its body, until
+	// the given signal, if any, aborts, with the send function of fetch, and
+	// returns the promise of its response.
+	function sendStream(stream, signal, send) {
+		return new Promise((resolve, reject) => {
+			const reader = stream.getReader();
+			let chunks = [], size = 0, id = 0, timer = 0, ended = false;
+			let last = Promise.resolve(true); // whether more can be written, after what has been
+			const write = data => last = settle(last, ok => ok && new Promise(r => D.writeFetch(id, newCallback(r), data)));
+			// end stops waiting, and cancels the stream with the given error, if any
+			const end = e => {
+				if (ended) return;
+				ended = true;
+				clearTimer(timer);
+				if (signal) signal.removeEventListener("abort", aborted);
+				if (e) settle(reader.cancel(e), ignore, ignore);
+			};
+			const aborted = () => { end(signal.reason); reject(signal.reason); };
+			if (signal) signal.addEventListener("abort", aborted);
+			const start = () => {
+				clearTimer(timer);
+				settle(send(undefined, true, i => { id = i; }), resolve, e => { end(e); reject(e); });
+				if (size) write(joinBytes(chunks));
+				chunks = [];
+			};
+			timer = setTimer(start, uploadGrace, [], false);
+			settle((async () => {
+				for (;;) {
+					const r = await reader.read();
+					if (ended) return;
+					if (r.done) break;
+					if (!(r.value instanceof Uint8Array)) throw new TypeError("the chunk of the body is not a Uint8Array");
+					if (id) {
+						if (!await write(r.value.slice().buffer)) { end(new TypeError("the request has ended")); return; }
+						continue;
+					}
+					chunks.push(r.value.slice());
+					size += r.value.length;
+					if (size >= uploadStart) { start(); await last; }
+				}
+				end();
+				if (id) write(undefined);
+				else settle(send(joinBytes(chunks)), resolve, reject);
+			})(), ignore, e => {
+				end(e);
+				if (id) D.cancelFetch(id);
+				reject(e);
+			});
+		});
+	}
+
+	// The response of an XMLHttpRequest that does not come at once is read as
+	// it comes (see LiveBody), with its text so far in responseText.
+	class XMLHttpRequestUpload extends EventTarget {}
 	class XMLHttpRequest extends EventTarget {
 		constructor() {
 			super();
-			this.readyState = 0; this.status = 0; this.statusText = ""; this.responseText = ""; this.response = null;
-			this.responseType = ""; this.responseURL = ""; this.timeout = 0; this.withCredentials = false;
-			this._headers = new Headers(); this._respHeaders = new Headers(); this._aborted = false;
-			this.upload = new EventTarget();
+			this.readyState = 0; this.responseType = ""; this.timeout = 0; this.withCredentials = false;
+			this.upload = new XMLHttpRequestUpload();
+			this._reset();
+		}
+		// _reset removes the response.
+		_reset() {
+			this.status = 0; this.statusText = ""; this.responseURL = "";
+			this._respHeaders = new Headers();
+			this._headers = new Headers();
+			this._chunks = []; // the data, as Uint8Arrays
+			this._texts = []; // and as text, if the response is
+			this._loaded = 0;
+			this._data = undefined; // all of it, when it is done
+			this._response = undefined;
 		}
 		open(method, url) {
+			this._cancel();
+			this._reset();
 			this._method = String(method).toUpperCase();
 			this._url = new URL(String(url), D.baseURL()).href;
-			this._aborted = false;
 			this._setState(1);
 		}
 		setRequestHeader(k, v) { this._headers.append(k, v); }
@@ -3846,38 +4002,108 @@
 		getAllResponseHeaders() { let s = ""; this._respHeaders.forEach((v, k) => { s += k + ": " + v + "\r\n"; }); return s; }
 		overrideMimeType() {}
 		_setState(s) { this.readyState = s; this.dispatchEvent(new Event("readystatechange")); }
+		_isText() { return !this.responseType || this.responseType === "text"; }
+		get responseText() {
+			if (!this._isText()) return this._data ? D.decodeUTF8(this._data) : "";
+			if (this._texts.length > 1) this._texts = [this._texts.join("")];
+			return this._texts[0] || "";
+		}
+		get response() {
+			if (this._isText()) return this.responseText;
+			if (!this._data) return null;
+			if (this._response === undefined) {
+				this._response = null;
+				switch (this.responseType) {
+					case "json": try { this._response = JSON.parse(this.responseText); } catch (e) {} break;
+					case "arraybuffer": this._response = this._data; break;
+					case "blob": this._response = new Blob([this._data], { type: this._respHeaders.get("content-type") || "" }); break;
+					case "document": this._response = new DOMParser().parseFromString(this.responseText, "text/html"); break;
+					default: this._response = this.responseText;
+				}
+			}
+			return this._response;
+		}
+		// _cancel ends the request that is not done, if any, and returns
+		// whether there is one.
+		_cancel() {
+			const id = this._id;
+			this._id = 0;
+			clearTimer(this._timer);
+			if (id) D.cancelFetch(id);
+			return !!id;
+		}
+		// _fail ends the request with an event of the given type.
+		_fail(type) {
+			const uploading = this._uploading;
+			this._cancel();
+			this._reset();
+			this._uploading = false;
+			this._setState(4);
+			if (uploading) for (const t of [type, "loadend"]) this.upload.dispatchEvent(new ProgressEvent(t));
+			this.dispatchEvent(new ProgressEvent(type));
+			this.dispatchEvent(new ProgressEvent("loadend"));
+		}
+		_progress(type) {
+			// (the length of compressed data is not that of what it has)
+			const n = this._respHeaders.has("content-encoding") ? 0 : Number(this._respHeaders.get("content-length")) || 0;
+			const total = this._data ? this._loaded : n;
+			this.dispatchEvent(new ProgressEvent(type, { loaded: this._loaded, total, lengthComputable: total > 0 }));
+		}
 		send(body) {
-			this.dispatchEvent(new ProgressEvent("loadstart"));
-			const bytes = bodyBytes(body);
-			noteEmptyBody(this._method, this._url, body, bytes);
-			goFetch(this._url, this._method, this._headers._flat(), bytes, (status, statusText, headers, data, final, err) => {
-				if (this._aborted) return;
-				if (err) {
-					this.readyState = 4; this.status = 0;
-					this.dispatchEvent(new Event("readystatechange"));
-					this.dispatchEvent(new ProgressEvent("error"));
-					this.dispatchEvent(new ProgressEvent("loadend"));
-					return;
+			if (this.readyState !== 1 || this._id) throw domException("InvalidStateError", "the request is not open");
+			const [data, type] = this._method === "GET" || this._method === "HEAD" ? [] : extractBody(body);
+			if (type && !this._headers.has("content-type")) this._headers.set("content-type", type);
+			noteEmptyBody(this._method, this._url, body, data);
+			const size = data === undefined ? 0 : typeof data === "string" ? data.length : data.byteLength;
+			this._uploading = size > 0;
+			const id = this._id = goFetch(this._url, this._method, this._headers._flat(), data, (status, statusText, headers, data, final, err, live) => {
+				if (this._id !== id) return;
+				if (err) { this._fail("error"); return; }
+				if (this._uploading) {
+					this._uploading = false;
+					for (const t of ["progress", "load", "loadend"]) this.upload.dispatchEvent(new ProgressEvent(t, { loaded: size, total: size, lengthComputable: true }));
+					if (this._id !== id) return;
 				}
 				for (let i = 0; i + 1 < headers.length; i += 2) this._respHeaders.append(headers[i], headers[i + 1]);
 				this.status = status; this.statusText = statusText; this.responseURL = final;
 				this._setState(2);
-				this._setState(3);
-				const text = D.decodeUTF8(data);
-				this.responseText = text;
-				switch (this.responseType) {
-					case "json": try { this.response = JSON.parse(text); } catch (e) { this.response = null; } break;
-					case "arraybuffer": this.response = data; break;
-					case "blob": this.response = new Blob([data], { type: this._respHeaders.get("content-type") || "" }); break;
-					case "document": this.response = new DOMParser().parseFromString(text, "text/html"); break;
-					default: this.response = text;
-				}
-				this._setState(4);
-				this.dispatchEvent(new ProgressEvent("load", { loaded: text.length, total: text.length, lengthComputable: true }));
-				this.dispatchEvent(new ProgressEvent("loadend"));
-			}, this.withCredentials);
+				const decoder = new TextDecoder();
+				// got adds the given data, and returns whether to go on
+				const got = (data, done) => {
+					if (this._id !== id) return false;
+					const n = data.byteLength;
+					if (n) { this._chunks.push(new Uint8Array(data)); this._loaded += n; }
+					if (this._isText()) { const t = decoder.decode(data, { stream: !done }); if (t) this._texts.push(t); }
+					if (n) { this._setState(3); if (this._id === id) this._progress("progress"); }
+					if (this._id !== id) return false;
+					if (!done) return true;
+					this._data = this._chunks.length === 1 ? data : joinBytes(this._chunks);
+					this._chunks = [];
+					this._id = 0;
+					clearTimer(this._timer);
+					this._setState(4);
+					if (this._id || this.readyState !== 4) return false; // (used again)
+					this._progress("load");
+					this._progress("loadend");
+					return false;
+				};
+				if (this._id !== id) return;
+				if (!live) { got(data, true); return; }
+				const next = () => D.readFetch(id, newCallback((data, done, err) => {
+					if (this._id !== id) return;
+					if (err) this._fail("error");
+					else if (got(data, done)) next();
+				}), false);
+				next();
+			}, this.withCredentials, true);
+			if (this.timeout > 0) this._timer = setTimer(() => { if (this._id === id) this._fail("timeout"); }, this.timeout, [], false);
+			this.dispatchEvent(new ProgressEvent("loadstart"));
+			if (this._uploading && this._id === id) this.upload.dispatchEvent(new ProgressEvent("loadstart", { total: size, lengthComputable: true }));
 		}
-		abort() { this._aborted = true; this.readyState = 0; this.dispatchEvent(new ProgressEvent("abort")); }
+		abort() {
+			if (this._id) this._fail("abort");
+			if (this.readyState === 4) { this._reset(); this.readyState = 0; }
+		}
 	}
 	XMLHttpRequest.UNSENT = 0; XMLHttpRequest.OPENED = 1; XMLHttpRequest.HEADERS_RECEIVED = 2; XMLHttpRequest.LOADING = 3; XMLHttpRequest.DONE = 4;
 	function defineSimpleHandlers(cls, types) {
@@ -3888,7 +4114,9 @@
 			});
 		}
 	}
-	defineSimpleHandlers(XMLHttpRequest, ["readystatechange", "load", "error", "abort", "loadend", "loadstart", "progress", "timeout"]);
+	const progressTypes = ["load", "error", "abort", "loadend", "loadstart", "progress", "timeout"];
+	defineSimpleHandlers(XMLHttpRequest, ["readystatechange", ...progressTypes]);
+	defineSimpleHandlers(XMLHttpRequestUpload, progressTypes);
 
 	// joinBytes returns a new ArrayBuffer of the given arrays of bytes.
 	function joinBytes(arrays) {
@@ -3913,7 +4141,14 @@
 		slice(a, b, t) { return new Blob([this._data.slice(a, b)], { type: t }); }
 		stream() { return bytesStream(this._data); }
 	}
-	class File extends Blob { constructor(parts, name, opts) { super(parts, opts); this.name = name; this.lastModified = Date.now(); } }
+	class File extends Blob {
+		constructor(parts, name, opts) {
+			super(parts, opts);
+			this.name = String(name);
+			this.lastModified = opts && opts.lastModified !== undefined ? Number(opts.lastModified) : Date.now();
+			this.webkitRelativePath = "";
+		}
+	}
 	class FileReader extends EventTarget {
 		_read(b, f) { Promise.resolve().then(() => { this.result = f(b); this.readyState = 2; this.dispatchEvent(new ProgressEvent("load")); this.dispatchEvent(new ProgressEvent("loadend")); }); }
 		readAsText(b) { this._read(b, x => D.decodeUTF8(x._data)); }
@@ -3923,7 +4158,7 @@
 	defineSimpleHandlers(FileReader, ["load", "error", "loadend", "abort"]);
 
 	class FormData {
-		constructor(form) {
+		constructor(form, submitter) {
 			this._list = [];
 			if (!form) return;
 			for (const el of form.elements) {
@@ -3931,12 +4166,36 @@
 				if (!name || el.disabled) continue;
 				const t = el.type;
 				if ((t === "checkbox" || t === "radio") && !el.checked) continue;
-				if (t === "submit" || t === "button" || t === "reset" || t === "image" || t === "file" || el.tagName === "BUTTON" || el.tagName === "FIELDSET") continue;
+				if (t === "submit" || t === "button" || t === "reset" || t === "image" || el.tagName === "BUTTON" || el.tagName === "FIELDSET") {
+					if (el === submitter) this.append(name, el.value);
+					continue;
+				}
+				if (t === "file") {
+					// (an empty file if there is none, as in browsers)
+					const fs = el.files.length ? el.files : [new File([], "", { type: "application/octet-stream" })];
+					for (const f of fs) this._list.push([name, f]);
+					continue;
+				}
 				this._list.push([name, el.value]);
 			}
 		}
-		append(k, v) { this._list.push([String(k), v instanceof Blob ? v : String(v)]); }
-		set(k, v) { this.delete(k); this.append(k, v); }
+		append(k, v, filename) {
+			if (v instanceof Blob) {
+				if (filename !== undefined || !(v instanceof File)) {
+					v = new File([v], filename !== undefined ? filename : "blob", { type: v.type, lastModified: v.lastModified });
+				}
+			} else v = String(v);
+			this._list.push([String(k), v]);
+		}
+		set(k, v, filename) {
+			// (in the place of the first one, if any)
+			const i = this._list.findIndex(x => x[0] === String(k));
+			this.append(k, v, filename);
+			if (i < 0) return;
+			const x = this._list.pop();
+			this._list[i] = x;
+			this._list = this._list.filter((y, j) => j <= i || y[0] !== x[0]);
+		}
 		get(k) { const x = this._list.find(x => x[0] === k); return x ? x[1] : null; }
 		getAll(k) { return this._list.filter(x => x[0] === k).map(x => x[1]); }
 		has(k) { return this._list.some(x => x[0] === k); }
@@ -4924,7 +5183,7 @@
 		WheelEvent, ErrorEvent, MessageEvent, ProgressEvent, PopStateEvent, HashChangeEvent, SubmitEvent, History,
 		AnimationEvent, TransitionEvent, TouchEvent,
 		DOMTokenList, CSSStyleDeclaration, DOMRect, DOMRectReadOnly: DOMRect, Location, MediaQueryList, MediaQueryListEvent,
-		URL, URLSearchParams, Headers, Request, Response, XMLHttpRequest, Blob, File, FileReader, FormData,
+		URL, URLSearchParams, Headers, Request, Response, XMLHttpRequest, XMLHttpRequestUpload, Blob, File, FileList, FileReader, FormData,
 		AbortController, AbortSignal, TextEncoder, TextDecoder, DOMParser, XMLSerializer,
 		ReadableStream, ReadableStreamDefaultReader, ReadableStreamDefaultController, CountQueuingStrategy, ByteLengthQueuingStrategy,
 		WritableStream, WritableStreamDefaultWriter, WritableStreamDefaultController,
@@ -5031,7 +5290,7 @@
 		else ev = new Event(type, opts);
 		ev.isTrusted = true;
 		if (type === "focus" || type === "focusin") focused = t;
-		if (init.value !== undefined && "value" in t) values.set(t, String(init.value));
+		if (init.value !== undefined && "value" in t && t.type !== "file") values.set(t, String(init.value));
 		if (init.checked !== undefined) {
 			// a radio button that is checked unchecks the others of its group
 			if (init.checked && t.type === "radio") t.checked = true;
@@ -5205,6 +5464,7 @@
 	D.state = function (id) {
 		const el = wrappers.get(id); // no state without a wrapper (see hasListener)
 		if (!el) return [null, null];
+		if (inputFiles.has(el)) return [el.value, null];
 		return [values.has(el) ? values.get(el) : null, checks.has(el) ? checks.get(el) : null];
 	};
 

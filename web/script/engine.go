@@ -144,6 +144,11 @@ type Options struct {
 	// false (as Google opens its account menu in a frame).
 	SubmitFrame func(iframe *html.Node, url, contentType string, body []byte, post bool)
 
+	// ChooseFiles, if set, opens a dialog for the files of the given input
+	// element of type file, as when a script clicks it (as for a button of
+	// the page for a hidden one), which are set with [Engine.SetFiles].
+	ChooseFiles func(input *html.Node)
+
 	// PushState, if set, is called when a script changes the URL of the
 	// page without opening it (history.pushState and replaceState).
 	PushState func(url string, replace bool)
@@ -228,6 +233,10 @@ type Engine struct {
 	// fetchIdle is how long the next part of the body of a response is
 	// waited for (which tests set).
 	fetchIdle time.Duration
+
+	// userAt is when the user last did something, in a task (see
+	// [userActivation]).
+	userAt time.Time
 
 	// mu protects the fields below it, which are used by other goroutines.
 	mu      sync.Mutex

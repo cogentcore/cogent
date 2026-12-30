@@ -5,6 +5,7 @@
 package script
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -18,11 +19,12 @@ import (
 	"github.com/dop251/goja"
 )
 
-// The requests of scripts. The response of an XMLHttpRequest is gotten
-// whole. That of fetch is too if it comes at once, as most do, and is
-// otherwise live: the script has the response once its headers are there,
-// and gets its body as it comes (as the answers of chats, and feeds that
-// do not end), with the readFetch and cancelFetch functions of the prelude.
+// The requests of scripts. A response is gotten whole if it comes at once,
+// as most do, and is otherwise live: the script has the response once its
+// headers are there, and gets its body as it comes (as the answers of
+// chats, and feeds that do not end), with the readFetch and cancelFetch
+// functions of the prelude. The body of a request can also be sent as the
+// script writes it, with writeFetch.
 
 const (
 	// HeaderTimeout is how long the headers of a response are waited for.
@@ -51,13 +53,17 @@ var (
 
 // DoLive makes the given request with the given client, which has no
 // Timeout, as that is of the whole response: only its headers have to come
-// within the [HeaderTimeout]. The body has to be closed, which can be done
+// within the [HeaderTimeout] after the last of the body was sent. The body has to be closed, which can be done
 // while it is being read, which it stops.
 func DoLive(client *http.Client, req *http.Request) (*http.Response, error) {
 	ctx, cancel := context.WithCancelCause(req.Context())
-	timer := time.AfterFunc(HeaderTimeout, func() { cancel(errHeaderTimeout) })
-	resp, err := client.Do(req.WithContext(ctx))
-	timer.Stop()
+	timer := &headerTimer{timer: time.AfterFunc(HeaderTimeout, func() { cancel(errHeaderTimeout) })}
+	req = req.WithContext(ctx)
+	if req.Body != nil && req.Body != http.NoBody {
+		req.Body = &sentBody{ReadCloser: req.Body, timer: timer}
+	}
+	resp, err := client.Do(req)
+	timer.stop()
 	if err != nil {
 		if context.Cause(ctx) == errHeaderTimeout {
 			err = errHeaderTimeout
@@ -67,6 +73,48 @@ func DoLive(client *http.Client, req *http.Request) (*http.Response, error) {
 	}
 	resp.Body = &liveBody{ReadCloser: resp.Body, cancel: func() { cancel(nil) }}
 	return resp, nil
+}
+
+// headerTimer is the timer of the [HeaderTimeout] of a request.
+type headerTimer struct {
+	mu    sync.Mutex
+	timer *time.Timer
+	done  bool // whether the headers are there
+}
+
+// stop stops the timer for good.
+func (ht *headerTimer) stop() {
+	ht.mu.Lock()
+	defer ht.mu.Unlock()
+	ht.done = true
+	ht.timer.Stop()
+}
+
+// sending pauses the timer while the next part of the body of the request
+// is gotten, and restarts it after that.
+func (ht *headerTimer) sending(getting bool) {
+	ht.mu.Lock()
+	defer ht.mu.Unlock()
+	switch {
+	case ht.done:
+	case getting:
+		ht.timer.Stop()
+	default:
+		ht.timer.Reset(HeaderTimeout)
+	}
+}
+
+// sentBody is the body of a request, whose sending can take longer than
+// the timeout of its response (as an upload).
+type sentBody struct {
+	io.ReadCloser
+	timer *headerTimer
+}
+
+func (sb *sentBody) Read(b []byte) (int, error) {
+	sb.timer.sending(true)
+	defer sb.timer.sending(false)
+	return sb.ReadCloser.Read(b)
 }
 
 // liveBody is the body of a response of [DoLive]. Closing it cancels the
@@ -182,16 +230,23 @@ func (fb *fetchBody) take(whole bool) (data []byte, done bool, err error) {
 	return data, fb.done && fb.err == nil, nil
 }
 
-// scriptFetch is a request of fetch that is not done.
+// scriptFetch is a request that is not done.
 type scriptFetch struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	body   *fetchBody // of a live response
+
+	// upload is what the script writes the body of the request to, if it
+	// does (see [Engine.writeFetch]).
+	upload *io.PipeWriter
 }
 
 // stop cancels the request.
 func (sf *scriptFetch) stop() {
 	sf.cancel()
+	if sf.upload != nil {
+		sf.upload.CloseWithError(errFetchCanceled)
+	}
 	if sf.body != nil {
 		sf.body.stop(errFetchCanceled)
 	}
@@ -220,10 +275,17 @@ func (e *Engine) closeFetches() {
 
 // startFetch gets the given URL in another goroutine, for the callback of
 // the given id (see the fetch function of the prelude), which is also that
-// of the request. The response can be live only if live.
-func (e *Engine) startFetch(id int, u, method string, headers []string, body []byte, hasBody, credentials, live bool) {
+// of the request. Its body, if not nil, is written with [Engine.writeFetch]
+// if upload. The response can be live only if live.
+func (e *Engine) startFetch(id int, u, method string, headers []string, body []byte, upload, credentials, live bool) {
 	ctx, cancel := context.WithCancel(context.Background())
 	sf := &scriptFetch{ctx: ctx, cancel: cancel}
+	var r io.Reader
+	if upload {
+		r, sf.upload = io.Pipe()
+	} else if body != nil {
+		r = bytes.NewReader(body)
+	}
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
@@ -235,11 +297,11 @@ func (e *Engine) startFetch(id int, u, method string, headers []string, body []b
 	}
 	e.fetches[id] = sf
 	e.mu.Unlock()
-	go e.runFetch(id, sf, u, method, headers, body, hasBody, credentials, live)
+	go e.runFetch(id, sf, u, method, headers, r, credentials, live)
 }
 
 // runFetch makes the request of [Engine.startFetch].
-func (e *Engine) runFetch(id int, sf *scriptFetch, u, method string, headers []string, body []byte, hasBody, credentials, live bool) {
+func (e *Engine) runFetch(id int, sf *scriptFetch, u, method string, headers []string, body io.Reader, credentials, live bool) {
 	start := time.Now()
 	m := method
 	if m == "" {
@@ -250,13 +312,13 @@ func (e *Engine) runFetch(id int, sf *scriptFetch, u, method string, headers []s
 	fail := func(err error) {
 		e.takeFetch(id)
 		canceled := sf.ctx.Err() != nil // (by the script)
-		sf.cancel()
+		sf.stop()
 		if !canceled {
 			e.logf(slog.LevelWarn, "%s %s: %v", m, logURL(u), err)
 		}
 		e.callBack(id, 0, "", nil, nil, "", err.Error(), false)
 	}
-	resp, err := e.request(sf.ctx, u, method, headers, body, hasBody, credentials, live)
+	resp, err := e.request(sf.ctx, u, method, headers, body, credentials, live)
 	if err != nil {
 		fail(err)
 		return
@@ -294,7 +356,7 @@ func (e *Engine) runFetch(id int, sf *scriptFetch, u, method string, headers []s
 	}
 	if !live {
 		e.takeFetch(id)
-		sf.cancel()
+		sf.stop()
 	}
 	if e.tracing() {
 		typ, size := "", fmt.Sprintf("%d bytes", len(data))
@@ -304,7 +366,15 @@ func (e *Engine) runFetch(id int, sf *scriptFetch, u, method string, headers []s
 		if live {
 			size = "live"
 		}
-		e.tracef("%s %s (%d bytes): %d, %s%s, %v", m, logURL(u), len(body), resp.StatusCode, size,
+		sent := "live"
+		if sf.upload == nil {
+			n := 0
+			if br, ok := body.(*bytes.Reader); ok {
+				n = int(br.Size())
+			}
+			sent = fmt.Sprintf("%d bytes", n)
+		}
+		e.tracef("%s %s (%s): %d, %s%s, %v", m, logURL(u), sent, resp.StatusCode, size,
 			typ, time.Since(start).Round(time.Millisecond))
 	}
 	var hs []any
@@ -339,7 +409,7 @@ func (e *Engine) readFetch(id, cb int, whole bool) {
 		data, done, err := sf.body.take(whole)
 		if done {
 			e.takeFetch(id)
-			sf.cancel()
+			sf.stop()
 		}
 		if err != nil {
 			e.callBack(cb, nil, true, err.Error())
@@ -353,16 +423,42 @@ func (e *Engine) readFetch(id, cb int, whole bool) {
 	}()
 }
 
+// writeFetch writes the given data to the body of the request of the given
+// id, or ends it if the data is nil, for the callback of the given id, which
+// it calls with whether more can be written, once the data has been sent.
+func (e *Engine) writeFetch(id, cb int, data []byte) {
+	e.mu.Lock()
+	sf := e.fetches[id]
+	e.mu.Unlock()
+	if sf == nil || sf.upload == nil {
+		e.callBack(cb, false)
+		return
+	}
+	go func() {
+		if data == nil {
+			sf.upload.Close()
+			e.callBack(cb, false)
+			return
+		}
+		_, err := sf.upload.Write(data)
+		e.callBack(cb, err == nil)
+	}()
+}
+
 // defineFetch defines the functions of requests for the prelude:
 //
-//   - fetch(callback, url, method, headers, body, credentials, live) gets
+//   - fetch(callback, url, method, headers, body, credentials, live, upload) gets
 //     the URL with the given method, headers (an array of names and values)
 //     and body (a string, an ArrayBuffer or undefined), and calls the
 //     callback with the status, status text, headers, body (an ArrayBuffer),
 //     final URL, error, and whether the response is live, which it can only
-//     be if live is true: then the body is gotten with readFetch.
+//     be if live is true: then the body is gotten with readFetch. If upload
+//     is true, the body of the request is written with writeFetch.
 //   - readFetch(id, callback, whole) gets more of the body of the request
 //     (whose id is that of its callback): see [Engine.readFetch].
+//   - writeFetch(id, callback, data) writes the data (an ArrayBuffer) to
+//     the body of the request, or ends it if it is undefined: see
+//     [Engine.writeFetch].
 //   - cancelFetch(id) cancels the request.
 func (e *Engine) defineFetch(set func(name string, f func(call goja.FunctionCall) goja.Value)) {
 	set("fetch", func(call goja.FunctionCall) goja.Value {
@@ -376,20 +472,26 @@ func (e *Engine) defineFetch(set func(name string, f func(call goja.FunctionCall
 			}
 		}
 		var body []byte
-		hasBody := false
 		if b := call.Argument(4); !goja.IsUndefined(b) && !goja.IsNull(b) {
-			hasBody = true
-			body = bytesOf(b)
+			body = append([]byte{}, bytesOf(b)...) // (not nil, and which the script can not change)
 		}
 		if err != nil {
 			e.callBack(id, 0, "", nil, nil, "", err.Error(), false)
 			return goja.Undefined()
 		}
-		e.startFetch(id, u, method, headers, body, hasBody, call.Argument(5).ToBoolean(), call.Argument(6).ToBoolean())
+		e.startFetch(id, u, method, headers, body, call.Argument(7).ToBoolean(), call.Argument(5).ToBoolean(), call.Argument(6).ToBoolean())
 		return goja.Undefined()
 	})
 	set("readFetch", func(call goja.FunctionCall) goja.Value {
 		e.readFetch(int(call.Argument(0).ToInteger()), int(call.Argument(1).ToInteger()), call.Argument(2).ToBoolean())
+		return goja.Undefined()
+	})
+	set("writeFetch", func(call goja.FunctionCall) goja.Value {
+		var data []byte
+		if b := call.Argument(2); !goja.IsUndefined(b) {
+			data = append([]byte{}, bytesOf(b)...)
+		}
+		e.writeFetch(int(call.Argument(0).ToInteger()), int(call.Argument(1).ToInteger()), data)
 		return goja.Undefined()
 	})
 	set("cancelFetch", func(call goja.FunctionCall) goja.Value {
