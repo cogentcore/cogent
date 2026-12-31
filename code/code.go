@@ -434,7 +434,7 @@ func (cv *Code) OpenFile(fnm string) { //types:add
 		cv.ViewFile(core.Filename(abfn))
 		return
 	}
-	for _, win := range core.AllRenderWindows {
+	for _, win := range core.AllRenderWindows.Windows() {
 		msc := win.MainScene()
 		cis := CodeInScene(msc)
 		if cis == nil {

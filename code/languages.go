@@ -82,7 +82,7 @@ func useParser(kn fileinfo.Known) bool {
 // in [core.AllRenderWindows].
 func UpdateParserUse(cvs ...*Code) {
 	updateParserLangs()
-	for _, win := range core.AllRenderWindows {
+	for _, win := range core.AllRenderWindows.Windows() {
 		if cv := CodeInScene(win.MainScene()); cv != nil && !slices.Contains(cvs, cv) {
 			cvs = append(cvs, cv)
 		}

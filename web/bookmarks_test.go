@@ -128,7 +128,7 @@ func TestEditBookmarks(t *testing.T) {
 		b.AsyncUnlock()
 	}, func() {
 		var tt *core.TreeTable
-		for _, w := range core.AllRenderWindows {
+		for _, w := range core.AllRenderWindows.Windows() {
 			if sc := w.MainScene(); sc != nil && sc.Body != nil && sc.Body.Title == "Bookmarks" {
 				sc.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
 					if t, ok := cw.(*core.TreeTable); ok {

@@ -69,7 +69,7 @@ func TestCommandKeepsEditorFocus(t *testing.T) {
 	src.KeyChord(0, key.CodeReturnEnter, 0)
 	var dlg *core.Scene
 	waitCode(t, 10*time.Second, "the dialog of ls", func() bool {
-		for _, w := range core.AllRenderWindows {
+		for _, w := range core.AllRenderWindows.Windows() {
 			if sc := w.MainScene(); sc != nil && sc != b.Scene && core.ButtonByText(sc, "Run") != nil {
 				dlg = sc
 				return true
@@ -80,7 +80,7 @@ func TestCommandKeepsEditorFocus(t *testing.T) {
 	dw := dlg.RenderWindow()
 	dw.SystemWindow.Events().KeyChord(0, key.CodeReturnEnter, key.Meta)
 	waitCode(t, 5*time.Second, "the dialog window closed", func() bool {
-		return !slices.Contains(core.AllRenderWindows, dw)
+		return !slices.Contains(core.AllRenderWindows.Windows(), dw)
 	})
 	waitCode(t, 10*time.Second, "the output of ls", func() bool {
 		b.AsyncLock()
