@@ -6,6 +6,7 @@ package web
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 	"weak"
 
@@ -51,4 +52,52 @@ func TestClosedTabStops(t *testing.T) {
 			return w.Value() == nil
 		}), "the page of the closed tab is still in memory")
 	})
+}
+
+// TestGPUPageReleased tests that a page with a WebGL context, or a WebGPU
+// device, is released from memory when another page is opened in its place
+// (each was kept, by the callback of its device).
+func TestGPUPageReleased(t *testing.T) {
+	for name, src := range map[string]string{
+		"webgl": `const gl = document.getElementById("c").getContext("webgl2");
+			if (gl) { gl.clearColor(1, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); }
+			document.getElementById("n").textContent = gl ? "made" : "none"`,
+		"webgpu": `navigator.gpu.requestAdapter().then(a => a ? a.requestDevice() : null).then(d => {
+			window.device = d; document.getElementById("n").textContent = d ? "made" : "none" })`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := core.NewBody()
+			pg := NewPage(b)
+			pg.Context.GetURL = getPages(map[string]string{
+				"/":     `<html><body><p id="n">0</p><canvas id="c" width="20" height="20"></canvas><script>` + src + `</script></body></html>`,
+				"/next": `<html><body><p>next</p></body></html>`,
+			})
+			pg.OpenURL("https://example.com/", nil)
+			core.RenderImage(b, func() {
+				made := func() (w weak.Pointer[script.Engine], ok bool) {
+					settle(pg)
+					eventually(func() bool {
+						txt := pageTexts(b, pg)
+						ok = strings.Contains(txt, "made")
+						return ok || strings.Contains(txt, "none")
+					})
+					b.AsyncLock()
+					defer b.AsyncUnlock()
+					return weak.Make(pg.scripts.engine), ok
+				}
+				w, ok := made()
+				if !ok {
+					t.Skip("no GPU")
+				}
+				b.AsyncLock()
+				pg.OpenURL("https://example.com/next", nil)
+				b.AsyncUnlock()
+				settle(pg)
+				assert.True(t, eventually(func() bool {
+					runtime.GC()
+					return w.Value() == nil
+				}), "the page is still in memory")
+			})
+		})
+	}
 }

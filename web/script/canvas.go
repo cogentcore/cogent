@@ -164,6 +164,7 @@ func (e *Engine) canvasResized(n *html.Node, attr string) {
 		w, h := htmlengine.CanvasSize(n)
 		e.resizeContext(c, w, h)
 	}
+	e.gpuResized(n)
 }
 
 func (e *Engine) resizeContext(c *context2D, w, h int) {

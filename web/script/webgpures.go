@@ -235,7 +235,15 @@ func (e *Engine) gpuResourceMethods() {
 		if b.usage == 0 || b.usage >= uint32(wgpu.BufferUsageQueryResolve)<<1 {
 			d.raise("validation", "createBuffer: invalid usage")
 		} else if d.check("createBuffer", func() (err error) {
-			b.buf, err = d.dev.TryCreateBuffer(&wgpu.BufferDescriptor{Label: ds.str("label"), Usage: wgpu.BufferUsage(b.usage), Size: b.size, MappedAtCreation: atCreation})
+			// wgpu makes the parts of a buffer zero as they are first used, but
+			// not those that are at a dynamic offset, so that a shader could read
+			// what was in the memory before: as it is mapped, all of it is zero.
+			const bound = uint32(wgpu.BufferUsageUniform | wgpu.BufferUsageStorage)
+			zero := !atCreation && b.usage&bound != 0 && b.size > 0 && b.size%4 == 0
+			b.buf, err = d.dev.TryCreateBuffer(&wgpu.BufferDescriptor{Label: ds.str("label"), Usage: wgpu.BufferUsage(b.usage), Size: b.size, MappedAtCreation: atCreation || zero})
+			if err == nil && zero {
+				err = b.buf.TryUnmap()
+			}
 			return
 		}) {
 			d.allocate(b.size)

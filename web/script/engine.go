@@ -224,6 +224,7 @@ const maxCallStack = 10000
 type Engine struct {
 	canvas scriptCanvas // the canvases of the page (see canvas.go)
 	gpu    gpuState     // the WebGPU of the page (see webgpu.go)
+	wasm   wasmState    // the WebAssembly of the page (see webassembly.go)
 
 	// moveMu guards movePending, the pending move of the mouse, which is
 	// dispatched in a task (see Engine.Move), and replaced by later moves
@@ -373,7 +374,7 @@ type Engine struct {
 	ran          map[*html.Node]bool // the script elements that have run
 
 	// taskTimer interrupts the task that is running when it has run for
-	// longer than TaskTimeout, not counting renders: taskLeft is the time
+	// longer than TaskTimeout, not counting renders (see pauseLimit): taskLeft is the time
 	// left since taskStart. They are used by the goroutine of the engine.
 	taskTimer *time.Timer
 	taskLeft  time.Duration
@@ -579,6 +580,7 @@ func (e *Engine) Close() {
 	e.closeSockets()
 	e.closeRTC()
 	e.closeGPU()
+	e.stopWasm()
 }
 
 var errClosed = errors.New("the page is closed")
@@ -828,6 +830,7 @@ func (e *Engine) runTask(task func()) {
 	timer := time.AfterFunc(e.opts.TaskTimeout, func() {
 		timedOut.Store(true)
 		e.vm.Interrupt(fmt.Errorf("a script ran for more than %v", e.opts.TaskTimeout))
+		e.stopWasm()
 	})
 	e.taskTimer = timer
 	defer func() { e.taskTimer = nil }()
@@ -872,6 +875,19 @@ const renderInterval = 100 * time.Millisecond
 // for the animations of scripts.
 const restyleInterval = 16 * time.Millisecond
 
+// pauseLimit stops the time limit of the task, for what is not the time of
+// its scripts (as rendering), until the function that it returns is called.
+func (e *Engine) pauseLimit() (resume func()) {
+	if e.taskTimer == nil || !e.taskTimer.Stop() {
+		return func() {}
+	}
+	e.taskLeft -= time.Since(e.taskStart)
+	return func() {
+		e.taskStart = time.Now()
+		e.taskTimer.Reset(max(e.taskLeft, 0))
+	}
+}
+
 // renderIfDirty renders the page if the document has changed (now, as
 // for the layout of an element that a script needs). The widgets are
 // shown with the given lock held, if not nil (otherwise it is held).
@@ -881,14 +897,7 @@ func (e *Engine) renderIfDirty(lock func() bool, unlock func()) {
 	}
 	defer e.compose()() // (the page is read as its composed tree)
 	start := time.Now()
-	// the time of rendering is not that of the scripts of the task
-	if e.taskTimer != nil && e.taskTimer.Stop() {
-		e.taskLeft -= start.Sub(e.taskStart)
-		defer func() {
-			e.taskStart = time.Now()
-			e.taskTimer.Reset(max(e.taskLeft, 0))
-		}()
-	}
+	defer e.pauseLimit()()
 	styled, self, children, whole, wholeWhy := e.styled, e.selfNodes, e.childNodes, e.whole, e.wholeWhy
 	styled, self, children = e.netChanges(styled), e.netChanges(self), e.netChanges(children)
 	e.styled, e.selfNodes, e.childNodes, e.whole, e.wholeWhy = nil, nil, nil, false, ""

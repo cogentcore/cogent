@@ -1031,30 +1031,36 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 	// a click in a link opens it, unless a listener prevents its default
 	// (as in browsers), as for the boxes in a link (as the results of
 	// craigslist), which get the clicks instead of the link
-	href := ""
+	var link *html.Node
 	for p := n.Parent; p != nil; p = p.Parent {
 		if p.Type == html.ElementNode && p.Data == "a" {
-			href = attrOf(p, "href")
+			link = p
 			break
 		}
 	}
 	wb.OnClick(func(ev events.Event) {
 		ev.SetHandled()
 		if e.Closed() { // the scripts were stopped
-			ps.followLink(href, ev)
+			ps.followLink(link, ev)
 			return
 		}
 		e.Dispatch(n, "click", ps.pointerProps(ev), func(prevented bool) {
 			if !prevented {
-				ps.onPage(func() { ps.followLink(href, ev) })
+				ps.onPage(func() { ps.followLink(link, ev) })
 			}
 		})
 	})
 }
 
-// followLink opens the given URL of a link (if not ""), or runs its
-// script for a javascript: URL (unless the scripts were stopped).
-func (ps *pageScripts) followLink(href string, ev events.Event) {
+// followLink opens the URL of the given link element (if it is not nil and
+// has one) in the page of its target (as the examples of threejs.org, in the
+// frame beside their list, which opened in place of the whole page), or runs
+// its script for a javascript: URL (unless the scripts were stopped).
+func (ps *pageScripts) followLink(link *html.Node, ev events.Event) {
+	if link == nil {
+		return
+	}
+	href := attrOf(link, "href")
 	if href == "" {
 		return
 	}
@@ -1064,7 +1070,7 @@ func (ps *pageScripts) followLink(href string, ev events.Event) {
 		}
 		return
 	}
-	ps.pg.OpenURL(href, ev)
+	ps.openLinkURL(href, href, attrOf(link, "target"), ev)
 }
 
 // cutPrefixFold is [strings.CutPrefix], ignoring the case of the prefix.
@@ -1187,11 +1193,10 @@ func (ps *pageScripts) openURL(url string, ev events.Event) {
 // items of the jump dialog of pkg.go.dev, which close it on their click,
 // not the first link to the same URL in the page).
 func (ps *pageScripts) openLink(link *html.Node, url string, ev events.Event) {
-	pg := ps.pg
 	js := strings.HasPrefix(strings.ToLower(strings.TrimSpace(url)), "javascript:")
 	if ps.engine.Closed() {
 		if !js {
-			pg.OpenURL(url, ev)
+			ps.openLinkURL(url, htmlengine.GetAttr(link, "href"), htmlengine.GetAttr(link, "target"), ev)
 		}
 		return
 	}

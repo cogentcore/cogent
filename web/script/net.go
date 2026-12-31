@@ -300,6 +300,7 @@ func (e *Engine) defineNet() {
 	e.defineRTC(set)
 	e.defineCanvas(set)
 	e.defineGPU(set)
+	e.defineWasm(set)
 	e.defineFiles(set)
 	set("decodeUTF8", func(call goja.FunctionCall) goja.Value {
 		b := bytesOf(call.Argument(0))
