@@ -4132,6 +4132,16 @@
 			]
 		},
 		{
+			"Source": "Forward",
+			"Context": "mail",
+			"Text": "Reenviar",
+			"Status": "draft",
+			"Files": [
+				"mail/keys.go",
+				"web/page.go"
+			]
+		},
+		{
 			"Source": "Fpath",
 			"Text": "Ruta de archivo",
 			"Status": "draft",
@@ -4150,6 +4160,16 @@
 		{
 			"Source": "From",
 			"Text": "De",
+			"Status": "draft",
+			"Files": [
+				"mail/send.go",
+				"photos/backup.go"
+			]
+		},
+		{
+			"Source": "From",
+			"Context": "photos",
+			"Text": "Desde",
 			"Status": "draft",
 			"Files": [
 				"mail/send.go",
@@ -5628,6 +5648,15 @@
 		},
 		{
 			"Source": "Map",
+			"Text": "Mapa",
+			"Status": "draft",
+			"Files": [
+				"photos/app.go"
+			]
+		},
+		{
+			"Source": "Map",
+			"Context": "photos",
 			"Text": "Mapa",
 			"Status": "draft",
 			"Files": [
@@ -10073,6 +10102,15 @@
 		{
 			"Source": "Title",
 			"Text": "Título",
+			"Status": "draft",
+			"Files": [
+				"contacts/contact.go"
+			]
+		},
+		{
+			"Source": "Title",
+			"Context": "contacts",
+			"Text": "Cargo",
 			"Status": "draft",
 			"Files": [
 				"contacts/contact.go"
