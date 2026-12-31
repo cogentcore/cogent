@@ -986,6 +986,22 @@
 			]
 		},
 		{
+			"Source": "Camera make",
+			"Text": "Fényképezőgép gyártója",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Camera model",
+			"Text": "Fényképezőgép típusa",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
 			"Source": "Cancel Command",
 			"Text": "Parancs megszakítása",
 			"Status": "draft",
@@ -5535,8 +5551,7 @@
 			"Status": "draft",
 			"Files": [
 				"lists/lists.go",
-				"photos/actions.go",
-				"photos/photo.go"
+				"photos/actions.go"
 			]
 		},
 		{
@@ -5810,14 +5825,6 @@
 			"Status": "draft",
 			"Files": [
 				"chess/config.go"
-			]
-		},
-		{
-			"Source": "Model",
-			"Text": "Modell",
-			"Status": "draft",
-			"Files": [
-				"photos/photo.go"
 			]
 		},
 		{

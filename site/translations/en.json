@@ -738,6 +738,18 @@
 			]
 		},
 		{
+			"Source": "Camera make",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Camera model",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
 			"Source": "Cancel Command",
 			"Files": [
 				"code/code.go"
@@ -4125,8 +4137,7 @@
 			"Source": "Make",
 			"Files": [
 				"lists/lists.go",
-				"photos/actions.go",
-				"photos/photo.go"
+				"photos/actions.go"
 			]
 		},
 		{
@@ -4325,12 +4336,6 @@
 			"Source": "Mode",
 			"Files": [
 				"chess/config.go"
-			]
-		},
-		{
-			"Source": "Model",
-			"Files": [
-				"photos/photo.go"
 			]
 		},
 		{

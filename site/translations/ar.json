@@ -994,6 +994,22 @@
 			]
 		},
 		{
+			"Source": "Camera make",
+			"Text": "الشركة المصنّعة للكاميرا",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Camera model",
+			"Text": "طراز الكاميرا",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
 			"Source": "Cancel Command",
 			"Text": "إلغاء الأمر",
 			"Status": "draft",
@@ -5559,8 +5575,7 @@
 			"Status": "draft",
 			"Files": [
 				"lists/lists.go",
-				"photos/actions.go",
-				"photos/photo.go"
+				"photos/actions.go"
 			]
 		},
 		{
@@ -5834,14 +5849,6 @@
 			"Status": "draft",
 			"Files": [
 				"chess/config.go"
-			]
-		},
-		{
-			"Source": "Model",
-			"Text": "نموذج",
-			"Status": "draft",
-			"Files": [
-				"photos/photo.go"
 			]
 		},
 		{

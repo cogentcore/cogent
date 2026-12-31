@@ -984,6 +984,22 @@
 			]
 		},
 		{
+			"Source": "Camera make",
+			"Text": "カメラのメーカー",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Camera model",
+			"Text": "カメラの機種",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
 			"Source": "Cancel Command",
 			"Text": "コマンドをキャンセル",
 			"Status": "draft",
@@ -5529,8 +5545,7 @@
 			"Status": "draft",
 			"Files": [
 				"lists/lists.go",
-				"photos/actions.go",
-				"photos/photo.go"
+				"photos/actions.go"
 			]
 		},
 		{
@@ -5804,14 +5819,6 @@
 			"Status": "draft",
 			"Files": [
 				"chess/config.go"
-			]
-		},
-		{
-			"Source": "Model",
-			"Text": "モデル",
-			"Status": "draft",
-			"Files": [
-				"photos/photo.go"
 			]
 		},
 		{

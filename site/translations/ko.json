@@ -984,6 +984,22 @@
 			]
 		},
 		{
+			"Source": "Camera make",
+			"Text": "카메라 제조사",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Camera model",
+			"Text": "카메라 모델",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
 			"Source": "Cancel Command",
 			"Text": "명령 취소",
 			"Status": "draft",
@@ -5529,8 +5545,7 @@
 			"Status": "draft",
 			"Files": [
 				"lists/lists.go",
-				"photos/actions.go",
-				"photos/photo.go"
+				"photos/actions.go"
 			]
 		},
 		{
@@ -5804,14 +5819,6 @@
 			"Status": "draft",
 			"Files": [
 				"chess/config.go"
-			]
-		},
-		{
-			"Source": "Model",
-			"Text": "모델",
-			"Status": "draft",
-			"Files": [
-				"photos/photo.go"
 			]
 		},
 		{

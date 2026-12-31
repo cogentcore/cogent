@@ -988,6 +988,22 @@
 			]
 		},
 		{
+			"Source": "Camera make",
+			"Text": "יצרן המצלמה",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Camera model",
+			"Text": "דגם המצלמה",
+			"Status": "draft",
+			"Files": [
+				"photos/photo.go"
+			]
+		},
+		{
 			"Source": "Cancel Command",
 			"Text": "ביטול הפקודה",
 			"Status": "draft",
@@ -5541,8 +5557,7 @@
 			"Status": "draft",
 			"Files": [
 				"lists/lists.go",
-				"photos/actions.go",
-				"photos/photo.go"
+				"photos/actions.go"
 			]
 		},
 		{
@@ -5816,14 +5831,6 @@
 			"Status": "draft",
 			"Files": [
 				"chess/config.go"
-			]
-		},
-		{
-			"Source": "Model",
-			"Text": "מודל",
-			"Status": "draft",
-			"Files": [
-				"photos/photo.go"
 			]
 		},
 		{

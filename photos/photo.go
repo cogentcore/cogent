@@ -80,8 +80,11 @@ type Photo struct {
 	// Duration is the length of a video.
 	Duration time.Duration `edit:"-"`
 
-	// Make and Model are those of the camera.
-	Make, Model string `edit:"-"`
+	// Make is the manufacturer of the camera.
+	Make string `label:"Camera make" edit:"-"`
+
+	// Model is the model of the camera.
+	Model string `label:"Camera model" edit:"-"`
 
 	// Trashed is when the photo was moved to the trash, or zero if it is
 	// not in the trash. Photos in the trash are deleted for good after
