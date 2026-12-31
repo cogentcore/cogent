@@ -343,7 +343,7 @@
 			this._stop = false;
 			this._stopNow = false;
 		}
-		preventDefault() { if (this.cancelable) this.defaultPrevented = true; }
+		preventDefault() { if (this.cancelable && !this._passive) this.defaultPrevented = true; }
 		stopPropagation() { this._stop = true; }
 		stopImmediatePropagation() { this._stop = true; this._stopNow = true; }
 		composedPath() { return this._path ? this._path.slice() : []; }
@@ -427,7 +427,10 @@
 			const l = m[type] || (m[type] = []);
 			for (const x of l) if (x.fn === fn && x.capture === capture) return;
 			const wired = wiredFor(this, type);
-			l.push({ fn, capture, once });
+			let passive = opts && typeof opts === "object" ? opts.passive : undefined;
+			if (passive === undefined) passive = passiveByDefault(this, type);
+			l.push({ fn, capture, once, passive: !!passive });
+			if (!passive) inputListener(type);
 			if (!wired) listenerAdded(this, type);
 			if (opts && typeof opts === "object" && opts.signal) {
 				opts.signal.addEventListener("abort", () => this.removeEventListener(type, fn, opts));
@@ -455,14 +458,18 @@
 					if (phase === 1 && !x.capture) continue;
 					if (phase === 3 && x.capture) continue;
 					if (x.once) t.removeEventListener(ev.type, x.fn, x.capture);
+					ev._passive = x.passive;
 					callListener(x.fn, t, ev);
+					ev._passive = false;
 					if (ev._stopNow) return;
 				}
 				if (phase !== 1) {
 					const h = handlerOf(t, ev.type);
 					if (h) {
+						ev._passive = passiveByDefault(t, ev.type);
 						const r = callListener(h, t, ev);
 						if (r === false) ev.preventDefault();
+						ev._passive = false;
 					}
 				}
 			};
@@ -491,6 +498,18 @@
 		if (t instanceof Node) return D.hasListener(t[ID], type);
 		if (t === g) return D.hasListener(D.doc(), type);
 		return true; // (no widgets)
+	}
+	// passiveByDefault returns whether the listeners of the given target for
+	// events of the given type can not prevent the default, unless they are
+	// added with passive: false, so that the page scrolls without waiting for
+	// them, as in browsers.
+	function passiveByDefault(t, type) {
+		return type === "wheel" && (t === g || t === document || t === document.documentElement || t === document.body);
+	}
+	// inputListener records that a listener for events of the given type was
+	// added that can prevent what the app does for them.
+	function inputListener(type) {
+		if (type === "wheel" || type === "contextmenu") D.inputListener(type);
 	}
 	function listenerAdded(t, type) {
 		if (!wiredTypes[type]) return;
@@ -600,6 +619,7 @@
 					const wired = wiredFor(this, type);
 					this["_on" + type] = typeof v === "function" ? v : null;
 					if (!wired) listenerAdded(this, type);
+					if (typeof v === "function" && !passiveByDefault(this, type)) inputListener(type);
 				},
 				configurable: true,
 			});
@@ -6130,7 +6150,7 @@
 			if (!down) releaseCapture();
 			return;
 		}
-		const opts = Object.assign({ bubbles: true, cancelable: true, view: g, pointerType: "mouse" }, init || {}, { buttons: down ? 1 : 0 });
+		const opts = Object.assign({ bubbles: true, cancelable: true, view: g, pointerType: "mouse" }, init || {}, { composed: true });
 		const pe = new PointerEvent(down ? "pointerdown" : "pointerup", opts);
 		pe.isTrusted = true;
 		t.dispatchEvent(pe);
@@ -6193,6 +6213,17 @@
 			me.isTrusted = true;
 			t.dispatchEvent(me);
 		}
+	};
+
+	// wheel dispatches the event of scrolling over the element of the given
+	// id, returning whether its default was prevented (see Engine.Wheel).
+	D.wheel = function (id, init) {
+		const t = wrap(id);
+		if (!t) return false;
+		const e = new WheelEvent("wheel", Object.assign({ bubbles: true, cancelable: true, composed: true, view: g }, init));
+		e.isTrusted = true;
+		t.dispatchEvent(e);
+		return e.defaultPrevented;
 	};
 
 	D.hover = function (oldId, newId, x, y) {

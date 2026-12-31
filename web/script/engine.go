@@ -232,6 +232,12 @@ type Engine struct {
 	moveMu      sync.Mutex
 	movePending *pendingMove
 
+	// wheel is the scrolling to be dispatched (see Engine.Wheel).
+	wheel wheelState
+
+	// contextMenus is whether scripts have listened to contextmenu events.
+	contextMenus atomic.Bool
+
 	opts Options
 	vm   *goja.Runtime
 	doc  *html.Node

@@ -76,6 +76,9 @@ type pageScripts struct {
 	// canvases are the canvases that the scripts have drawn on (canvas.go).
 	canvases pageCanvases
 
+	// wheel is the state of the scrolling (input.go).
+	wheel pageWheel
+
 	// width is the width of the viewport that the document is read for.
 	width float32
 
@@ -770,7 +773,12 @@ func (ps *pageScripts) pressAt(ev events.Event, down bool) {
 	}
 	// (a release on nothing goes to the element that has the capture of
 	// the pointer, if any, which it releases)
-	ps.engine.Press(n, down, ps.pointerProps(ev))
+	props := ps.pointerProps(ev)
+	props["button"], props["buttons"] = buttonProps(ev.MouseButton())
+	if !down {
+		props["buttons"] = 0
+	}
+	ps.engine.Press(n, down, props)
 }
 
 // moveAt dispatches the events of the mouse moving over the element under
@@ -789,13 +797,14 @@ func (ps *pageScripts) moveAt(ev events.Event, down bool) {
 	props := ps.pointerProps(ev)
 	props["buttons"] = 0
 	if down {
-		props["buttons"] = 1
+		props["button"], props["buttons"] = buttonProps(ev.MouseButton())
 	}
 	ps.engine.Move(n, props)
 }
 
 // pointerProps returns the properties of a mouse event for the given event
-// of the mouse: its modifier keys, its position, and its (left) button.
+// of the mouse: its modifier keys, its position, and its button (0,
+// for the left one, except for context menus).
 func (ps *pageScripts) pointerProps(ev events.Event) map[string]any {
 	props := mouseProps(ev)
 	x, y := ps.clientPos(ev.WindowPos())
@@ -808,6 +817,9 @@ func (ps *pageScripts) pointerProps(ev events.Event) map[string]any {
 		props[k] = y
 	}
 	props["button"] = 0
+	if ev.Type() == events.ContextMenu {
+		props["button"] = 2
+	}
 	props["detail"] = 1
 	return props
 }
@@ -886,6 +898,7 @@ func summaryDetails(n *html.Node) *html.Node {
 
 func (ps *pageScripts) handleWidget(w core.Widget) {
 	wb := w.AsWidget()
+	ps.handleInput(w)
 	if tx, ok := w.(*core.Text); ok {
 		ps.handleTextClicks(tx)
 		return

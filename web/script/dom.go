@@ -12,7 +12,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
+	"cogentcore.org/core/math32"
 	"github.com/andybalholm/cascadia"
 	"github.com/dop251/goja"
 	"golang.org/x/net/html"
@@ -936,6 +939,17 @@ func (e *Engine) defineDOM() {
 		e.selfChanged(node(arg(call, 0)))
 		return goja.Undefined()
 	})
+	// inputListener records that a listener for the events of the given type,
+	// whose default the app does, was added that can prevent it.
+	set("inputListener", func(call goja.FunctionCall) goja.Value {
+		switch str(call, 0) {
+		case "wheel":
+			e.wheel.blocks.Store(true)
+		case "contextmenu":
+			e.contextMenus.Store(true)
+		}
+		return goja.Undefined()
+	})
 	set("currentScript", func(call goja.FunctionCall) goja.Value { return id(e.current) })
 	set("loading", func(call goja.FunctionCall) goja.Value { return vm.ToValue(e.loading) })
 	set("write", func(call goja.FunctionCall) goja.Value {
@@ -1370,6 +1384,77 @@ func (e *Engine) Move(n *html.Node, props map[string]any) {
 		e.moveMu.Unlock()
 		if m != nil {
 			e.callPrelude("move", e.nodes.id(m.n), m.props)
+		}
+	})
+}
+
+// wheelState is the scrolling of the mouse that is to be dispatched to the
+// scripts (see [Engine.Wheel]).
+type wheelState struct {
+
+	// blocks is whether scripts have added a listener that can prevent the
+	// scrolling (see [Engine.WheelBlocks]).
+	blocks atomic.Bool
+
+	// mu guards the pending event, if n is not nil, and its functions.
+	mu    sync.Mutex
+	n     *html.Node
+	props map[string]any
+	after []func(prevented bool)
+
+	// delta is what has not been dispatched, including the fractions of px.
+	delta math32.Vector2
+}
+
+// WheelBlocks returns whether the scripts have added a listener for wheel
+// events that can prevent the scrolling (that is not passive, as those of
+// the document and window are by default). It can be called in any goroutine.
+func (e *Engine) WheelBlocks() bool { return e.wheel.blocks.Load() }
+
+// HasContextMenus returns whether the scripts have listened to contextmenu
+// events. It can be called in any goroutine.
+func (e *Engine) HasContextMenus() bool { return e.contextMenus.Load() }
+
+// Wheel dispatches the wheel event of scrolling over the given element by
+// the given amount in CSS px (positive is down and to the right), with the
+// given properties of the mouse, in a task of the engine, and then calls
+// after (if not nil) with whether its default was prevented. The events that
+// are not yet dispatched are coalesced, adding up, and the scripts get whole
+// px, as in browsers.
+func (e *Engine) Wheel(n *html.Node, props map[string]any, delta math32.Vector2, after func(prevented bool)) {
+	w := &e.wheel
+	w.mu.Lock()
+	first := w.n == nil
+	if first && after != nil {
+		w.delta = math32.Vector2{} // (a new gesture)
+	}
+	w.n, w.props = n, props
+	w.delta = w.delta.Add(delta)
+	if after != nil {
+		w.after = append(w.after, after)
+	}
+	w.mu.Unlock()
+	if !first {
+		return
+	}
+	e.Post(func() {
+		w.mu.Lock()
+		n, props, after := w.n, w.props, w.after
+		w.n, w.props, w.after = nil, nil, nil
+		d := w.delta.Round()
+		if d == (math32.Vector2{}) && len(after) > 0 { // (not lost, at its start)
+			d.Set(math32.Sign(w.delta.X), math32.Sign(w.delta.Y))
+		}
+		w.delta = w.delta.Sub(d)
+		w.mu.Unlock()
+		if d == (math32.Vector2{}) && len(after) == 0 {
+			return
+		}
+		props["deltaX"], props["deltaY"] = d.X, d.Y
+		v := e.callPrelude("wheel", e.nodes.id(n), props)
+		prevented := v != nil && v.ToBoolean()
+		for _, f := range after {
+			f(prevented)
 		}
 	})
 }

@@ -201,6 +201,26 @@ func (pg *Page) Init() {
 	pg.Scripts = true
 	pg.shown = make(chan struct{})
 	pg.OnShow(func(e events.Event) { pg.setShown() })
+	// the scripts can scroll and show context menus themselves (input.go);
+	// a right click on nothing that can be pressed goes to the scene
+	pg.OnFirst(events.Scroll, func(e events.Event) {
+		if ps := pg.scripts; ps != nil {
+			ps.wheelAt(e)
+		}
+	})
+	var menuScene *core.Scene
+	pg.OnShow(func(e events.Event) {
+		if pg.Scene == nil || pg.Scene == menuScene {
+			return
+		}
+		sc := pg.Scene
+		menuScene = sc
+		sc.OnFirst(events.ContextMenu, func(e events.Event) {
+			if ps := pg.scripts; ps != nil && pg.This != nil && pg.Scene == sc {
+				ps.contextMenuAt(sc, e)
+			}
+		})
+	})
 	// the scripts get the events of the mouse moving over the elements
 	pg.On(events.MouseMove, func(e events.Event) {
 		if ps := pg.scripts; ps != nil {
