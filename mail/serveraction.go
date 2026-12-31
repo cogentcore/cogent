@@ -221,7 +221,7 @@ func notConnectedError(email string) error {
 // subject of one, or the number of them.
 func describeMessages(msgs []*CacheMessage) string {
 	if len(msgs) != 1 {
-		return translate.Sprintf("%d messages", len(msgs))
+		return translate.Plural(len(msgs), "%d message", "%d messages", len(msgs))
 	}
 	subject := []rune(msgs[0].Subject)
 	if len(subject) > 60 {

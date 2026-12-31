@@ -1,8 +1,12 @@
 {
 	"Messages": [
 		{
-			"Source": "%d messages",
-			"Text": "%d messages",
+			"Source": "%d message",
+			"Plural": "%d messages",
+			"Forms": {
+				"one": "%d message",
+				"other": "%d messages"
+			},
 			"Status": "draft",
 			"Files": [
 				"mail/serveraction.go"
@@ -10077,6 +10081,16 @@
 		{
 			"Source": "Time",
 			"Text": "Heure",
+			"Status": "draft",
+			"Files": [
+				"lists/reminders.go",
+				"photos/photo.go"
+			]
+		},
+		{
+			"Source": "Time",
+			"Context": "photos",
+			"Text": "Temps de pose",
 			"Status": "draft",
 			"Files": [
 				"lists/reminders.go",

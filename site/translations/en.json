@@ -1,7 +1,8 @@
 {
 	"Messages": [
 		{
-			"Source": "%d messages",
+			"Source": "%d message",
+			"Plural": "%d messages",
 			"Files": [
 				"mail/serveraction.go"
 			]
