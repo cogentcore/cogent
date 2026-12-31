@@ -6,6 +6,7 @@ package web
 
 import (
 	"fmt"
+	"image"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -449,5 +450,58 @@ func TestFrameTargets(t *testing.T) {
 		b.AsyncLock()
 		assert.Equal(t, site.URL+"/", pg.currentURL(), "the top page stays")
 		b.AsyncUnlock()
+	})
+}
+
+// TestLinkBoxTarget tests that a click on a box in a link, which gets the
+// click as it has a listener, opens the page of the link in the frame of its
+// target, also when the scripts of the page have stopped (the examples of
+// threejs.org opened in place of the page with their list).
+func TestLinkBoxTarget(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/":
+			io.WriteString(w, `<html><body><a href="/one" target="viewer"><div id="one" style="width: 200px; height: 60px">first</div></a>
+<a href="/two" target="viewer"><div id="two" style="width: 200px; height: 60px">second</div></a>
+<iframe name="viewer" width="300" height="200"></iframe>
+<script>for (const id of ["one", "two"]) document.getElementById(id).addEventListener("click", () => {})</script></body></html>`)
+		default:
+			io.WriteString(w, `<html><body><p>page `+r.URL.Path+`</p></body></html>`)
+		}
+	}))
+	defer srv.Close()
+	b := core.NewBody()
+	b.Styler(func(s *styles.Style) { s.Min.X.Dp(800); s.Min.Y.Dp(600) })
+	pg := NewPage(b)
+	pg.OpenURL(srv.URL+"/", nil)
+	core.RenderImage(b, func() {
+		settle(pg)
+		click := func(id string) {
+			var box *core.WidgetBase
+			require.True(t, eventually(func() bool {
+				b.AsyncLock()
+				defer b.AsyncUnlock()
+				pg.WidgetWalkDown(func(cw core.Widget, cwb *core.WidgetBase) bool {
+					if cwb.Property("id") == id && cwb.Geom.TotalBBox.Dx() > 0 {
+						box = cwb
+					}
+					return tree.Continue
+				})
+				return box != nil
+			}))
+			b.AsyncLock()
+			c := box.Geom.TotalBBox.Max.Sub(image.Pt(10, 10)) // (not its text)
+			b.AsyncUnlock()
+			ev := b.Scene.RenderWindow().SystemWindow.Events()
+			ev.MouseMove(c)
+			ev.MouseButton(events.MouseDown, events.Left, c, 0)
+			ev.MouseButton(events.MouseUp, events.Left, c, 0)
+			assert.True(t, eventually(func() bool { return strings.Contains(pageTexts(b, pg), "page /"+id) }), pageTexts(b, pg))
+			assert.Contains(t, pageTexts(b, pg), "first") // the page with the links is still shown
+		}
+		click("one")
+		pg.scripts.engine.Close()
+		click("two")
 	})
 }

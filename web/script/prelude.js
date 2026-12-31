@@ -76,8 +76,7 @@
 
 	const tagClasses = {}; // tag name -> class of its elements
 
-	// the namespaces of elements, by their URI, and their URIs
-	const namespaceURIs = { "": "http://www.w3.org/1999/xhtml", svg: "http://www.w3.org/2000/svg", math: "http://www.w3.org/1998/Math/MathML" };
+	// the namespaces of elements, by their URI
 	const namespaces = { "http://www.w3.org/2000/svg": "svg", "http://www.w3.org/1998/Math/MathML": "math" };
 
 	function wrap(id) {
@@ -86,10 +85,10 @@
 		if (w) return w;
 		let cls;
 		switch (D.type(id)) {
-			case 1: cls = D.ns(id) === "svg" ? (D.name(id) === "svg" ? SVGSVGElement : SVGElement) : (tagClasses[D.name(id)] || HTMLElement); break;
+			case 1: cls = D.ns(id) === "svg" ? (D.name(id) === "svg" ? SVGSVGElement : SVGElement) : D.ns(id).startsWith("xml") ? Element : (tagClasses[D.name(id)] || HTMLElement); break;
 			case 3: cls = Text; break;
 			case 8: cls = Comment; break;
-			case 9: cls = HTMLDocument; break; // (documents are parsed as HTML)
+			case 9: cls = D.isXML(id) ? XMLDocument : HTMLDocument; break;
 			case 10: cls = DocumentType; break;
 			case 11: cls = DocumentFragment; break;
 			default: cls = Node;
@@ -97,7 +96,7 @@
 		w = Object.create(cls.prototype);
 		Object.defineProperty(w, ID, { value: id });
 		wrappers.set(id, w);
-		if (registry.size && registry.has(D.name(id))) upgrade(w);
+		if (registry.size && registry.has(D.name(id)) && !D.ns(id)) upgrade(w);
 		return w;
 	}
 
@@ -664,6 +663,10 @@
 			return a < b ? 4 : 2;
 		}
 		normalize() {}
+		lookupNamespaceURI(p) {
+			const el = this.nodeType === 9 ? this.documentElement : this;
+			return el ? D.prefixURI(el[ID], p || "") || (p || D.isXML(el[ID]) ? null : el.namespaceURI || null) : null;
+		}
 	}
 	Node.ELEMENT_NODE = 1; Node.TEXT_NODE = 3; Node.COMMENT_NODE = 8; Node.DOCUMENT_NODE = 9;
 	Node.DOCUMENT_TYPE_NODE = 10; Node.DOCUMENT_FRAGMENT_NODE = 11;
@@ -678,7 +681,8 @@
 		get childElementCount() { return this.children.length; },
 		querySelector(sel) { return wrap(D.query(this[ID], String(sel))); },
 		querySelectorAll(sel) { return list(D.queryAll(this[ID], String(sel))); },
-		getElementsByTagName(tag) { return list(D.queryAll(this[ID], tag === "*" ? "*" : String(tag).toLowerCase().replace(/:/g, "\\:")), HTMLCollection); },
+		getElementsByTagName(tag) { return list(D.byTag(this[ID], String(tag)), HTMLCollection); },
+		getElementsByTagNameNS(ns, name) { return list(D.byTag(this[ID], String(name), ns === undefined ? null : ns), HTMLCollection); },
 		getElementsByClassName(cls) {
 			const names = String(cls).trim().split(/\s+/).filter(Boolean);
 			if (!names.length) return list([], HTMLCollection);
@@ -872,11 +876,15 @@
 		set textContent(v) { this.value = v; }
 	}
 
+	// attrName returns the given name of an attribute of the element, whose
+	// case is kept if it is not one of HTML.
+	const attrName = (el, n) => D.ns(el[ID]) ? String(n) : String(n).toLowerCase();
+
 	class Element extends Node {
 		get tagName() { const n = D.name(this[ID]); return D.ns(this[ID]) ? n : n.toUpperCase(); }
-		get localName() { return D.name(this[ID]); }
-		get namespaceURI() { return namespaceURIs[D.ns(this[ID])] || namespaceURIs[""]; }
-		get prefix() { return null; }
+		get localName() { const n = D.name(this[ID]); return D.isXML(this[ID]) ? n.slice(n.indexOf(":") + 1) : n; }
+		get namespaceURI() { return D.nsURI(this[ID]); }
+		get prefix() { const n = D.name(this[ID]), i = n.indexOf(":"); return i > 0 && D.isXML(this[ID]) ? n.slice(0, i) : null; }
 		get id() { return this.getAttribute("id") || ""; }
 		set id(v) { this.setAttribute("id", v); }
 		get className() { return this.getAttribute("class") || ""; }
@@ -885,13 +893,26 @@
 		get slot() { return this.getAttribute("slot") || ""; }
 		set slot(v) { this.setAttribute("slot", v); }
 		getAttribute(n) { return D.attr(this[ID], String(n)); }
-		getAttributeNS(ns, n) { return this.getAttribute(n); }
+		// _nameNS returns the name of the attribute with the given local
+		// name in the namespace of the given URI, which has the prefix that
+		// the XML was written with (or the one given, if there is none).
+		_nameNS(ns, n) {
+			n = String(n);
+			if (!ns || n.includes(":") || !D.isXML(this[ID])) return n;
+			for (const k of this.getAttributeNames()) {
+				if (k.endsWith(":" + n) && D.prefixURI(this[ID], k.slice(0, -n.length - 1)) === ns) return k;
+			}
+			// (one without a prefix has no namespace, except those of links,
+			// whose prefix is not kept)
+			return ns === "http://www.w3.org/1999/xlink" ? n : ":" + n;
+		}
+		getAttributeNS(ns, n) { return this.getAttribute(this._nameNS(ns, n)); }
 		setAttribute(n, v) { D.setAttr(this[ID], String(n), String(v)); }
 		setAttributeNS(ns, n, v) { this.setAttribute(n, v); }
 		removeAttribute(n) { D.removeAttr(this[ID], String(n)); }
-		removeAttributeNS(ns, n) { this.removeAttribute(n); }
+		removeAttributeNS(ns, n) { this.removeAttribute(this._nameNS(ns, n)); }
 		hasAttribute(n) { return D.attr(this[ID], String(n)) !== null; }
-		hasAttributeNS(ns, n) { return this.hasAttribute(n); }
+		hasAttributeNS(ns, n) { return this.hasAttribute(this._nameNS(ns, n)); }
 		hasAttributes() { return D.attrs(this[ID]).length > 0; }
 		toggleAttribute(n, force) {
 			const has = this.hasAttribute(n);
@@ -904,7 +925,9 @@
 			const kv = D.attrs(this[ID]);
 			const a = [];
 			for (let i = 0; i < kv.length; i += 2) a.push(new Attr(kv[i], this));
-			a.getNamedItem = n => a.find(x => x.name === String(n).toLowerCase()) || null;
+			// (they are also properties by their names, as attributes.id)
+			for (const at of a) if (!(at.name in a)) Object.defineProperty(a, at.name, { value: at, configurable: true });
+			a.getNamedItem = n => a.find(x => x.name === attrName(this, n)) || null;
 			a.item = i => a[i] || null;
 			a.setNamedItem = at => this.setAttributeNode(at);
 			a.removeNamedItem = n => { const at = this.getAttributeNode(n); if (!at) throw domException("NotFoundError", "no such attribute"); this.removeAttribute(n); return at; };
@@ -913,7 +936,7 @@
 		// the attributes as nodes (as the key handler of the sign in of
 		// Google, which gets the tabindex with getAttributeNode, which
 		// was not defined, so that it stopped at its email)
-		getAttributeNode(n) { n = String(n).toLowerCase(); return this.hasAttribute(n) ? new Attr(n, this) : null; }
+		getAttributeNode(n) { n = attrName(this, n); return this.hasAttribute(n) ? new Attr(n, this) : null; }
 		setAttributeNode(at) {
 			const old = this.getAttributeNode(at.name);
 			this.setAttribute(at.name, at.value);
@@ -1773,7 +1796,7 @@
 	// The 2D contexts of canvases are drawn in Go (see canvas.go), which has
 	// most of their methods and properties (D.canvasProto) and those of
 	// paths (D.pathProto); those that have objects of scripts are here.
-	// Other contexts (as webgl) are not supported, which scripts check for.
+	// Those of WebGPU and WebGL are in webgpu.js and webgl.js.
 
 	// DOMMatrix is a matrix of a transform, with the methods for those in
 	// the plane (of the others, only the values are kept).
@@ -1975,6 +1998,9 @@
 	// used, and gpuContexts has the WebGPU contexts of canvases.
 	let webgpuLoaded = null;
 	const webgpu = () => webgpuLoaded || (webgpuLoaded = D.gpuLoad()(D, { domException, DOMException, EventTarget, Event, canvasSource, ImageData }));
+	// webgl is as webgpu, whose contexts are in gpuContexts too.
+	let webglLoaded = null;
+	const webgl = () => webglLoaded || (webglLoaded = D.glLoad()(D, { EventTarget, Event, canvasSource, ImageData }));
 	const gpuContexts = new WeakMap();
 	const gpuSnapshot = canvas => {
 		const b = newBitmap(canvas.width, canvas.height);
@@ -1986,9 +2012,14 @@
 	function getContext(canvas, type, opts) {
 		type = String(type);
 		if (type === "2d") return gpuContexts.has(canvas) ? null : contextFor(canvas, opts);
-		if (type !== "webgpu" || !D.gpuLoad || contexts.has(canvas)) return null;
+		const version = { webgl: 1, "experimental-webgl": 1, webgl2: 2 }[type] || 0;
+		if ((type !== "webgpu" && !version) || !D.gpuLoad || contexts.has(canvas)) return null;
 		let c = gpuContexts.get(canvas);
-		if (!c) {
+		if (c && (c._version || 0) !== version) return null;
+		if (!c && version) {
+			c = webgl().newContext(canvas, canvas[ID] || 0, version, opts);
+			if (c) gpuContexts.set(canvas, c);
+		} else if (!c) {
 			c = webgpu().canvasContext(canvas, canvas[ID] || 0);
 			gpuContexts.set(canvas, c);
 		}
@@ -2124,7 +2155,11 @@
 		set width(v) { this._size[0] = v >>> 0; this._resize(); }
 		get height() { return this._size[1]; }
 		set height(v) { this._size[1] = v >>> 0; this._resize(); }
-		_resize() { const c = contexts.get(this); if (c) D.canvasResize(c, ...this._size); }
+		_resize() {
+			const c = contexts.get(this), gl = gpuContexts.get(this);
+			if (c) D.canvasResize(c, ...this._size);
+			else if (gl && gl._resized) gl._resized();
+		}
 		getContext(type, opts) { return getContext(this, type, opts); }
 		convertToBlob(opts) {
 			return new Promise((resolve, reject) => {
@@ -2805,7 +2840,12 @@
 		get adoptedStyleSheets() { return this._adopted || (this._adopted = []); }
 		set adoptedStyleSheets(v) { setAdopted(this, v); }
 		get fonts() { return { ready: Promise.resolve(), check() { return true; }, load() { return Promise.resolve([]); }, addEventListener() {}, add() {}, forEach() {} }; }
-		get implementation() { return { createHTMLDocument(title) { return wrap(D.parseDocument("<!DOCTYPE html><title>" + (title || "") + "</title>")); }, hasFeature() { return true; } }; }
+		get implementation() { return { createHTMLDocument(title) { return wrap(D.parseDocument("<!DOCTYPE html><title>" + (title || "") + "</title>")); }, createDocument(ns, name) {
+			const d = wrap(D.parseXML("<x/>"));
+			d.documentElement.remove();
+			if (name) d.appendChild(d.createElementNS(ns, name));
+			return d;
+		}, hasFeature() { return true; } }; }
 		createElement(tag) { return wrap(D.create(String(tag))); }
 		createAttribute(name) { return new Attr(String(name).toLowerCase(), null); }
 		createElementNS(ns, tag) {
@@ -2858,6 +2898,16 @@
 	mixin(Document, parentNodeMethods);
 	defineHandlers(Document.prototype);
 	class HTMLDocument extends Document {}
+	// XMLDocument is a document that DOMParser parsed as XML.
+	class XMLDocument extends Document {
+		get documentElement() { return this.firstElementChild; }
+		get contentType() { return "application/xml"; }
+		createElement(tag) { return wrap(D.create(String(tag), "xml")); }
+		createElementNS(ns, tag) {
+			ns = ns ? String(ns) : "";
+			return wrap(D.create(String(tag), ns === "http://www.w3.org/1999/xhtml" ? "" : namespaces[ns] || (ns ? "xml:" + ns : "xml")));
+		}
+	}
 	class DocumentFragment extends Node {
 		constructor() { super(); if (this[ID] === undefined) bindNode(this, D.createFragment()); }
 		getElementById(id) { return wrap(D.byId(this[ID], String(id))); }
@@ -4534,7 +4584,7 @@
 			this._texts = []; // and as text, if the response is
 			this._loaded = 0;
 			this._data = undefined; // all of it, when it is done
-			this._response = undefined;
+			this._response = this._xml = undefined;
 		}
 		open(method, url) {
 			this._cancel();
@@ -4546,13 +4596,24 @@
 		setRequestHeader(k, v) { this._headers.append(k, v); }
 		getResponseHeader(k) { return this._respHeaders.get(k); }
 		getAllResponseHeaders() { let s = ""; this._respHeaders.forEach((v, k) => { s += k + ": " + v + "\r\n"; }); return s; }
-		overrideMimeType() {}
+		overrideMimeType(t) { this._mime = String(t); }
 		_setState(s) { this.readyState = s; this.dispatchEvent(new Event("readystatechange")); }
 		_isText() { return !this.responseType || this.responseType === "text"; }
 		get responseText() {
 			if (!this._isText()) return this._data ? D.decodeUTF8(this._data) : "";
 			if (this._texts.length > 1) this._texts = [this._texts.join("")];
 			return this._texts[0] || "";
+		}
+		_isXML() { return /^[^;]*[/+]xml\s*(;|$)/i.test(this._mime || this._respHeaders.get("content-type") || ""); }
+		// responseXML is the document of a response that is XML, or null.
+		get responseXML() {
+			if (this.responseType === "document") return this.response;
+			if (this.responseType || this.readyState !== 4 || !this._isXML()) return null;
+			if (this._xml === undefined) {
+				const d = new DOMParser().parseFromString(this.responseText, "text/xml");
+				this._xml = d.querySelector("parsererror") ? null : d;
+			}
+			return this._xml;
 		}
 		get response() {
 			if (this._isText()) return this.responseText;
@@ -4563,7 +4624,7 @@
 					case "json": try { this._response = JSON.parse(this.responseText); } catch (e) {} break;
 					case "arraybuffer": this._response = this._data; break;
 					case "blob": this._response = new Blob([this._data], { type: this._respHeaders.get("content-type") || "" }); break;
-					case "document": this._response = new DOMParser().parseFromString(this.responseText, "text/html"); break;
+					case "document": this._response = new DOMParser().parseFromString(D.decodeUTF8(this._data), this._isXML() ? "text/xml" : "text/html"); break;
 					default: this._response = this.responseText;
 				}
 			}
@@ -4882,10 +4943,13 @@
 	}
 
 	class DOMParser {
-		parseFromString(s) { return wrap(D.parseDocument(String(s))); }
+		parseFromString(s, type) {
+			if (/^(text|application)\/xml$|\+xml$/.test(type)) return wrap(D.parseXML(String(s)));
+			return wrap(D.parseDocument(String(s)));
+		}
 	}
 	class XMLSerializer {
-		serializeToString(n) { return n.nodeType === 9 ? D.inner(n[ID]) : D.outer(n[ID]); }
+		serializeToString(n) { return D.isXML(n[ID]) ? D.toXML(n[ID]) : n.nodeType === 9 ? D.inner(n[ID]) : D.outer(n[ID]); }
 	}
 
 	// observers: mutations are not reported (MutationObserver), and every
@@ -5791,7 +5855,7 @@
 		status: "", isSecureContext: true, BroadcastChannel,
 		OffscreenCanvas, CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D, CanvasGradient, CanvasPattern, TextMetrics, Path2D, ImageData, ImageBitmap,
 		DOMMatrix, DOMMatrixReadOnly, WebKitCSSMatrix: DOMMatrix, DOMPoint, DOMPointReadOnly,
-		Node, Element, HTMLElement, Text, Comment, CDATASection, ProcessingInstruction, CharacterData, Document, HTMLDocument, DocumentFragment, DocumentType, Range, Window,
+		Node, Element, HTMLElement, Text, Comment, CDATASection, ProcessingInstruction, CharacterData, Document, HTMLDocument, XMLDocument, DocumentFragment, DocumentType, Range, Window,
 		HTMLAnchorElement, HTMLAreaElement, HTMLImageElement, HTMLScriptElement, HTMLLinkElement, HTMLStyleElement,
 		HTMLMetaElement, HTMLBaseElement, HTMLIFrameElement, HTMLInputElement, HTMLTextAreaElement, HTMLSelectElement,
 		HTMLOptionElement, HTMLButtonElement, HTMLFormElement, HTMLTemplateElement, HTMLCanvasElement, HTMLMediaElement,
@@ -6292,6 +6356,21 @@
 			const set = value => Object.defineProperty(g, "GPU" + k, { value, writable: true, configurable: true });
 			Object.defineProperty(g, "GPU" + k, { get() { const v = webgpu().globals["GPU" + k]; set(v); return v; }, set, configurable: true });
 		}
+	}
+
+	// WebGL, as WebGPU
+	if (D.glLoad) {
+		for (const k of ["RenderingContext", "2RenderingContext", "ContextEvent", "Buffer", "Texture", "Program", "Shader", "Framebuffer", "Renderbuffer", "VertexArrayObject",
+			"Sampler", "Query", "Sync", "TransformFeedback", "UniformLocation", "ActiveInfo", "ShaderPrecisionFormat"]) {
+			const set = value => Object.defineProperty(g, "WebGL" + k, { value, writable: true, configurable: true });
+			Object.defineProperty(g, "WebGL" + k, { get() { const v = webgl().globals["WebGL" + k]; set(v); return v; }, set, configurable: true });
+		}
+	}
+
+	// WebAssembly, as WebGPU
+	{
+		const set = value => Object.defineProperty(g, "WebAssembly", { value, writable: true, configurable: true });
+		Object.defineProperty(g, "WebAssembly", { get() { const v = D.wasmLoad()(D); set(v); return v; }, set, configurable: true });
 	}
 
 	// WebRTC, as WebGPU
