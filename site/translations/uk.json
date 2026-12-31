@@ -4468,6 +4468,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "На початок рядка",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "Головна",
 			"Status": "draft",
 			"Files": [

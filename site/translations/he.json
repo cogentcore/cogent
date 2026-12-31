@@ -4468,6 +4468,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "תחילת השורה",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "דף הבית",
 			"Status": "draft",
 			"Files": [

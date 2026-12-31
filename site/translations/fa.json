@@ -4465,6 +4465,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "ابتدای سطر",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "صفحهٔ اصلی",
 			"Status": "draft",
 			"Files": [

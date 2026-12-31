@@ -4462,6 +4462,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "Đầu dòng",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "Trang chủ",
 			"Status": "draft",
 			"Files": [

@@ -4462,6 +4462,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "行頭へ",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "ホーム",
 			"Status": "draft",
 			"Files": [

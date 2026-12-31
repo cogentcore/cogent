@@ -4465,7 +4465,16 @@
 		},
 		{
 			"Source": "Home",
-			"Text": "Home",
+			"Text": "Zeilenanfang",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
+			"Text": "Startseite",
 			"Status": "draft",
 			"Files": [
 				"chess/play.go"

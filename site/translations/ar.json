@@ -4477,6 +4477,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "بداية السطر",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "الرئيسية",
 			"Status": "draft",
 			"Files": [

@@ -4465,6 +4465,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "Satır başı",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "Ana sayfa",
 			"Status": "draft",
 			"Files": [

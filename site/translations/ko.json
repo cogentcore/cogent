@@ -4462,6 +4462,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "줄의 처음",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "홈",
 			"Status": "draft",
 			"Files": [

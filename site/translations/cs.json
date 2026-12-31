@@ -4475,6 +4475,15 @@
 			]
 		},
 		{
+			"Source": "Home",
+			"Context": "chess",
+			"Text": "Domů",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
 			"Source": "How the ends of the arc are joined: open, a slice (to its center), or a chord",
 			"Text": "Způsob spojení konců oblouku: otevřený, výseč (do středu), nebo úseč",
 			"Status": "draft",

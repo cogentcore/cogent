@@ -4462,6 +4462,15 @@
 		},
 		{
 			"Source": "Home",
+			"Text": "Awal baris",
+			"Status": "draft",
+			"Files": [
+				"chess/play.go"
+			]
+		},
+		{
+			"Source": "Home",
+			"Context": "chess",
 			"Text": "Beranda",
 			"Status": "draft",
 			"Files": [
