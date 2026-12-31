@@ -270,8 +270,16 @@ func serializeXML(b *strings.Builder, n *html.Node, scope map[string]string) {
 		}
 		b.WriteString("</" + n.Data + ">")
 	case html.TextNode:
+		if n.Namespace == cdataSpace {
+			b.WriteString("<![CDATA[" + n.Data + "]]>")
+			return
+		}
 		b.WriteString(escapeXML(n.Data, false))
 	case html.CommentNode:
+		if t, ok := strings.CutPrefix(n.Namespace, "?"); ok {
+			b.WriteString("<?" + t + " " + n.Data + "?>")
+			return
+		}
 		b.WriteString("<!--" + n.Data + "-->")
 	case html.DoctypeNode:
 		b.WriteString("<!DOCTYPE " + n.Data + ">")

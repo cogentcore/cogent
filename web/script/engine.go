@@ -274,6 +274,10 @@ type Engine struct {
 	// shadowHosts has the hosts of the shadow roots, by their root.
 	shadowHosts map[*html.Node]*html.Node
 
+	// names has the elements that are properties of the window by their
+	// names, once one is looked up.
+	names nameIndex
+
 	// fetchIdle is how long the next part of the body of a response is
 	// waited for (which tests set).
 	fetchIdle time.Duration

@@ -108,6 +108,8 @@ func TestDOMBasics(t *testing.T) {
 		a.classList.remove("x");
 		a.firstElementChild.remove();
 		a.style.color = "red";
+		a.style.color = "undefinedpx"; // (invalid, so it is kept)
+		a.style.setProperty("height", "NaNem");
 		a.insertAdjacentHTML("afterbegin", "<span>Zero</span>");
 	`)
 	out := render(e)
@@ -115,6 +117,28 @@ func TestDOMBasics(t *testing.T) {
 	assert.Equal(t, "3", run(t, e, `document.querySelector("[data-n]").dataset.n`))
 	assert.Equal(t, "<span>Zero</span><p>Two</p><p data-n=\"3\">Three</p>", run(t, e, `document.getElementById("a").innerHTML`))
 	assert.True(t, e.dirty || true)
+}
+
+// TestStyleShorthands tests that setting or removing a shorthand of a style
+// sets or removes the properties that it is of.
+func TestStyleShorthands(t *testing.T) {
+	e, _ := testEngine(t, `<html><body><p id="a" style="margin-left: 3em; margin-right: 3em; flex-direction: column; color: red"></p></body></html>`, nil)
+	assert.Equal(t, "flex-direction: column; color: red;", run(t, e, `
+		const s = document.getElementById("a").style;
+		s.margin = "";
+		s.flex = "1";
+		s.flex = "";
+		s.cssText`))
+	assert.Equal(t, "border-left-width: 2px;", run(t, e, `
+		s.cssText = "border: 1px solid; border-top-color: red";
+		s.border = "";
+		s.borderLeftWidth = "2px";
+		s.cssText`))
+	assert.Equal(t, "padding: 4px; padding-top: 1px;", run(t, e, `
+		s.cssText = "padding: 1px; padding-top: 2px";
+		s.padding = "4px";
+		s.paddingTop = "1px";
+		s.cssText`))
 }
 
 func TestEvents(t *testing.T) {
@@ -1227,7 +1251,8 @@ func TestRange(t *testing.T) {
 		s.selectNodeContents(b);
 		a.appendChild(s.extractContents());
 		a.innerHTML + "|" + b.innerHTML`))
-	assert.Equal(t, "world|hello x|true", run(t, e, `
+	// (a collapsed range has the node inserted in it, as in the standard)
+	assert.Equal(t, "world|hello x|false", run(t, e, `
 		const tx = document.getElementById("t").firstChild;
 		const q = new Range();
 		q.setStart(tx, 6); q.setEnd(tx, 11);

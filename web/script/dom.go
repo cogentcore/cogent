@@ -311,8 +311,14 @@ func (e *Engine) defineDOM() {
 		case html.ElementNode:
 			return vm.ToValue(1)
 		case html.TextNode:
+			if n.Namespace == cdataSpace {
+				return vm.ToValue(4)
+			}
 			return vm.ToValue(3)
 		case html.CommentNode:
+			if strings.HasPrefix(n.Namespace, "?") {
+				return vm.ToValue(7)
+			}
 			return vm.ToValue(8)
 		case html.DocumentNode:
 			if n.Data == fragmentData {
@@ -397,12 +403,14 @@ func (e *Engine) defineDOM() {
 			if a.Key == name {
 				if a.Val != val {
 					n.Attr[i].Val = val
+					e.indexAttr(n, name)
 					e.attrChanged(n, name)
 				}
 				return goja.Undefined()
 			}
 		}
 		n.Attr = append(n.Attr, html.Attribute{Key: name, Val: val})
+		e.indexAttr(n, name)
 		e.attrChanged(n, name)
 		return goja.Undefined()
 	})
@@ -486,10 +494,37 @@ func (e *Engine) defineDOM() {
 		return id(&html.Node{Type: html.ElementNode, Data: tag, Namespace: ns, DataAtom: atom.Lookup([]byte(strings.ToLower(tag)))})
 	})
 	set("createText", func(call goja.FunctionCall) goja.Value {
-		return id(&html.Node{Type: html.TextNode, Data: str(call, 0)})
+		n := &html.Node{Type: html.TextNode, Data: str(call, 0)}
+		if arg(call, 1).ToBoolean() {
+			n.Namespace = cdataSpace
+		}
+		return id(n)
 	})
+	// createComment returns a new comment, or a processing instruction if
+	// it is given a target.
 	set("createComment", func(call goja.FunctionCall) goja.Value {
-		return id(&html.Node{Type: html.CommentNode, Data: str(call, 0)})
+		n := &html.Node{Type: html.CommentNode, Data: str(call, 0)}
+		if t := arg(call, 1); !goja.IsUndefined(t) {
+			n.Namespace = "?" + t.String()
+		}
+		return id(n)
+	})
+	// target returns the target of a processing instruction.
+	set("target", func(call goja.FunctionCall) goja.Value {
+		n := node(arg(call, 0))
+		if n == nil {
+			return vm.ToValue("")
+		}
+		return vm.ToValue(strings.TrimPrefix(n.Namespace, "?"))
+	})
+	set("createDoctype", func(call goja.FunctionCall) goja.Value {
+		return id(&html.Node{Type: html.DoctypeNode, Data: str(call, 0),
+			Attr: []html.Attribute{{Key: "public", Val: str(call, 1)}, {Key: "system", Val: str(call, 2)}}})
+	})
+	// named returns the element that is the property of the window with the
+	// given name, if any (see [Engine.namedElement]).
+	set("named", func(call goja.FunctionCall) goja.Value {
+		return id(e.namedElement(str(call, 0)))
 	})
 	// setShadow records the shadow root (a fragment) of the given host.
 	set("setShadow", func(call goja.FunctionCall) goja.Value {
@@ -515,6 +550,9 @@ func (e *Engine) defineDOM() {
 				panic(vm.NewGoError(&domException{name: "HierarchyRequestError", msg: "the new child contains the parent"}))
 			}
 		}
+		if err := checkInsert(parent, child, before, node(arg(call, 3))); err != nil {
+			panic(vm.NewGoError(err))
+		}
 		var kids []*html.Node
 		if child.Type == html.DocumentNode && child.Data == fragmentData {
 			for c := child.FirstChild; c != nil; c = c.NextSibling {
@@ -536,6 +574,7 @@ func (e *Engine) defineDOM() {
 				k.Parent.RemoveChild(k)
 			}
 			parent.InsertBefore(k, before)
+			e.indexNames(k)
 		}
 		if shown {
 			e.changed(parent)
@@ -590,6 +629,7 @@ func (e *Engine) defineDOM() {
 		removeChildren(n)
 		for _, k := range kids {
 			n.AppendChild(k)
+			e.indexNames(k)
 		}
 		e.changed(n)
 		return goja.Undefined()
@@ -1194,6 +1234,10 @@ func serialize(b *bytes.Buffer, n *html.Node) {
 			b.WriteString(escapeText(n.Data, false))
 		}
 	case html.CommentNode:
+		if t, ok := strings.CutPrefix(n.Namespace, "?"); ok {
+			b.WriteString("<?" + t + " " + n.Data + ">")
+			return
+		}
 		b.WriteString("<!--")
 		b.WriteString(n.Data)
 		b.WriteString("-->")
@@ -1465,4 +1509,74 @@ func (e *Engine) Wheel(n *html.Node, props map[string]any, delta math32.Vector2,
 // pointerleave, pointerover, pointerenter, and their mouse events.
 func (e *Engine) Hover(from, to *html.Node, x, y float32) {
 	e.Post(func() { e.callPrelude("hover", e.nodes.id(from), e.nodes.id(to), x, y) })
+}
+
+// cdataSpace is the namespace of the text nodes that are CDATA sections.
+// (Processing instructions are comments whose namespace is ? and their
+// target.)
+const cdataSpace = "cdata"
+
+// checkInsert returns an error if the DOM can not have the given child in
+// the given parent, before the given node (or at the end), in place of the
+// given old child, if any.
+func checkInsert(parent, child, before, old *html.Node) error {
+	fail := func(msg string) error { return &domException{name: "HierarchyRequestError", msg: msg} }
+	fragment := child.Type == html.DocumentNode && child.Data == fragmentData
+	switch {
+	case parent.Type != html.ElementNode && parent.Type != html.DocumentNode:
+		return fail("the parent can not have children")
+	case child.Type == html.DocumentNode && !fragment:
+		return fail("a document can not be inserted")
+	case parent.Type == html.ElementNode || parent.Data == fragmentData:
+		if child.Type == html.DoctypeNode {
+			return fail("a doctype can only be in a document")
+		}
+		return nil
+	}
+	// a document has one element, after one doctype, and no text
+	elements := 0
+	for c := child.FirstChild; fragment && c != nil; c = c.NextSibling {
+		if c.Type == html.TextNode {
+			return fail("a document can not have text")
+		}
+		if c.Type == html.ElementNode {
+			elements++
+		}
+	}
+	switch child.Type {
+	case html.TextNode:
+		return fail("a document can not have text")
+	case html.ElementNode:
+		elements = 1
+	}
+	doctype := child.Type == html.DoctypeNode
+	if elements == 0 && !doctype {
+		return nil
+	}
+	after := false // of the place that it is inserted at
+	for c := parent.FirstChild; c != nil; c = c.NextSibling {
+		if c == before {
+			after = true
+		}
+		if c == old || c == child {
+			continue
+		}
+		switch c.Type {
+		case html.ElementNode:
+			if elements++; doctype && !after {
+				return fail("a doctype can not be after the element of its document")
+			}
+		case html.DoctypeNode:
+			if doctype {
+				return fail("a document can not have two doctypes")
+			}
+			if after {
+				return fail("an element can not be before the doctype of its document")
+			}
+		}
+	}
+	if elements > 1 {
+		return fail("a document can only have one element")
+	}
+	return nil
 }

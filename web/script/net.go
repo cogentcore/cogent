@@ -90,18 +90,21 @@ func (e *Engine) baseURLOf(doc *html.Node) string {
 
 // resolveURL returns the given URL relative to the given base URL.
 func resolveURL(u, base string) (string, error) {
-	pu, err := neturl.Parse(strings.TrimSpace(u))
+	var pb *whatURL
+	if base != "" {
+		var err error
+		if pb, err = parseWhatURL(base, nil); err != nil {
+			return "", err
+		}
+	}
+	pu, err := parseWhatURL(u, pb)
 	if err != nil {
+		if base == "" {
+			return strings.TrimSpace(u), nil // (a relative one)
+		}
 		return "", err
 	}
-	if base == "" {
-		return pu.String(), nil
-	}
-	pb, err := neturl.Parse(base)
-	if err != nil {
-		return "", err
-	}
-	return pb.ResolveReference(pu).String(), nil
+	return pu.String(), nil
 }
 
 // defineNet defines the Go functions of __dom for URLs, the network,
@@ -116,6 +119,7 @@ func (e *Engine) defineNet() {
 	e.setMediaFuncs(set)
 	e.setMediaPlayerFuncs(set)
 	e.setMSEFuncs(set)
+	e.setEncodingFuncs(set)
 
 	set("pageURL", func(call goja.FunctionCall) goja.Value { return vm.ToValue(e.opts.PageURL) })
 	set("baseURL", func(call goja.FunctionCall) goja.Value {
@@ -133,52 +137,28 @@ func (e *Engine) defineNet() {
 	// parseURL returns the parts of the given URL relative to the given
 	// base (if not undefined), as for the URL class, or null if invalid.
 	set("parseURL", func(call goja.FunctionCall) goja.Value {
-		raw := strings.TrimSpace(str(call, 0))
-		var pu *neturl.URL
+		var base *whatURL
 		var err error
 		if b := call.Argument(1); !goja.IsUndefined(b) && !goja.IsNull(b) {
-			var base *neturl.URL
-			base, err = neturl.Parse(b.String())
-			if err != nil || base.Scheme == "" {
+			if base, err = parseWhatURL(b.String(), nil); err != nil {
 				return goja.Null()
 			}
-			var ref *neturl.URL
-			ref, err = neturl.Parse(raw)
-			if err == nil {
-				pu = base.ResolveReference(ref)
-			}
-		} else {
-			pu, err = neturl.Parse(raw)
 		}
-		if err != nil || pu.Scheme == "" {
+		u, err := parseWhatURL(str(call, 0), base)
+		if err != nil {
 			return goja.Null()
 		}
-		normalizeURL(pu)
-		if (pu.Scheme == "http" || pu.Scheme == "https") && pu.Path == "" {
-			pu.Path = "/"
+		return vm.NewArray(u.parts()...)
+	})
+	// setURL returns the parts of the given URL with the given one of them
+	// (as "host") set to the given value, or null if the URL is invalid.
+	set("setURL", func(call goja.FunctionCall) goja.Value {
+		u, err := parseWhatURL(str(call, 0), nil)
+		if err != nil {
+			return goja.Null()
 		}
-		user, pass := "", ""
-		if pu.User != nil {
-			user = pu.User.Username()
-			pass, _ = pu.User.Password()
-		}
-		search := ""
-		if pu.RawQuery != "" {
-			search = "?" + pu.RawQuery
-		}
-		hash := ""
-		if pu.Fragment != "" {
-			hash = "#" + pu.EscapedFragment()
-		}
-		org := "null"
-		if pu.Host != "" {
-			org = pu.Scheme + "://" + pu.Host
-		}
-		path := pu.EscapedPath()
-		if pu.Opaque != "" {
-			path = pu.Opaque
-		}
-		return vm.NewArray(pu.String(), pu.Scheme+":", user, pass, pu.Host, pu.Hostname(), pu.Port(), path, search, hash, org)
+		u.set(str(call, 1), str(call, 2))
+		return vm.NewArray(u.parts()...)
 	})
 	set("navigate", func(call goja.FunctionCall) goja.Value {
 		u, err := resolveURL(str(call, 0), e.baseURL())
@@ -868,6 +848,7 @@ func (e *Engine) write(s string) {
 	}
 	for _, k := range e.parseFragment(s, parent) {
 		parent.InsertBefore(k, before)
+		e.indexNames(k)
 		e.runInserted(k, false)
 	}
 	e.changed(parent)
