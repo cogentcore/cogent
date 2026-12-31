@@ -2535,6 +2535,14 @@
 			]
 		},
 		{
+			"Source": "Diffs",
+			"Text": "הבדלים",
+			"Status": "draft",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
 			"Source": "Dir",
 			"Text": "תיקייה",
 			"Status": "draft",
@@ -7103,7 +7111,8 @@
 			"Status": "draft",
 			"Files": [
 				"code/appbar.go",
-				"code/keymap.go"
+				"code/keymap.go",
+				"code/lsppanels.go"
 			]
 		},
 		{
@@ -7298,6 +7307,14 @@
 			"Status": "draft",
 			"Files": [
 				"web/settings.go"
+			]
+		},
+		{
+			"Source": "References",
+			"Text": "הפניות",
+			"Status": "draft",
+			"Files": [
+				"code/lsppanels.go"
 			]
 		},
 		{

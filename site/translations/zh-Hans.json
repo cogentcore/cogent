@@ -2531,6 +2531,14 @@
 			]
 		},
 		{
+			"Source": "Diffs",
+			"Text": "差异",
+			"Status": "draft",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
 			"Source": "Dir",
 			"Text": "目录",
 			"Status": "draft",
@@ -7091,7 +7099,8 @@
 			"Status": "draft",
 			"Files": [
 				"code/appbar.go",
-				"code/keymap.go"
+				"code/keymap.go",
+				"code/lsppanels.go"
 			]
 		},
 		{
@@ -7286,6 +7295,14 @@
 			"Status": "draft",
 			"Files": [
 				"web/settings.go"
+			]
+		},
+		{
+			"Source": "References",
+			"Text": "引用",
+			"Status": "draft",
+			"Files": [
+				"code/lsppanels.go"
 			]
 		},
 		{

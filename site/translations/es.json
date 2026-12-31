@@ -2533,6 +2533,14 @@
 			]
 		},
 		{
+			"Source": "Diffs",
+			"Text": "Diferencias",
+			"Status": "draft",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
 			"Source": "Dir",
 			"Text": "Directorio",
 			"Status": "draft",
@@ -7097,7 +7105,8 @@
 			"Status": "draft",
 			"Files": [
 				"code/appbar.go",
-				"code/keymap.go"
+				"code/keymap.go",
+				"code/lsppanels.go"
 			]
 		},
 		{
@@ -7292,6 +7301,14 @@
 			"Status": "draft",
 			"Files": [
 				"web/settings.go"
+			]
+		},
+		{
+			"Source": "References",
+			"Text": "Referencias",
+			"Status": "draft",
+			"Files": [
+				"code/lsppanels.go"
 			]
 		},
 		{

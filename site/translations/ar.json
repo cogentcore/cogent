@@ -2541,6 +2541,14 @@
 			]
 		},
 		{
+			"Source": "Diffs",
+			"Text": "الاختلافات",
+			"Status": "draft",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
 			"Source": "Dir",
 			"Text": "المجلد",
 			"Status": "draft",
@@ -7121,7 +7129,8 @@
 			"Status": "draft",
 			"Files": [
 				"code/appbar.go",
-				"code/keymap.go"
+				"code/keymap.go",
+				"code/lsppanels.go"
 			]
 		},
 		{
@@ -7316,6 +7325,14 @@
 			"Status": "draft",
 			"Files": [
 				"web/settings.go"
+			]
+		},
+		{
+			"Source": "References",
+			"Text": "المراجع",
+			"Status": "draft",
+			"Files": [
+				"code/lsppanels.go"
 			]
 		},
 		{

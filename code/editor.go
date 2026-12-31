@@ -326,7 +326,7 @@ func (cv *Code) DiffFileLines(lna *lines.Lines, fnmB string) { //types:add
 		return
 	}
 	dif := lna.DiffsUnified(lnb, 3)
-	cbuf, _, _ := cv.RecycleCmdTab("Diffs")
+	cbuf, _, _ := cv.RecycleCmdTab(translate.Mark("Diffs"))
 	cbuf.SetText(dif)
 
 	astr := lna.Strings(false)

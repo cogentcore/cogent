@@ -1907,6 +1907,12 @@
 			]
 		},
 		{
+			"Source": "Diffs",
+			"Files": [
+				"code/editor.go"
+			]
+		},
+		{
 			"Source": "Dir",
 			"Files": [
 				"code/findpanel.go"
@@ -5309,7 +5315,8 @@
 			"Source": "Problems",
 			"Files": [
 				"code/appbar.go",
-				"code/keymap.go"
+				"code/keymap.go",
+				"code/lsppanels.go"
 			]
 		},
 		{
@@ -5456,6 +5463,12 @@
 			"Source": "Reduce motion tells the scripts of pages that reduced motion is\npreferred, so that pages that animate by them start still (as with a\nplay button). It is also on when it is in the settings of the system\n(on macOS). The animations of CSS are never run.",
 			"Files": [
 				"web/settings.go"
+			]
+		},
+		{
+			"Source": "References",
+			"Files": [
+				"code/lsppanels.go"
 			]
 		},
 		{
