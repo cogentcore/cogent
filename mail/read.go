@@ -23,6 +23,7 @@ import (
 
 	"cogentcore.org/core/base/datasize"
 	"cogentcore.org/core/base/fileinfo/mimedata"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/colors/matcolor"
 	"cogentcore.org/core/core"
@@ -310,7 +311,7 @@ func (dmf *DisplayMessageFrame) initHeader(w *core.Frame) {
 							tree.AddAt(p, label, func(w *core.Button) {
 								name := theApp.mailboxName(theApp.accountOf(dmf.Message), label)
 								w.SetType(core.ButtonTonal).SetText(name).SetIcon(icons.Label)
-								w.SetTooltip("Show the messages of " + name)
+								w.SetTooltip(translate.Sprintf("Show the messages of %s", name))
 								w.OnClick(func(e events.Event) {
 									inApp(w, func() { theApp.showMailbox(theApp.accountOf(dmf.Message), label) })
 								})
@@ -336,7 +337,7 @@ func (dmf *DisplayMessageFrame) initHeader(w *core.Frame) {
 						}
 						for i, name := range dmf.Message.parsed.removed {
 							tree.AddAt(p, "removed-"+strconv.Itoa(i), func(w *core.Text) {
-								w.SetType(core.TextBodySmall).SetText(name + " (removed)")
+								w.SetType(core.TextBodySmall).SetText(translate.Sprintf("%s (removed)", name))
 								w.SetTooltip("This attachment was removed from the message")
 								w.Styler(func(s *styles.Style) {
 									s.Color = colors.Scheme.OnSurfaceVariant

@@ -98,12 +98,12 @@ func TestOpenDropped(t *testing.T) {
 	require.NoError(t, err)
 	t.Chdir(wd)
 	fn := copyTestdata(t, "arrow.svg")
-	n := len(core.AllRenderWindows)
+	n := core.AllRenderWindows.Len()
 	runCanvas(t, "shapes.svg", func(cv *Canvas) {
 		md := mimedata.NewText("file://" + fn)
 		md = append(md, mimedata.NewText("file:///nonexistent.txt")...)
 		cv.HandleEvent(events.NewExternalDrop(events.Drop, events.Left, cv.Geom.ContentBBox.Min, 0, md))
-		assert.Greater(t, len(core.AllRenderWindows), n, "a new window")
+		assert.Greater(t, core.AllRenderWindows.Len(), n, "a new window")
 	})
 	os.Chdir(wd)
 }
@@ -143,7 +143,7 @@ func TestDashChooser(t *testing.T) {
 // dialogButton returns the button with the given text of the open dialog
 // with the given title, or nil if there is none.
 func dialogButton(title, text string) *core.Button {
-	for _, w := range core.AllRenderWindows {
+	for _, w := range core.AllRenderWindows.Windows() {
 		sc := w.MainScene()
 		if sc == nil || sc.Body == nil || sc.Body.Title != title {
 			continue

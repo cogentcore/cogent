@@ -18,6 +18,7 @@ import (
 	"cogentcore.org/core/base/auth"
 	"cogentcore.org/core/base/auth/cicons"
 	cerrors "cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -334,7 +335,7 @@ func (a *App) signInDialogFor(accounts []string, reason string) {
 					d.Close()
 					return
 				}
-				status.SetText("Signed in to " + userInfo.Email).Update()
+				status.SetText(translate.Sprintf("Signed in to %s", userInfo.Email)).Update()
 				bt.SetText("Signed in").SetIcon(icons.Check).Update()
 			}()
 		})
@@ -349,7 +350,7 @@ func (a *App) signInDialogFor(accounts []string, reason string) {
 // and removes it if so.
 func (a *App) confirmRemoveAccount(email string) {
 	d := core.NewBody("Remove account")
-	core.NewText(d).SetText("Remove " + email + " from Cogent Mail? Its mail stays on the server; the copy here is deleted.")
+	core.NewText(d).SetText(translate.Sprintf("Remove %s from Cogent Mail? Its mail stays on the server; the copy here is deleted.", email))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Remove").OnClick(func(e events.Event) {
@@ -377,7 +378,7 @@ func (a *App) SignOut(email string) {
 	a.authMu.Unlock()
 	delete(a.signInShown, email)
 	a.Update()
-	core.MessageSnackbar(a, "Signed out of "+email+": click it to sign in again")
+	core.MessageSnackbar(a, translate.Sprintf("Signed out of %s: click it to sign in again", email))
 	done := make(chan struct{})
 	a.signedOut = done
 	go func() { // after any sync of it

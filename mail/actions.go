@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"github.com/cogentcore/go-imap/v2"
@@ -144,11 +145,11 @@ func (a *App) setLabelsOn(email string, msgs []*CacheMessage, labelsFor func(cm 
 	for _, f := range then {
 		f()
 	}
-	what := "file %s"
+	what := translate.Mark("Could not file %s")
 	if trash := a.trash[email]; trash != "" && !slices.ContainsFunc(msgs, func(cm *CacheMessage) bool {
 		return !slices.Equal(targets[cm], []string{trash})
 	}) {
-		what = "delete %s"
+		what = translate.Mark("Could not delete %s")
 	}
 	a.actionOn(email, msgs, &serverAction{what: what, kind: "labels", retry: true, do: func(c *imapclient.Client, cm *CacheMessage) error {
 		newLabels := targets[cm]

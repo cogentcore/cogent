@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/text/lines"
 	"cogentcore.org/core/text/rich"
@@ -29,9 +30,9 @@ import (
 )
 
 // Tab names for the language service panels.
-const (
-	referencesTab = "References"
-	problemsTab   = "Problems"
+var (
+	referencesTab = translate.Mark("References")
+	problemsTab   = translate.Mark("Problems")
 )
 
 // locationItem is one item in a list of locations shown in a tab:

@@ -6,7 +6,6 @@ package code
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 	"strings"
 
 	"cogentcore.org/core/base/fsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
@@ -145,12 +145,15 @@ func (cv *Code) promptDeleted(lns []*lines.Lines) {
 		cv.deletedAsked[ln] = true
 		names[i] = "<code>" + cv.relPath(ln.Filename()) + "</code>"
 	}
-	title, these, it := "File deleted on disk", "This edited file was", "it"
+	title := "File deleted on disk"
 	if len(lns) > 1 {
-		title, these, it = "Files deleted on disk", "These edited files were", "them"
+		title = translate.Mark("Files deleted on disk")
 	}
 	d := core.NewBody(title)
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("%s deleted or renamed on disk: %s. Do you want to close %s, or keep %s open? Saving writes the file to disk again.", these, strings.Join(names, ", "), it, it))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Plural(len(lns),
+		"This edited file was deleted or renamed on disk: %s. Do you want to close it, or keep it open? Saving writes the file to disk again.",
+		"These edited files were deleted or renamed on disk: %s. Do you want to close them, or keep them open? Saving writes the file to disk again.",
+		strings.Join(names, ", ")))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar).SetText("Keep open")
 		d.AddOK(bar).SetText("Close").OnClick(func(e events.Event) {

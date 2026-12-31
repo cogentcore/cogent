@@ -9,6 +9,7 @@ import (
 	"math"
 	"slices"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -80,7 +81,7 @@ func (nv *nearbyView) update() {
 	}
 	nv.grid.NeedsLayout()
 	if nv.label != nil {
-		nv.label.SetText(fmt.Sprintf("%d photos within %s", len(phs), formatRadius(nv.radius))).UpdateRender()
+		nv.label.SetText(translate.Plural(len(phs), "%d photo within %s", "%d photos within %s", len(phs), formatRadius(nv.radius))).UpdateRender()
 	}
 }
 
@@ -107,7 +108,7 @@ func (a *App) PhotosNearby() { //types:add
 		return
 	}
 	nv := &nearbyView{app: a, center: ph, radius: nearbyDefaultRadius}
-	fr, tab := a.tabs.NewTab("Near " + ph.DateTaken.Format("Jan 2, 2006"))
+	fr, tab := a.tabs.NewTab(translate.Sprintf("Near %s", ph.DateTaken.Format("Jan 2, 2006")))
 	tab.SetIcon(icons.MyLocation)
 	fr.Styler(func(s *styles.Style) {
 		s.Direction = styles.Column

@@ -11,6 +11,7 @@ package lists
 //go:generate core generate
 
 import (
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/content"
 	"cogentcore.org/core/core"

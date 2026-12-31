@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"

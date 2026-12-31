@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"cogentcore.org/core/base/fileinfo/mimedata"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -267,7 +268,7 @@ func (v *Viewer) SetPhoto(ph *Photo) {
 		v.AsyncLock()
 		defer v.AsyncUnlock()
 		if err != nil {
-			core.ErrorSnackbar(v, err, "Error opening "+ph.Filename())
+			core.ErrorSnackbar(v, err, translate.Sprintf("Error opening %s", ph.Filename()))
 			return
 		}
 		v.image.SetImage(img)

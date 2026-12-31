@@ -7,13 +7,15 @@ package main
 
 import (
 	"bufio"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/exec"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -199,7 +201,7 @@ func makeApp(b *core.Body) {
 			if resp.StatusCode != http.StatusOK {
 				body := errors.Log1(io.ReadAll(resp.Body))
 				b.AsyncLock()
-				core.MessageSnackbar(b, fmt.Sprintf("Error getting response (%s): %s", resp.Status, body))
+				core.MessageSnackbar(b, translate.Sprintf("Error getting response (%s): %s", resp.Status, body))
 				b.AsyncUnlock()
 				return
 			}

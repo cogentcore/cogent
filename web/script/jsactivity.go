@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -18,7 +19,8 @@ import (
 )
 
 // The time of the scripts, by script, every few seconds, in the verbose
-// consoles of the pages (see [Options.Trace]), from the sampling profiler
+// consoles of the pages (see [Options.Trace]), if the environment variable
+// COGENT_WEB_JSPROFILE is set, from the sampling profiler
 // of goja, which samples all of the engines (with those of frames): to
 // tell what the scripts do in the long times in which their pages do not
 // change visibly (as nytimes.com did, for 20s, as it loaded, in which its
@@ -27,6 +29,12 @@ import (
 
 // activityWindow is the time of each summary of the time of the scripts.
 const activityWindow = 5 * time.Second
+
+// profileActivity is whether the scripts are profiled for the summaries. They
+// are not by default, as the profiler of goja panics, in its own goroutine,
+// for a deep stack of async functions, which crashed the app (as for the
+// docs of Cogent Core, built with GoScript).
+var profileActivity = os.Getenv("COGENT_WEB_JSPROFILE") != ""
 
 // activity are the engines of pages that have the summaries of the time of
 // the scripts (see [Engine.watchActivity]).
@@ -41,7 +49,7 @@ var activity struct {
 // or a worker, whose time is in the summaries of their pages),
 // while it traces, until it is closed (see [Engine.unwatchActivity]).
 func (e *Engine) watchActivity() {
-	if e.opts.Trace == nil || e.opts.worker || e.opts.Parent != nil && e.opts.Parent() != nil {
+	if !profileActivity || e.opts.Trace == nil || e.opts.worker || e.opts.Parent != nil && e.opts.Parent() != nil {
 		return
 	}
 	activity.Lock()

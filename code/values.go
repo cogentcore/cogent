@@ -6,6 +6,7 @@ package code
 
 import (
 	"cogentcore.org/cogent/code/cdebug"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -24,7 +25,7 @@ func ProjectSettingsEditor(pf *ProjectSettings) *core.Form {
 	core.NewText(d).SetText("Settings are saved in the project .code file, along with other current state (open directories, splitter settings, etc). Do Save All or Save Project to save.")
 	tv := core.NewForm(d).SetStruct(pf)
 	tv.OnChange(func(e events.Event) {
-		core.ErrorSnackbar(d, pf.Save(pf.ProjectFilename), "Error saving "+string(pf.ProjectFilename)+" settings")
+		core.ErrorSnackbar(d, pf.Save(pf.ProjectFilename), translate.Sprintf("Error saving %s settings", string(pf.ProjectFilename)))
 	})
 	d.RunWindow()
 	return tv

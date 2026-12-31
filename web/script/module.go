@@ -77,7 +77,7 @@ func (e *Engine) bundle(code, name, global string) (string, error) {
 					loader = api.LoaderJSON
 				} else {
 					src = rewriteImports(src, args.Path)
-					src = importMetaURL.ReplaceAllLiteralString(src, quoteJS(args.Path))
+					src = setImportMetaURL(src, args.Path)
 				}
 				return api.OnLoadResult{Contents: &src, Loader: loader}, nil
 			})
@@ -113,12 +113,45 @@ func (e *Engine) bundle(code, name, global string) (string, error) {
 // moduleSyntax matches the import and export statements of modules.
 var moduleSyntax = regexp.MustCompile(`(?m)^\s*(import\s*[\w{*'"]|export\s+(default|const|let|var|function|class|async|\{|\*))`)
 
-// dynamicImport matches the dynamic imports of scripts (import(...)),
-// which goja does not support, but not import.meta or method calls.
-var dynamicImport = regexp.MustCompile(`(^|[^.\w$])import\s*\(`)
+// findCalls returns where the calls of the given function, as import or
+// require, are in a script, as the indexes of its name and of what is after
+// the parenthesis, but not those of methods or of other names that end with
+// it. (A regular expression took seconds for the 20 MB of a Cogent Core app.)
+func findCalls(src, name string) (calls [][2]int) {
+	for i := 0; ; {
+		j := strings.Index(src[i:], name)
+		if j < 0 {
+			return calls
+		}
+		start := i + j
+		i = start + len(name)
+		if start > 0 {
+			if c := src[start-1]; c == '.' || c == '$' || c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
+				continue
+			}
+		}
+		open := i
+		for open < len(src) && strings.IndexByte(" \t\n\f\r", src[open]) >= 0 {
+			open++
+		}
+		if open < len(src) && src[open] == '(' {
+			calls = append(calls, [2]int{start, open + 1})
+			i = open + 1
+		}
+	}
+}
 
 // importMetaURL matches import.meta.url, which is the URL of each module.
 var importMetaURL = regexp.MustCompile(`\bimport\.meta\.url\b`)
+
+// setImportMetaURL returns the given script with the given URL for its
+// import.meta.url.
+func setImportMetaURL(src, u string) string {
+	if !strings.Contains(src, "import.meta.url") {
+		return src
+	}
+	return importMetaURL.ReplaceAllLiteralString(src, quoteJS(u))
+}
 
 // rewriteImports rewrites the dynamic imports of the given script as
 // calls of __dynamicImport (of the prelude), which bundles the module,
@@ -134,12 +167,13 @@ func rewriteImports(src, base string) string {
 	call := "__dynamicImport(" + quoteJS(base) + ", "
 	var sb strings.Builder
 	last := 0
-	for _, m := range dynamicImport.FindAllStringSubmatchIndex(src, -1) {
+	// (goja does not support import(...))
+	for _, m := range findCalls(src, "import") {
 		open := m[1] - 1 // the (
 		if isMethod(src, open) {
 			continue // a method named import, as import(e) { ... }
 		}
-		sb.WriteString(src[last:m[3]])
+		sb.WriteString(src[last:m[0]])
 		sb.WriteString(call)
 		last = m[1]
 	}

@@ -76,6 +76,9 @@ type pageScripts struct {
 	// canvases are the canvases that the scripts have drawn on (canvas.go).
 	canvases pageCanvases
 
+	// wheel is the state of the scrolling (input.go).
+	wheel pageWheel
+
 	// width is the width of the viewport that the document is read for.
 	width float32
 
@@ -770,7 +773,12 @@ func (ps *pageScripts) pressAt(ev events.Event, down bool) {
 	}
 	// (a release on nothing goes to the element that has the capture of
 	// the pointer, if any, which it releases)
-	ps.engine.Press(n, down, ps.pointerProps(ev))
+	props := ps.pointerProps(ev)
+	props["button"], props["buttons"] = buttonProps(ev.MouseButton())
+	if !down {
+		props["buttons"] = 0
+	}
+	ps.engine.Press(n, down, props)
 }
 
 // moveAt dispatches the events of the mouse moving over the element under
@@ -789,13 +797,14 @@ func (ps *pageScripts) moveAt(ev events.Event, down bool) {
 	props := ps.pointerProps(ev)
 	props["buttons"] = 0
 	if down {
-		props["buttons"] = 1
+		props["button"], props["buttons"] = buttonProps(ev.MouseButton())
 	}
 	ps.engine.Move(n, props)
 }
 
 // pointerProps returns the properties of a mouse event for the given event
-// of the mouse: its modifier keys, its position, and its (left) button.
+// of the mouse: its modifier keys, its position, and its button (0,
+// for the left one, except for context menus).
 func (ps *pageScripts) pointerProps(ev events.Event) map[string]any {
 	props := mouseProps(ev)
 	x, y := ps.clientPos(ev.WindowPos())
@@ -808,6 +817,9 @@ func (ps *pageScripts) pointerProps(ev events.Event) map[string]any {
 		props[k] = y
 	}
 	props["button"] = 0
+	if ev.Type() == events.ContextMenu {
+		props["button"] = 2
+	}
 	props["detail"] = 1
 	return props
 }
@@ -886,6 +898,7 @@ func summaryDetails(n *html.Node) *html.Node {
 
 func (ps *pageScripts) handleWidget(w core.Widget) {
 	wb := w.AsWidget()
+	ps.handleInput(w)
 	if tx, ok := w.(*core.Text); ok {
 		ps.handleTextClicks(tx)
 		return
@@ -1001,6 +1014,8 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 	case *core.FileButton:
 		x.OnChange(func(ev events.Event) { ps.setFile(n, x.Filename) })
 		return
+	case *htmlengine.CanvasBox:
+		ps.handleCanvas(n, x)
 	case *core.Frame, *core.Button: // buttons that are not submitters (as the toggles of menus)
 	default:
 		return
@@ -1013,7 +1028,8 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 		// through Context.ToggleDetails (once)
 		return
 	}
-	own := hasOwnClickHandler(n)
+	_, canvas := w.(*htmlengine.CanvasBox)
+	own := hasOwnClickHandler(n) && !canvas // (it shows its own state)
 	wb.Styler(func(s *styles.Style) {
 		s.SetAbilities(true, abilities.Clickable)
 		if own {
@@ -1021,7 +1037,7 @@ func (ps *pageScripts) handleWidget(w core.Widget) {
 		}
 	})
 	wb.FinalStyler(func(s *styles.Style) {
-		if !own && !s.Is(states.Hovered) {
+		if canvas || !own && !s.Is(states.Hovered) {
 			// not highlighted when pressed, as it is only in an element with
 			// a listener, but it shows a hover that it has (as the label of
 			// a transparent checkbox over it, as the menus of Wikipedia)
@@ -1135,14 +1151,26 @@ func keyProps(ev events.Event) map[string]any {
 		key.CodeTab: {"Tab", 9}, key.CodeBackspace: {"Backspace", 8}, key.CodeDelete: {"Delete", 46},
 		key.CodeUpArrow: {"ArrowUp", 38}, key.CodeDownArrow: {"ArrowDown", 40},
 		key.CodeLeftArrow: {"ArrowLeft", 37}, key.CodeRightArrow: {"ArrowRight", 39},
+		key.CodeLeftShift: {"Shift", 16}, key.CodeRightShift: {"Shift", 16}, key.CodeLeftControl: {"Control", 17}, key.CodeRightControl: {"Control", 17},
+		key.CodeLeftAlt: {"Alt", 18}, key.CodeRightAlt: {"Alt", 18}, key.CodeLeftMeta: {"Meta", 91}, key.CodeRightMeta: {"Meta", 93},
 		key.CodeHome: {"Home", 36}, key.CodeEnd: {"End", 35}, key.CodePageUp: {"PageUp", 33}, key.CodePageDown: {"PageDown", 34},
 	}
 	if v, ok := named[kc.Code]; ok {
 		props["key"], props["code"], props["keyCode"] = v[0], v[0], v[1]
+		switch kc.Code { // (which have two of them)
+		case key.CodeLeftShift, key.CodeLeftControl, key.CodeLeftAlt, key.CodeLeftMeta:
+			props["code"] = v[0].(string) + "Left"
+		case key.CodeRightShift, key.CodeRightControl, key.CodeRightAlt, key.CodeRightMeta:
+			props["code"] = v[0].(string) + "Right"
+		}
 		return props
 	}
 	if r := kc.Rune; r > 0 {
 		props["key"] = string(r)
+		if ev.HasAnyModifier(key.Shift) {
+			// (the rune of a key that is pressed is that without it)
+			props["key"] = string(unicode.ToUpper(r))
+		}
 		code := int(unicode.ToUpper(r))
 		if code > 0xff {
 			code = 0

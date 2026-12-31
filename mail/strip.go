@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"github.com/cogentcore/go-imap/v2"
@@ -76,7 +77,7 @@ func (a *App) RemoveAttachments() { //types:add
 			// the inboxes
 			a.byAccount(msgs, func(email string, msgs []*CacheMessage, then ...func()) {
 				// (not tried again, as it adds the new version first)
-				a.actionOn(email, msgs, &serverAction{what: "remove the attachments of %s", kind: "attachments", do: func(c *imapclient.Client, cm *CacheMessage) error {
+				a.actionOn(email, msgs, &serverAction{what: translate.Mark("Could not remove the attachments of %s"), kind: "attachments", do: func(c *imapclient.Client, cm *CacheMessage) error {
 					return a.removeAttachments(c, email, cm)
 				}}, then...)
 			}, a.updateReading)

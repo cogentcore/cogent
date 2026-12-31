@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"github.com/cogentcore/go-imap/v2"
 	"github.com/cogentcore/go-imap/v2/imapclient"
@@ -135,7 +136,7 @@ func (a *App) actionOn(email string, msgs []*CacheMessage, act *serverAction, th
 					saveErr = serr
 				}
 			}
-			core.ErrorSnackbar(a, err, "Could not "+fmt.Sprintf(act.what, describeMessages(failed)))
+			core.ErrorSnackbar(a, err, translate.Sprintf(act.what, describeMessages(failed)))
 		}
 		for _, cm := range msgs {
 			if a.isLatestAction(act, cm) {
@@ -220,7 +221,7 @@ func notConnectedError(email string) error {
 // subject of one, or the number of them.
 func describeMessages(msgs []*CacheMessage) string {
 	if len(msgs) != 1 {
-		return fmt.Sprintf("%d messages", len(msgs))
+		return translate.Plural(len(msgs), "%d message", "%d messages", len(msgs))
 	}
 	subject := []rune(msgs[0].Subject)
 	if len(subject) > 60 {

@@ -8,6 +8,7 @@ import (
 	"image"
 	"path/filepath"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -276,7 +277,7 @@ func (ed *TextEditor) ContextMenu(m *core.Scene, pos image.Point) {
 		dir := filepath.Dir(string(ed.Lines.Filename()))
 		core.NewSeparator(m)
 		core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
-			SetTooltip("Open a new terminal in " + dir).
+			SetTooltip(translate.Sprintf("Open a new terminal in %s", dir)).
 			OnClick(func(e events.Event) { ed.Code.TerminalHere(dir) })
 	}
 

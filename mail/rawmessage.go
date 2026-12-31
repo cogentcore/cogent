@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"cogentcore.org/core/base/fileinfo/mimedata"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -110,7 +111,7 @@ func viewRaw(ctx core.Widget, cm *CacheMessage) *textcore.Editor {
 		title = "(no subject)"
 	}
 	// as for "View Message:", the windows share their size and position
-	d := core.NewBody("Raw Message: " + title)
+	d := core.NewBody(translate.Sprintf("Raw Message: %s", title))
 	ed := textcore.NewEditor(d)
 	ed.SetReadOnly(true)
 	ed.Styler(func(s *styles.Style) {

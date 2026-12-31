@@ -19,9 +19,12 @@ import (
 	"sync"
 	"time"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	"cogentcore.org/cogent/mail/contacts"
 	"cogentcore.org/cogent/mail/testserver"
 	"cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/colors"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -431,7 +434,7 @@ func (a *App) Init() {
 							s.Color = colors.Scheme.Primary.Base
 						})
 						w.Updater(func() {
-							w.SetText(fmt.Sprintf("%d selected: file, tag, star, delete, and mark them all at once. The first is shown.", len(a.selectedRows)))
+							w.SetText(translate.Sprintf("%d selected: file, tag, star, delete, and mark them all at once. The first is shown.", len(a.selectedRows)))
 						})
 					})
 				}

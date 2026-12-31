@@ -12,7 +12,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
+	"cogentcore.org/core/math32"
 	"github.com/andybalholm/cascadia"
 	"github.com/dop251/goja"
 	"golang.org/x/net/html"
@@ -308,8 +311,14 @@ func (e *Engine) defineDOM() {
 		case html.ElementNode:
 			return vm.ToValue(1)
 		case html.TextNode:
+			if n.Namespace == cdataSpace {
+				return vm.ToValue(4)
+			}
 			return vm.ToValue(3)
 		case html.CommentNode:
+			if strings.HasPrefix(n.Namespace, "?") {
+				return vm.ToValue(7)
+			}
 			return vm.ToValue(8)
 		case html.DocumentNode:
 			if n.Data == fragmentData {
@@ -394,12 +403,14 @@ func (e *Engine) defineDOM() {
 			if a.Key == name {
 				if a.Val != val {
 					n.Attr[i].Val = val
+					e.indexAttr(n, name)
 					e.attrChanged(n, name)
 				}
 				return goja.Undefined()
 			}
 		}
 		n.Attr = append(n.Attr, html.Attribute{Key: name, Val: val})
+		e.indexAttr(n, name)
 		e.attrChanged(n, name)
 		return goja.Undefined()
 	})
@@ -483,10 +494,37 @@ func (e *Engine) defineDOM() {
 		return id(&html.Node{Type: html.ElementNode, Data: tag, Namespace: ns, DataAtom: atom.Lookup([]byte(strings.ToLower(tag)))})
 	})
 	set("createText", func(call goja.FunctionCall) goja.Value {
-		return id(&html.Node{Type: html.TextNode, Data: str(call, 0)})
+		n := &html.Node{Type: html.TextNode, Data: str(call, 0)}
+		if arg(call, 1).ToBoolean() {
+			n.Namespace = cdataSpace
+		}
+		return id(n)
 	})
+	// createComment returns a new comment, or a processing instruction if
+	// it is given a target.
 	set("createComment", func(call goja.FunctionCall) goja.Value {
-		return id(&html.Node{Type: html.CommentNode, Data: str(call, 0)})
+		n := &html.Node{Type: html.CommentNode, Data: str(call, 0)}
+		if t := arg(call, 1); !goja.IsUndefined(t) {
+			n.Namespace = "?" + t.String()
+		}
+		return id(n)
+	})
+	// target returns the target of a processing instruction.
+	set("target", func(call goja.FunctionCall) goja.Value {
+		n := node(arg(call, 0))
+		if n == nil {
+			return vm.ToValue("")
+		}
+		return vm.ToValue(strings.TrimPrefix(n.Namespace, "?"))
+	})
+	set("createDoctype", func(call goja.FunctionCall) goja.Value {
+		return id(&html.Node{Type: html.DoctypeNode, Data: str(call, 0),
+			Attr: []html.Attribute{{Key: "public", Val: str(call, 1)}, {Key: "system", Val: str(call, 2)}}})
+	})
+	// named returns the element that is the property of the window with the
+	// given name, if any (see [Engine.namedElement]).
+	set("named", func(call goja.FunctionCall) goja.Value {
+		return id(e.namedElement(str(call, 0)))
 	})
 	// setShadow records the shadow root (a fragment) of the given host.
 	set("setShadow", func(call goja.FunctionCall) goja.Value {
@@ -512,6 +550,9 @@ func (e *Engine) defineDOM() {
 				panic(vm.NewGoError(&domException{name: "HierarchyRequestError", msg: "the new child contains the parent"}))
 			}
 		}
+		if err := checkInsert(parent, child, before, node(arg(call, 3))); err != nil {
+			panic(vm.NewGoError(err))
+		}
 		var kids []*html.Node
 		if child.Type == html.DocumentNode && child.Data == fragmentData {
 			for c := child.FirstChild; c != nil; c = c.NextSibling {
@@ -533,6 +574,7 @@ func (e *Engine) defineDOM() {
 				k.Parent.RemoveChild(k)
 			}
 			parent.InsertBefore(k, before)
+			e.indexNames(k)
 		}
 		if shown {
 			e.changed(parent)
@@ -587,6 +629,7 @@ func (e *Engine) defineDOM() {
 		removeChildren(n)
 		for _, k := range kids {
 			n.AppendChild(k)
+			e.indexNames(k)
 		}
 		e.changed(n)
 		return goja.Undefined()
@@ -936,6 +979,17 @@ func (e *Engine) defineDOM() {
 		e.selfChanged(node(arg(call, 0)))
 		return goja.Undefined()
 	})
+	// inputListener records that a listener for the events of the given type,
+	// whose default the app does, was added that can prevent it.
+	set("inputListener", func(call goja.FunctionCall) goja.Value {
+		switch str(call, 0) {
+		case "wheel":
+			e.wheel.blocks.Store(true)
+		case "contextmenu":
+			e.contextMenus.Store(true)
+		}
+		return goja.Undefined()
+	})
 	set("currentScript", func(call goja.FunctionCall) goja.Value { return id(e.current) })
 	set("loading", func(call goja.FunctionCall) goja.Value { return vm.ToValue(e.loading) })
 	set("write", func(call goja.FunctionCall) goja.Value {
@@ -1180,6 +1234,10 @@ func serialize(b *bytes.Buffer, n *html.Node) {
 			b.WriteString(escapeText(n.Data, false))
 		}
 	case html.CommentNode:
+		if t, ok := strings.CutPrefix(n.Namespace, "?"); ok {
+			b.WriteString("<?" + t + " " + n.Data + ">")
+			return
+		}
 		b.WriteString("<!--")
 		b.WriteString(n.Data)
 		b.WriteString("-->")
@@ -1323,6 +1381,26 @@ func (e *Engine) Press(n *html.Node, down bool, props map[string]any) {
 	e.Post(func() { e.callPrelude("press", e.nodes.id(n), down, props) })
 }
 
+// Key dispatches the event of a key that is pressed (down) or released, with
+// the given properties (as key and code), to the element that has the focus,
+// or the body, in a task of the engine: keydown, and keypress if it types
+// something, or keyup. It is for the keys that the page gets as a whole, as
+// when a canvas in it has the focus, for the controls of games.
+func (e *Engine) Key(down bool, props map[string]any) {
+	e.Post(func() {
+		if down {
+			e.userEvent("keydown")
+		}
+		e.callPrelude("key", down, props)
+	})
+}
+
+// ReleaseKeys dispatches the events of the release of the keys that are held
+// (see [Engine.Key]), as when the canvas loses the focus.
+func (e *Engine) ReleaseKeys() {
+	e.Post(func() { e.callPrelude("releaseKeys") })
+}
+
 // pendingMove is a move of the mouse to be dispatched (see [Engine.Move]).
 type pendingMove struct {
 	n     *html.Node
@@ -1354,10 +1432,151 @@ func (e *Engine) Move(n *html.Node, props map[string]any) {
 	})
 }
 
+// wheelState is the scrolling of the mouse that is to be dispatched to the
+// scripts (see [Engine.Wheel]).
+type wheelState struct {
+
+	// blocks is whether scripts have added a listener that can prevent the
+	// scrolling (see [Engine.WheelBlocks]).
+	blocks atomic.Bool
+
+	// mu guards the pending event, if n is not nil, and its functions.
+	mu    sync.Mutex
+	n     *html.Node
+	props map[string]any
+	after []func(prevented bool)
+
+	// delta is what has not been dispatched, including the fractions of px.
+	delta math32.Vector2
+}
+
+// WheelBlocks returns whether the scripts have added a listener for wheel
+// events that can prevent the scrolling (that is not passive, as those of
+// the document and window are by default). It can be called in any goroutine.
+func (e *Engine) WheelBlocks() bool { return e.wheel.blocks.Load() }
+
+// HasContextMenus returns whether the scripts have listened to contextmenu
+// events. It can be called in any goroutine.
+func (e *Engine) HasContextMenus() bool { return e.contextMenus.Load() }
+
+// Wheel dispatches the wheel event of scrolling over the given element by
+// the given amount in CSS px (positive is down and to the right), with the
+// given properties of the mouse, in a task of the engine, and then calls
+// after (if not nil) with whether its default was prevented. The events that
+// are not yet dispatched are coalesced, adding up, and the scripts get whole
+// px, as in browsers.
+func (e *Engine) Wheel(n *html.Node, props map[string]any, delta math32.Vector2, after func(prevented bool)) {
+	w := &e.wheel
+	w.mu.Lock()
+	first := w.n == nil
+	if first && after != nil {
+		w.delta = math32.Vector2{} // (a new gesture)
+	}
+	w.n, w.props = n, props
+	w.delta = w.delta.Add(delta)
+	if after != nil {
+		w.after = append(w.after, after)
+	}
+	w.mu.Unlock()
+	if !first {
+		return
+	}
+	e.Post(func() {
+		w.mu.Lock()
+		n, props, after := w.n, w.props, w.after
+		w.n, w.props, w.after = nil, nil, nil
+		d := w.delta.Round()
+		if d == (math32.Vector2{}) && len(after) > 0 { // (not lost, at its start)
+			d.Set(math32.Sign(w.delta.X), math32.Sign(w.delta.Y))
+		}
+		w.delta = w.delta.Sub(d)
+		w.mu.Unlock()
+		if d == (math32.Vector2{}) && len(after) == 0 {
+			return
+		}
+		props["deltaX"], props["deltaY"] = d.X, d.Y
+		v := e.callPrelude("wheel", e.nodes.id(n), props)
+		prevented := v != nil && v.ToBoolean()
+		for _, f := range after {
+			f(prevented)
+		}
+	})
+}
+
 // Hover dispatches the events of the mouse moving from the given element
 // to the other at the given position (in CSS px), either of which can be
 // nil (outside of the page), in a task of the engine: pointerout,
 // pointerleave, pointerover, pointerenter, and their mouse events.
 func (e *Engine) Hover(from, to *html.Node, x, y float32) {
 	e.Post(func() { e.callPrelude("hover", e.nodes.id(from), e.nodes.id(to), x, y) })
+}
+
+// cdataSpace is the namespace of the text nodes that are CDATA sections.
+// (Processing instructions are comments whose namespace is ? and their
+// target.)
+const cdataSpace = "cdata"
+
+// checkInsert returns an error if the DOM can not have the given child in
+// the given parent, before the given node (or at the end), in place of the
+// given old child, if any.
+func checkInsert(parent, child, before, old *html.Node) error {
+	fail := func(msg string) error { return &domException{name: "HierarchyRequestError", msg: msg} }
+	fragment := child.Type == html.DocumentNode && child.Data == fragmentData
+	switch {
+	case parent.Type != html.ElementNode && parent.Type != html.DocumentNode:
+		return fail("the parent can not have children")
+	case child.Type == html.DocumentNode && !fragment:
+		return fail("a document can not be inserted")
+	case parent.Type == html.ElementNode || parent.Data == fragmentData:
+		if child.Type == html.DoctypeNode {
+			return fail("a doctype can only be in a document")
+		}
+		return nil
+	}
+	// a document has one element, after one doctype, and no text
+	elements := 0
+	for c := child.FirstChild; fragment && c != nil; c = c.NextSibling {
+		if c.Type == html.TextNode {
+			return fail("a document can not have text")
+		}
+		if c.Type == html.ElementNode {
+			elements++
+		}
+	}
+	switch child.Type {
+	case html.TextNode:
+		return fail("a document can not have text")
+	case html.ElementNode:
+		elements = 1
+	}
+	doctype := child.Type == html.DoctypeNode
+	if elements == 0 && !doctype {
+		return nil
+	}
+	after := false // of the place that it is inserted at
+	for c := parent.FirstChild; c != nil; c = c.NextSibling {
+		if c == before {
+			after = true
+		}
+		if c == old || c == child {
+			continue
+		}
+		switch c.Type {
+		case html.ElementNode:
+			if elements++; doctype && !after {
+				return fail("a doctype can not be after the element of its document")
+			}
+		case html.DoctypeNode:
+			if doctype {
+				return fail("a document can not have two doctypes")
+			}
+			if after {
+				return fail("an element can not be before the doctype of its document")
+			}
+		}
+	}
+	if elements > 1 {
+		return fail("a document can only have one element")
+	}
+	return nil
 }

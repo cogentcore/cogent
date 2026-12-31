@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -204,15 +205,15 @@ func (ls *LangService) explicitMatches(ln *lines.Lines, text string, pos textpos
 	if sym := symbolAt(ln, pos); sym != "" {
 		items = append(items, complete.Completion{
 			Text:  findRefsCompletion,
-			Label: "Find references: " + sym,
+			Label: translate.Sprintf("Find references: %s", sym),
 			Icon:  icons.ManageSearch,
-			Doc:   "List all references to " + sym + " in the References tab",
+			Doc:   translate.Sprintf("List all references to %s in the References tab", sym),
 		})
 	}
 	if md != "" {
 		items = append(items, complete.Completion{
 			Text:  docsCompletion,
-			Label: "Docs: " + docsSummary(tip),
+			Label: translate.Sprintf("Docs: %s", docsSummary(tip)),
 			Icon:  icons.Description,
 			Doc:   tip,
 		})
@@ -278,7 +279,7 @@ func (ls *LangService) lookupMenu(tv *TextEditor, pos textpos.Pos, fixesOnly boo
 
 	var items []core.ChooserItem
 	for _, ca := range ls.quickFixes(ln, diags) {
-		items = append(items, core.ChooserItem{Text: "Fix: " + actionTitle(&ca), Tooltip: ca.Description(), Value: ca})
+		items = append(items, core.ChooserItem{Text: translate.Sprintf("Fix: %s", actionTitle(&ca)), Tooltip: ca.Description(), Value: ca})
 	}
 	if fixesOnly && len(items) == 0 {
 		return false
@@ -286,13 +287,13 @@ func (ls *LangService) lookupMenu(tv *TextEditor, pos textpos.Pos, fixesOnly boo
 	docs := ls.lspB.Hover(ln, pos)
 	tip := lsp.MarkdownText(docs)
 	if locs := ls.lspB.Definition(ln, pos); len(locs) > 0 && !lsp.SameFile(locs[0].Filename, ln.Filename()) {
-		items = append(items, core.ChooserItem{Text: "Go to definition: " + locString(ls.cv, locs[0]), Tooltip: tip, Value: locs[0]})
+		items = append(items, core.ChooserItem{Text: translate.Sprintf("Go to definition: %s", locString(ls.cv, locs[0])), Tooltip: tip, Value: locs[0]})
 	}
 	if sym := symbolAt(ln, pos); sym != "" {
-		items = append(items, core.ChooserItem{Text: "Find references: " + sym, Tooltip: "List all references to " + sym + " in the References tab", Value: findRefsItem{}})
+		items = append(items, core.ChooserItem{Text: translate.Sprintf("Find references: %s", sym), Tooltip: translate.Sprintf("List all references to %s in the References tab", sym), Value: findRefsItem{}})
 	}
 	if docs != "" {
-		items = append(items, core.ChooserItem{Text: "Docs: " + docsSummary(tip), Tooltip: tip, Value: docs})
+		items = append(items, core.ChooserItem{Text: translate.Sprintf("Docs: %s", docsSummary(tip)), Tooltip: tip, Value: docs})
 	}
 	if len(items) == 0 {
 		ls.cv.SetStatus("Lookup: nothing available at cursor")
@@ -435,7 +436,7 @@ func (ls *LangService) quickFixButtons(m *core.Scene, tv *TextEditor) {
 	}
 	ls.Change(ln) // make sure the server has the current text
 	for _, ca := range ls.quickFixes(ln, diags) {
-		core.NewButton(m).SetText("Fix: " + actionTitle(&ca)).SetIcon(icons.Bolt).SetTooltip(ca.Description()).
+		core.NewButton(m).SetText(translate.Sprintf("Fix: %s", actionTitle(&ca))).SetIcon(icons.Bolt).SetTooltip(ca.Description()).
 			SetEnabled(ca.Disabled == nil).OnClick(func(e events.Event) {
 			ls.applyCodeAction(ln, &ca)
 		})
@@ -717,7 +718,7 @@ func (cv *Code) RenameSymbol() { //types:add
 		cv.SetStatus("Rename: no symbol at cursor")
 		return
 	}
-	d := core.NewBody("Rename " + word + " to")
+	d := core.NewBody(translate.Sprintf("Rename %s to", word))
 	tf := core.NewTextField(d).SetPlaceholder("new name")
 	tf.SetText(word)
 	d.AddBottomBar(func(bar *core.Frame) {

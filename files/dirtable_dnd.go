@@ -5,7 +5,6 @@
 package main
 
 import (
-	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fileinfo/mimedata"
 	"cogentcore.org/core/base/fsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
@@ -191,7 +191,7 @@ func (dt *DirTable) drop(e events.Event) {
 		return
 	}
 	d := core.NewBody("Overwrite?")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("Overwrite existing file(s) in %s: %s?", dir, strings.Join(existing, ", ")))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Sprintf("Overwrite existing file(s) in %s: %s?", dir, strings.Join(existing, ", ")))
 	d.AddBottomBar(func(bar *core.Frame) {
 		d.AddCancel(bar)
 		d.AddOK(bar).SetText("Overwrite").OnClick(func(e events.Event) {

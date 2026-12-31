@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -98,8 +97,8 @@ func TestScriptsFileInput(t *testing.T) {
 
 		// the dialog for the input that is not shown
 		click("pick")
-		assert.True(t, eventually(func() bool { return dialogPicker(b) != nil }), "the dialog is open")
-		fp := dialogPicker(b)
+		assert.True(t, eventually(func() bool { return dialogPicker() != nil }), "the dialog is open")
+		fp := dialogPicker()
 		if !assert.NotNil(t, fp) {
 			return
 		}
@@ -129,11 +128,8 @@ func TestScriptsFileInput(t *testing.T) {
 }
 
 // dialogPicker returns the file picker of the open dialog, if any.
-func dialogPicker(b *core.Body) (fp *core.FilePicker) {
-	b.AsyncLock() // (which the page has as it opens the dialog)
-	ws := slices.Clone(core.AllRenderWindows)
-	b.AsyncUnlock()
-	for _, w := range ws {
+func dialogPicker() (fp *core.FilePicker) {
+	for _, w := range core.AllRenderWindows.Windows() {
 		if sc := w.MainScene(); sc != nil && sc.Body != nil && sc.Body.Title == "Select file" {
 			sc.AsyncLock()
 			sc.WalkDown(func(n tree.Node) bool {

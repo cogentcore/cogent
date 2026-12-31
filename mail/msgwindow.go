@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"slices"
 
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
@@ -34,7 +35,7 @@ func (a *App) openMessageWindow(mr *messageRow) {
 	}
 	// "View Message:" windows share their remembered size and position,
 	// by the part of the title before the colon
-	b := core.NewBody("View Message: " + title)
+	b := core.NewBody(translate.Sprintf("View Message: %s", title))
 	var zoom float32 // of its messages alone (see [zoomMessages])
 	b.Styler(func(s *styles.Style) {
 		s.Direction = styles.Column

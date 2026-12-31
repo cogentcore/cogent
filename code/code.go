@@ -19,10 +19,13 @@ import (
 	"sync"
 	"time"
 
+	_ "cogentcore.org/cogent/site/translations" // of the text of the apps
+
 	_ "cogentcore.org/core/text/parse/supportedlanguages"
 
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/core/base/fileinfo"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/base/vcs"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
@@ -206,7 +209,7 @@ func (cv *Code) Init() {
 			s.Padding.Set(units.Dp(4))
 		})
 		tree.AddChildAt(w, "sb-text", func(w *core.Text) {
-			w.SetText("Welcome to Cogent Code!" + strings.Repeat(" ", 40))
+			w.SetText(translate.Text("Welcome to Cogent Code!") + strings.Repeat(" ", 40))
 			w.Styler(func(s *styles.Style) {
 				s.Min.X.Pw(90)
 				s.Min.Y.Em(1.0)
@@ -234,7 +237,7 @@ func (cv *Code) makeTextEditor(p *tree.Plan, i int) {
 			s.Overflow.Set(styles.OverflowHidden)
 		})
 		tree.AddChildAt(w, "textbut-"+txnm, func(w *core.Button) {
-			w.SetText("texteditor: " + txnm)
+			w.SetText(translate.Sprintf("texteditor: %s", txnm))
 			w.Type = core.ButtonAction
 			w.Styler(func(s *styles.Style) {
 				s.Grow.Set(1, 0)
@@ -431,7 +434,7 @@ func (cv *Code) OpenFile(fnm string) { //types:add
 		cv.ViewFile(core.Filename(abfn))
 		return
 	}
-	for _, win := range core.AllRenderWindows {
+	for _, win := range core.AllRenderWindows.Windows() {
 		msc := win.MainScene()
 		cis := CodeInScene(msc)
 		if cis == nil {
@@ -560,7 +563,7 @@ func (cv *Code) NewProject(path core.Filename, folder string, mainLang fileinfo.
 	np := filepath.Join(string(path), folder)
 	err := os.MkdirAll(np, 0775)
 	if err != nil {
-		core.MessageDialog(cv, fmt.Sprintf("Could not make folder for project at: %v, err: %v", np, err), "Could not Make Folder")
+		core.MessageDialog(cv, translate.Sprintf("Could not make folder for project at: %v, err: %v", np, err), "Could not Make Folder")
 		return nil
 	}
 	core.SetWorkingDir(np)
@@ -578,7 +581,7 @@ func (cv *Code) NewFile(filename string, addToVcs bool) { //types:add
 		err = f.Close()
 	}
 	if err != nil {
-		core.MessageDialog(cv, fmt.Sprintf("Could not make new file at: %v, err: %v", np, err), "Could not Make File")
+		core.MessageDialog(cv, translate.Sprintf("Could not make new file at: %v, err: %v", np, err), "Could not Make File")
 		return
 	}
 	cv.Files.UpdatePath(np)
@@ -649,7 +652,7 @@ func (cv *Code) SaveAllCheck(cancelOpt bool, fun func()) bool {
 		return false
 	}
 	d := core.NewBody("There are Unsaved Files")
-	core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("In Project: %v There are <b>%v</b> opened files with <b>unsaved changes</b> -- do you want to save all?", cv.Name, nch))
+	core.NewText(d).SetType(core.TextSupporting).SetText(translate.Plural(nch, "In Project: %[1]v There is <b>%[2]d</b> opened file with <b>unsaved changes</b> -- do you want to save it?", "In Project: %[1]v There are <b>%[2]d</b> opened files with <b>unsaved changes</b> -- do you want to save all?", cv.Name, nch))
 	d.AddBottomBar(func(bar *core.Frame) {
 		if cancelOpt {
 			d.AddCancel(bar).SetText("Cancel Command")
@@ -735,7 +738,7 @@ func (cv *Code) AddCloseDialog() {
 			return false
 		}
 		d.SetTitle("Unsaved files")
-		core.NewText(d).SetType(core.TextSupporting).SetText(fmt.Sprintf("There are %d open files in %s with unsaved changes", nch, cv.Name))
+		core.NewText(d).SetType(core.TextSupporting).SetText(translate.Plural(nch, "There is %d open file in %s with unsaved changes", "There are %d open files in %s with unsaved changes", nch, cv.Name))
 		d.AddBottomBar(func(bar *core.Frame) {
 			d.AddOK(bar).SetText("Close without saving").OnClick(func(e events.Event) {
 				cv.stopLangSvc()

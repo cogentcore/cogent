@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"cogentcore.org/core/base/fsx"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/filetree"
@@ -139,6 +140,6 @@ func isApp(path string, isDir bool) bool {
 // bundle (see [isApp]).
 func openAppMenuItem(m *core.Scene, path string) {
 	core.NewButton(m).SetText("Open app").SetIcon(icons.Open).
-		SetTooltip("Open " + filepath.Base(path) + " as an app").
+		SetTooltip(translate.Sprintf("Open %s as an app", filepath.Base(path))).
 		OnClick(func(e events.Event) { openFile(path) })
 }

@@ -1,2 +1,6 @@
 Name = "Cogent Apps"
 About = "Apps built with Cogent Core, a cross-platform framework for building powerful, fast, elegant 2D and 3D apps"
+
+[Web]
+  # the translations of the text of the apps, which they download (made by core translate)
+  Files = ["translations/*.json"]

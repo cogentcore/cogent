@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"cogentcore.org/core/base/errors"
+	"cogentcore.org/core/base/translate"
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/cursors"
 	"cogentcore.org/core/events"
@@ -59,12 +60,12 @@ func (fl *Files) initFavorites(w *core.Table) {
 		idx := w.SelectedIndex()
 		if path := favoriteAt(idx); path != "" {
 			core.NewButton(m).SetText("View").SetIcon(icons.Visibility).
-				SetTooltip("Show the files of " + path + " in a directory tab").
+				SetTooltip(translate.Sprintf("Show the files of %s in a directory tab", path)).
 				OnClick(func(e events.Event) {
 					fl.OpenDir(path)
 				})
 			core.NewButton(m).SetText("Terminal here").SetIcon(icons.Terminal).
-				SetTooltip("Open a new terminal in " + path).
+				SetTooltip(translate.Sprintf("Open a new terminal in %s", path)).
 				OnClick(func(e events.Event) {
 					fl.NewTerminal(path)
 				})
@@ -168,7 +169,7 @@ func (fl *Files) AddFavorite(dir string) {
 	}
 	for _, fav := range core.SystemSettings.FavPaths {
 		if fav.Path == path {
-			core.MessageSnackbar(fl, path+" is already a favorite")
+			core.MessageSnackbar(fl, translate.Sprintf("%s is already a favorite", path))
 			return
 		}
 	}
