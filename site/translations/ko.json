@@ -4178,7 +4178,7 @@
 		{
 			"Source": "From",
 			"Context": "photos",
-			"Text": "시작",
+			"Text": "시작일",
 			"Status": "draft",
 			"Files": [
 				"mail/send.go",
