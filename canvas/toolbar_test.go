@@ -90,11 +90,13 @@ func TestSVGExtension(t *testing.T) {
 	defer core.TrackWindows()()
 	t.Chdir(t.TempDir())
 	b, cv := newCanvas()
-	pick := func(open func()) (fp *core.FilePicker) {
+	// the file picker has its own window, found by its title: the list of the
+	// windows can not be used here, as it changes when one opens or closes
+	pick := func(title string, open func()) (fp *core.FilePicker) {
 		open()
 		for start := time.Now(); fp == nil && time.Since(start) < 5*time.Second; time.Sleep(20 * time.Millisecond) {
-			for _, w := range core.AllRenderWindows { // it has its own window
-				if sc := w.MainScene(); sc != nil && sc.Body != nil && sc.Body != b {
+			if w := core.AllRenderWindows.FindName(title); w != nil {
+				if sc := w.MainScene(); sc != nil && sc.Body != nil {
 					core.Locked(sc, func() { fp = tree.ChildByType[*core.FilePicker](sc.Body) })()
 				}
 			}
@@ -135,7 +137,11 @@ func TestSVGExtension(t *testing.T) {
 			"Save as keys": func() { pressKeys(t, b, keymap.SaveAs) },
 			"Save":         core.Locked(b, func() { cv.SaveDrawing() }), // has no filename yet
 		} {
-			fp := pick(open)
+			title := "Save file"
+			if name == "Open" {
+				title = "Select file"
+			}
+			fp := pick(title, open)
 			core.Locked(fp, func() {
 				assert.Equal(t, ".svg", field(fp, "extension").Text(), name)
 				if name != "Open" {
@@ -146,6 +152,7 @@ func TestSVGExtension(t *testing.T) {
 				}
 				fp.Scene.Body.Close()
 			})()
+			require.Eventually(t, func() bool { return core.AllRenderWindows.FindName(title) == nil }, 5*time.Second, 10*time.Millisecond, "closed")
 		}
 	})
 }
