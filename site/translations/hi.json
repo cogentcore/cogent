@@ -4,8 +4,8 @@
 			"Source": "%d message",
 			"Plural": "%d messages",
 			"Forms": {
-				"one": "%d संदेश",
-				"other": "%d संदेश"
+				"one": "%d मैसेज",
+				"other": "%d मैसेज"
 			},
 			"Status": "draft",
 			"Files": [
@@ -7305,7 +7305,7 @@
 		},
 		{
 			"Source": "References",
-			"Text": "संदर्भ",
+			"Text": "रेफ़रंस",
 			"Status": "draft",
 			"Files": [
 				"code/lsppanels.go"
