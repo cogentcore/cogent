@@ -51,10 +51,23 @@ func importsSpec(src, spec string) bool {
 	return false
 }
 
-// requireCall matches the imports of a module transformed by esbuild:
-// calls of require, not of methods named require (as a.require("util")
-// of lodash in a chunk of GitHub, which was fetched as a module).
-var requireCall = regexp.MustCompile(`(?:^|[^.\w$])require\(("(?:[^"\\]|\\.)*")\)`)
+// requireCalls returns the imports of a module transformed by esbuild, in
+// order: the arguments of the calls of require, not of methods named require
+// (as a.require("util") of lodash in a chunk of GitHub, which was fetched as
+// a module).
+func requireCalls(src string) (specs []string) {
+	for _, c := range findCalls(src, "require") {
+		m := requireArg.FindStringSubmatch(src[c[1]:])
+		var spec string
+		if m != nil && json.Unmarshal([]byte(m[1]), &spec) == nil {
+			specs = append(specs, spec)
+		}
+	}
+	return specs
+}
+
+// requireArg matches the argument of a call of require.
+var requireArg = regexp.MustCompile(`^("(?:[^"\\]|\\.)*")\)`)
 
 // moduleGraph returns the definitions of the module at the given URL
 // (with the given code, if not nil, as for a module script in the page,
@@ -155,7 +168,7 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 		loader = api.LoaderJSON
 	default:
 		src = rewriteImports(src, u)
-		src = importMetaURL.ReplaceAllLiteralString(src, quoteJS(metaURL))
+		src = setImportMetaURL(src, metaURL)
 	}
 	opts := api.TransformOptions{
 		Loader:     loader,
@@ -188,17 +201,15 @@ func (e *Engine) transformModule(src, u, metaURL string) (string, []string, erro
 	// require("@emotion/is-prop-valid") in a try, which failed the module
 	// as it was not found): they throw when they run, as in browsers
 	own := map[string]bool{}
-	for _, m := range requireCall.FindAllStringSubmatch(src, -1) {
-		var spec string
-		if json.Unmarshal([]byte(m[1]), &spec) == nil && !importsSpec(src, spec) {
+	for _, spec := range requireCalls(src) {
+		if !importsSpec(src, spec) {
 			own[spec] = true
 		}
 	}
 	deps := map[string]string{}
 	var pairs, urls []string // (the pairs in the order of the imports)
-	for _, m := range requireCall.FindAllStringSubmatch(out, -1) {
-		var spec string
-		if json.Unmarshal([]byte(m[1]), &spec) != nil || own[spec] {
+	for _, spec := range requireCalls(out) {
+		if own[spec] {
 			continue
 		}
 		if _, ok := deps[spec]; ok {

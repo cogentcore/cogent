@@ -1323,6 +1323,26 @@ func (e *Engine) Press(n *html.Node, down bool, props map[string]any) {
 	e.Post(func() { e.callPrelude("press", e.nodes.id(n), down, props) })
 }
 
+// Key dispatches the event of a key that is pressed (down) or released, with
+// the given properties (as key and code), to the element that has the focus,
+// or the body, in a task of the engine: keydown, and keypress if it types
+// something, or keyup. It is for the keys that the page gets as a whole, as
+// when a canvas in it has the focus, for the controls of games.
+func (e *Engine) Key(down bool, props map[string]any) {
+	e.Post(func() {
+		if down {
+			e.userEvent("keydown")
+		}
+		e.callPrelude("key", down, props)
+	})
+}
+
+// ReleaseKeys dispatches the events of the release of the keys that are held
+// (see [Engine.Key]), as when the canvas loses the focus.
+func (e *Engine) ReleaseKeys() {
+	e.Post(func() { e.callPrelude("releaseKeys") })
+}
+
 // pendingMove is a move of the mouse to be dispatched (see [Engine.Move]).
 type pendingMove struct {
 	n     *html.Node

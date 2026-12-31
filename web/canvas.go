@@ -7,10 +7,15 @@ package web
 import (
 	"image"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cogentcore.org/core/core"
+	"cogentcore.org/core/events"
+	"cogentcore.org/core/events/key"
 	"cogentcore.org/core/htmlcore/htmlengine"
+	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/abilities"
 	"cogentcore.org/core/tree"
 	"golang.org/x/net/html"
 )
@@ -23,6 +28,15 @@ import (
 type pageCanvases struct {
 	mu       sync.Mutex
 	canvases map[*html.Node]*pageCanvas
+
+	// focused is the canvas that has the focus, if any (see
+	// [pageScripts.handleCanvas]).
+	focused *html.Node
+
+	// keys is whether the page has listeners for keys, as of the last press
+	// of the canvas or key, without which the app gets the keys (as those
+	// that scroll the page).
+	keys atomic.Bool
 }
 
 // pageCanvas is a canvas element with its last image, to show also in new
@@ -75,8 +89,59 @@ func (pg *Page) attachCanvases(content *core.Frame) {
 			if changed && frame != nil {
 				box.SetFrame(frame)
 			}
+			if changed && pc.focused == n {
+				box.SetFocusQuiet()
+			}
 		}
 		return tree.Break
+	})
+}
+
+// handleCanvas gives the box of the given canvas element the focus when it is
+// pressed (quietly, without a focus ring), as pages get the keys in browsers,
+// and dispatches the keys that are pressed and released while it has it, for
+// the scripts that use them for its controls (as WASD in the examples of
+// threejs.org).
+func (ps *pageScripts) handleCanvas(n *html.Node, box *htmlengine.CanvasBox) {
+	pc := &ps.canvases
+	e := ps.engine
+	checkKeys := func() {
+		e.Post(func() {
+			pc.keys.Store(e.HasListener(n, "keydown") || e.HasListener(n, "keyup") || e.HasListener(n, "keypress"))
+		})
+	}
+	box.Styler(func(s *styles.Style) {
+		// (only focusable while it is focused, so that Tab does not stop at
+		// it, unless the page says so)
+		s.SetAbilities(pc.focused == n || htmlengine.HasAttr(n, "tabindex") && attrOf(n, "tabindex") != "-1", abilities.Focusable)
+	})
+	box.On(events.MouseDown, func(ev events.Event) {
+		if e.Closed() {
+			return
+		}
+		pc.focused = n
+		box.Styles.SetAbilities(true, abilities.Focusable)
+		box.SetFocusQuiet()
+		checkKeys()
+	})
+	box.OnFocusLost(func(ev events.Event) {
+		if pc.focused == n {
+			pc.focused = nil
+			box.Restyle()
+		}
+		e.ReleaseKeys()
+	})
+	for _, typ := range []events.Types{events.KeyDown, events.KeyUp} {
+		box.On(typ, func(ev events.Event) {
+			checkKeys()
+			e.Key(typ == events.KeyDown, keyProps(ev))
+		})
+	}
+	box.OnKeyChord(func(ev events.Event) {
+		// (the scripts got it as it was pressed; the app keeps its shortcuts)
+		if pc.keys.Load() && !e.Closed() && !ev.HasAnyModifier(key.Control, key.Meta, key.Alt) && ev.KeyCode() != key.CodeTab {
+			ev.SetHandled()
+		}
 	})
 }
 

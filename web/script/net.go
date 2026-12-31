@@ -7,6 +7,7 @@ package script
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -26,11 +27,14 @@ import (
 	"golang.org/x/net/html"
 )
 
-// Storage has the localStorage of pages, by origin, shared by the pages
-// of an app.
+// Storage has the localStorage and the IndexedDB databases of pages, by
+// origin, shared by the pages of an app.
 type Storage struct {
 	mu   sync.Mutex
 	data map[string]map[string]string
+
+	// dbs are the databases of IndexedDB, by origin and name.
+	dbs map[string]map[string]*idbDatabase
 }
 
 // NewStorage returns a new empty [Storage].
@@ -301,6 +305,15 @@ func (e *Engine) defineNet() {
 	e.defineCanvas(set)
 	e.defineGPU(set)
 	e.defineWasm(set)
+	e.defineIndexedDB(set)
+	// randomBytes(buffer, offset, length) sets the given part of the buffer
+	// to secure random bytes.
+	set("randomBytes", func(call goja.FunctionCall) goja.Value {
+		b := call.Argument(0).Export().(goja.ArrayBuffer).Bytes()
+		start := int(call.Argument(1).ToInteger())
+		rand.Read(b[start : start+int(call.Argument(2).ToInteger())])
+		return nil
+	})
 	e.defineFiles(set)
 	set("decodeUTF8", func(call goja.FunctionCall) goja.Value {
 		b := bytesOf(call.Argument(0))

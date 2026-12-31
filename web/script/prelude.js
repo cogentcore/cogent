@@ -5565,12 +5565,17 @@
 	}
 	const crypto = {
 		subtle,
-		getRandomValues(a) { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; },
+		getRandomValues(a) {
+			if (!ArrayBuffer.isView(a) || a instanceof DataView || a instanceof Float32Array || a instanceof Float64Array) throw domException("TypeMismatchError", "the argument is not an array of integers");
+			if (a.byteLength > 65536) throw domException("QuotaExceededError", "at most 65536 random bytes can be gotten at once");
+			D.randomBytes(a.buffer, a.byteOffset, a.byteLength);
+			return a;
+		},
 		randomUUID() {
-			const h = "0123456789abcdef";
-			let s = "";
-			for (let i = 0; i < 36; i++) s += i === 8 || i === 13 || i === 18 || i === 23 ? "-" : i === 14 ? "4" : h[i === 19 ? 8 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 16)];
-			return s;
+			const b = crypto.getRandomValues(new Uint8Array(16));
+			b[6] = b[6] & 0x0f | 0x40; b[8] = b[8] & 0x3f | 0x80;
+			const h = Array.from(b, x => (x + 256).toString(16).slice(1)).join("");
+			return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-");
 		},
 	};
 
@@ -5944,6 +5949,20 @@
 	for (const [k, f] of [["scrollX", 0], ["pageXOffset", 0], ["scrollY", 1], ["pageYOffset", 1]]) {
 		Object.defineProperty(g, k, { get() { return D.scroll()[f]; }, configurable: true });
 	}
+	// the visual viewport is that of the layout, as there is no pinch zoom
+	class VisualViewport extends EventTarget {
+		get width() { return innerWidth; }
+		get height() { return innerHeight; }
+		get offsetLeft() { return 0; }
+		get offsetTop() { return 0; }
+		get pageLeft() { return g.scrollX; }
+		get pageTop() { return g.scrollY; }
+		get scale() { return 1; }
+	}
+	defineHandlers(VisualViewport.prototype);
+	g.VisualViewport = VisualViewport;
+	const visualViewport = new VisualViewport();
+	Object.defineProperty(g, "visualViewport", { value: visualViewport, writable: true, configurable: true, enumerable: true });
 	Object.defineProperty(g, "devicePixelRatio", { get() { return D.pixelRatio(); },
 		set(v) { Object.defineProperty(g, "devicePixelRatio", { value: v, writable: true, configurable: true }); }, configurable: true }); // (replaceable, as in browsers)
 	Object.defineProperty(g, "origin", { get() { return location.origin; }, configurable: true });
@@ -6127,8 +6146,34 @@
 				while (n && !me._path.includes(n)) { const r = n.getRootNode(); n = r instanceof ShadowRoot ? r.host : null; }
 				if (!n) focused.blur();
 			}
+			// one on a canvas focuses it, or the element that it is in, if it
+			// has a tabindex, and nothing otherwise, whose keys the page gets
+			// (its widget has the focus of the app already)
+			if (down && !me.defaultPrevented && t.localName === "canvas") setFocused(t.closest("[tabindex]"));
 		}
 		if (!down) releaseCapture();
+	};
+
+	// key dispatches the event of a key pressed (down) or released while a
+	// canvas of the page has the focus of the app (see Engine.Key) to the
+	// element that has the focus, or the body, as in browsers. heldKeys are
+	// the keys that are pressed, by their codes.
+	const heldKeys = new Map();
+	D.key = function (down, init) {
+		const t = focused && focused.isConnected ? focused : document.body || document.documentElement;
+		if (!t) return;
+		const id = init.code || init.key;
+		init = Object.assign({ composed: true, repeat: down && heldKeys.has(id) }, init);
+		if (down) heldKeys.set(id, init); else heldKeys.delete(id);
+		const prevented = D.dispatch(t[ID], down ? "keydown" : "keyup", init);
+		if (down && !prevented && !editable(t) && (init.key === "Enter" || [...(init.key || "")].length === 1) && !init.ctrlKey && !init.metaKey) {
+			D.dispatch(t[ID], "keypress", init);
+		}
+	};
+	// releaseKeys releases the keys that are held as the canvas loses the
+	// focus, as their release goes elsewhere (see Engine.ReleaseKeys).
+	D.releaseKeys = function () {
+		for (const init of [...heldKeys.values()]) D.key(false, init);
 	};
 
 	// move dispatches the events of the mouse moving over the element of
@@ -6223,6 +6268,7 @@
 	// resized fires the resize event of the window, when its viewport has
 	// another size.
 	D.resized = function () {
+		visualViewport.dispatchEvent(new Event("resize"));
 		g.dispatchEvent(new Event("resize"));
 		mediaChanged();
 	};
@@ -6371,6 +6417,17 @@
 	{
 		const set = value => Object.defineProperty(g, "WebAssembly", { value, writable: true, configurable: true });
 		Object.defineProperty(g, "WebAssembly", { get() { const v = D.wasmLoad()(D); set(v); return v; }, set, configurable: true });
+	}
+
+	// IndexedDB, as WebGPU
+	{
+		let loaded = null;
+		const idb = () => loaded || (loaded = D.idbSource()(D, { EventTarget, Event, DOMException, encode: cloneJSON, decode: s => cloneDecode(JSON.parse(s)) }));
+		for (const k of ["indexedDB", "IDBFactory", "IDBDatabase", "IDBTransaction", "IDBObjectStore", "IDBIndex", "IDBCursor", "IDBCursorWithValue",
+			"IDBKeyRange", "IDBRequest", "IDBOpenDBRequest", "IDBVersionChangeEvent"]) {
+			const set = value => Object.defineProperty(g, k, { value, writable: true, configurable: true });
+			Object.defineProperty(g, k, { get() { const v = idb()[k]; set(v); return v; }, set, configurable: true });
+		}
 	}
 
 	// WebRTC, as WebGPU
