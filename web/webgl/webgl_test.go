@@ -183,7 +183,9 @@ func TestPrimitives(t *testing.T) {
 		g.BufferSubData(ARRAY_BUFFER, 0, floatData(0, -1, 1, -1, 1, 0, 0, 0))
 		g.DrawArrays(TRIANGLE_FAN, 0, 4, 1)
 	})
-	g.array(0, 2, -0.75, -0.75, 0.75, -0.75, 0.75, 0.75, -0.75, 0.75)
+	// (the corners are not at the centers of pixels, where it depends on the
+	// driver whether the pixel is drawn)
+	g.array(0, 2, -0.8, -0.8, 0.8, -0.8, 0.8, 0.8, -0.8, 0.8)
 	draw("rrrr r..r r..r rrrr", func() { g.DrawArrays(LINE_LOOP, 0, 4, 1) })
 
 	g.DrawArrays(TRIANGLES, 0, 6, 1)
